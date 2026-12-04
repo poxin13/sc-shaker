@@ -5,12 +5,15 @@ Connects to the LiveMotion server exactly as the game's D-BOX client does
 to use, and plays a short scripted session at the game's ~48 Hz:
 
      0 s  on foot: footsteps, a calm heartbeat, a burst from a hand-held weapon
-     5 s  take a seat in a parked ship, lift off, raise the landing gear
+     5 s  take a seat in a parked ship, power up, lift off, raise the gear
      8 s  accelerate, turn
     11 s  fire the ship's guns, then a missile
-    14 s  toggle decoupled, then crash into something
-    17 s  leave the ship, heart racing
-    21 s  done
+    14 s  toggle decoupled
+    15 s  fly through a jump point
+    18 s  a short quantum jump
+    21 s  crash into something
+    23 s  leave the ship, heart racing
+    27 s  done
 
 The values are modelled on recordings of the real game (upstream's README
 "Observed behaviour", and the notes at the top of shaker/telemetry.py); this
@@ -47,7 +50,8 @@ SCHEMAS = {
     1:  [(STR, 30)],                                              # vehicle identity
     2:  [],                                                       # enter/leave
     3:  [(XYZ, 68), (XYZ, 38), (XYZ, 40), (XYZ, 9), (XYZ, 35),   # vehicle frame:
-         (F32, 92)],                                              # ... landing gear
+         (F32, 92), (I32, 4)],                                    # ... gear, power
+    4:  [(F32, 54), (F32, 55), (F32, 56)],                        # jump point shake
     5:  [(F32, 104), (I32, 171)],                                 # ship gun shot
     6:  [(I32, 104), (I32, 171)],                                 # missile launch
     9:  [(I32, 38)],                                              # decoupled
@@ -98,7 +102,7 @@ def timeline() -> list[tuple[float, int, list]]:
     # in the ship
     ev.append((5.0, 1, ["ANVL_Arrow"]))
     ev.append((5.0, 2, []))
-    n = int((17.0 - 5.0) * HZ)
+    n = int((23.0 - 5.0) * HZ)
     speed = 0.0
     for i in range(n):
         t = 5.0 + i / HZ
@@ -106,17 +110,31 @@ def timeline() -> list[tuple[float, int, list]]:
         # thrust the pilot asks for; the ship follows it until it hits something
         burn = 40.0 if 0.5 < s < 1.5 else (110.0 if 3.0 < s < 5.5 else 0.0)
         speed = min(260.0, speed + burn / HZ)
-        hit = abs(s - 10.5) < 0.5 / HZ                      # the crash, one frame
+        hit = abs(s - 16.5) < 0.5 / HZ                      # the crash, one frame
         actual = (0.0, -9000.0, 0.0) if hit else (0.0, burn, 0.0)
         if hit:
             speed = 0.0
+        # a jump point: the game's own shake, and a pull the thrusters never
+        # asked for; first the approach, then the entry, then the tunnel
+        j = s - 10.0
+        jump = 0.0 <= j < 2.6
+        if jump:
+            actual = (0.0, 280.0 + 120.0 * math.sin(j * 5.0), 0.0)
+        ev.append((t, 4, [0.5 if 0.0 <= j < 0.5 else 0.0,
+                          0.75 if 0.5 <= j < 0.8 else 0.0,
+                          0.6 + 0.4 * math.sin(j * 3.0) if 0.8 <= j < 2.6 else 0.0]))
+        quantum = 13.0 <= s < 15.5                          # the frame freezes
+        # the real game never reports a ship as perfectly still, except then
+        drift = 2.8e-4 * math.sin(i * 0.7)
         spin = 1.2 * math.sin((s - 5.5) * 2.0) if 5.5 < s < 8.5 else 0.0
         gear = 1.0 if s < 1.0 else (0.5 if s < 3.0 else 0.0)
         standing = s < 0.5                                  # on its gear: no thrust
         asked = zero if standing else (0.0, burn, 5.3)
         ev.append((t, 0, [1.0 / HZ]))
-        ev.append((t, 3, [asked, asked, actual, (0.0, speed, 0.0),
-                          (spin, spin * 0.3, 0.0), gear]))
+        ev.append((t, 3, [asked, asked, zero if quantum else actual,
+                          zero if quantum else (drift, speed, 0.0),
+                          (spin, spin * 0.3, 0.0), gear,
+                          0 if s < 0.25 else 1]))           # powers up once seated
     # the ship's guns: eight shots, 100 ms apart, two guns firing together
     for shot in range(8):
         for _gun in range(2):
@@ -126,10 +144,10 @@ def timeline() -> list[tuple[float, int, list]]:
     ev.append((14.6, 9, [0]))
 
     # out again, shaken
-    ev.append((17.0, 2, []))
-    beats(17.2, 21.0, 128.0)
-    t = 17.4
-    while t < 21.0:
+    ev.append((23.0, 2, []))
+    beats(23.2, 27.0, 128.0)
+    t = 23.4
+    while t < 27.0:
         ev.append((t, 16, [1.0]))
         t += 0.33
     ev.sort(key=lambda e: e[0])

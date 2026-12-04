@@ -124,7 +124,7 @@ Press **Record session**, play for a while, stop the recording, and then
 original pace, so you can move faders and hear the result at your desk.
 Recordings are large (expect several hundred MB an hour) and live in `captures/`.
 
-`tools/fake_game.py` plays a 21-second scripted session through the real TLS
+`tools/fake_game.py` plays a 27-second scripted session through the real TLS
 connection, with every effect in it once, which is useful for checking the
 chain end to end. Run it with the app's own Python:
 
@@ -180,9 +180,21 @@ from acceleration the thrusters did not ask for, sized by the speed lost.
 Hand-held weapons, footsteps and the game's own impact event have only been
 seen in upstream's recording.
 
-Being shot at, ground vehicles and quantum travel have not been identified.
-Quantum travel may set off one impact thump as it starts or ends; this has not
-been tried. The "Received from the game" list on the page shows which event
+A fourth recording, in an Origin M80, covered a jump point and a quantum jump.
+The game sends its own shake strength for a jump point (the approach, the
+entry, the tunnel and the exit), and the Wormhole effect follows it. Quantum
+travel has no signal of its own: it is recognised by the ship frame freezing
+for the length of the jump, so the effect starts about a quarter of a second
+after the drive engages, and the spool-up before that cannot be felt. Both
+have been seen once each, in one ship.
+
+That recording also showed that hard braking from high speed and the pull of a
+jump point push the ship harder than its thrusters asked, for many frames in a
+row. A collision is now only a spike that is over within three frames.
+
+Being shot at and ground vehicles have not been identified. The game also
+flags boosting, which nothing here uses yet.
+The "Received from the game" list on the page shows which event
 types your own sessions produce; unnamed ones there are the candidates for new
 effects. To identify one, record a session doing one distinct thing at a time
 with a pause between, and compare the times.

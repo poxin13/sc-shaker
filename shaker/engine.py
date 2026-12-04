@@ -60,6 +60,16 @@ HITS: dict[str, list[tuple[float, float, float, float, float, float]]] = {
                   (0.16, 46.0, 36.0, 0.030, 0.055, 0.65)],
     "ship":      [(0.00, 58.0, 34.0, 0.050, 0.110, 0.90)],
     "gear":      [(0.00, 52.0, 32.0, 0.040, 0.090, 1.00)],
+    "power":     [(0.00, 26.0, 50.0, 0.550, 0.600, 0.90),     # spooling up
+                  (0.45, 44.0, 54.0, 0.300, 0.450, 0.60),
+                  (1.10, 58.0, 36.0, 0.040, 0.090, 0.70)],    # systems latch
+    "power.off": [(0.00, 58.0, 36.0, 0.040, 0.080, 0.60),     # contactor
+                  (0.03, 50.0, 22.0, 0.600, 0.700, 1.00)],    # spooling down
+    # The two below belong to continuous effects and share their faders.
+    "wormhole":  [(0.00, 48.0, 28.0, 0.070, 0.200, 0.90)],    # a buffet in the tunnel
+    "quantum":   [(0.00, 24.0, 58.0, 0.450, 0.550, 1.00),     # the drive winding up
+                  (0.42, 56.0, 30.0, 0.060, 0.200, 0.80)],    # and letting go
+    "quantum.exit": [(0.00, 60.0, 24.0, 0.120, 0.380, 1.00)], # dropping out
 }
 
 LEVELS = tuple(k for k, v in EFFECTS.items() if v["kind"] == "level")
@@ -131,6 +141,9 @@ class Engine:
         self._speed = _Osc()
         self._turn = _Osc()
         self._turn_lfo = _Osc()
+        self._worm = [_Osc(), _Osc()]
+        self._worm_lfo = _Osc()
+        self._quantum = [_Osc(), _Osc()]
         self._rng = np.random.default_rng(7)
 
         self._duck_env = 0.0
@@ -158,10 +171,18 @@ class Engine:
         self.sr = float(sample_rate)
         self._scope_step = max(1, int(round(self.sr / SCOPE_RATE)))
 
-    def trigger(self, effect: str, strength: float = 1.0) -> None:
-        """Fire a one-shot effect. `strength` is 0..1."""
-        if effect in HITS:
-            self._pending.append((effect, max(0.0, min(1.0, float(strength)))))
+    def trigger(self, effect: str, strength: float = 1.0,
+                variant: str | None = None) -> None:
+        """Fire a one-shot effect. `strength` is 0..1.
+
+        A `variant` picks another sound for the same effect, sharing its fader:
+        HITS["power.off"] is the "off" variant of "power".
+        """
+        key = f"{effect}.{variant}" if variant else effect
+        if key not in HITS:
+            key = effect
+        if key in HITS:
+            self._pending.append((effect, key, max(0.0, min(1.0, float(strength)))))
 
     def set_level(self, effect: str, level: float) -> None:
         """Set a continuous effect's level, 0..1. Must be refreshed regularly."""
@@ -171,10 +192,10 @@ class Engine:
 
     def test(self, effect: str) -> None:
         """Play an effect at a fixed strength, for tuning without the game."""
+        if effect in self._test_until:
+            self._test_until[effect] = time.monotonic() + 1.5
         if effect in HITS:
             self.trigger(effect, 0.9)
-        elif effect in self._test_until:
-            self._test_until[effect] = time.monotonic() + 1.5
 
     def start_sweep(self) -> None:
         """Play one slow tone from SWEEP_LOW to SWEEP_HIGH, in place of the effects.
@@ -255,8 +276,8 @@ class Engine:
 
         # ---- hits ----
         while self._pending:
-            effect, strength = self._pending.popleft()
-            for delay, f0, f1, glide, decay, amp in HITS[effect]:
+            effect, key, strength = self._pending.popleft()
+            for delay, f0, f1, glide, decay, amp in HITS[key]:
                 self._voices.append(_Voice(effect, band(f0), band(f1), glide, decay,
                                            amp * strength, -int(delay * sr)))
         hits = np.zeros(n)
@@ -312,11 +333,24 @@ class Engine:
                 sig = env * tone
             elif k == "speed":
                 sig = env * self._speed.render(band(24.0 + 14.0 * level), n, sr)
+            elif k == "wormhole":
+                # A surge that comes faster and higher as the game's intensity
+                # climbs. Kept well under the buffets that share this fader.
+                surge = 0.55 + 0.45 * self._worm_lfo.render(1.3 + 1.7 * level, n, sr)
+                base = 30.0 + 8.0 * level
+                tone = (0.75 * self._worm[0].render(band(base), n, sr)
+                        + 0.25 * self._worm[1].render(band(base * 1.5), n, sr))
+                sig = env * 0.3 * surge * tone
+            elif k == "quantum":
+                # Two tones a little apart, so the hum swells about once a second.
+                f = band(34.0)
+                sig = env * (0.62 * self._quantum[0].render(f, n, sr)
+                             + 0.38 * self._quantum[1].render(f + 1.1, n, sr))
             else:  # maneuver: a 7 Hz flutter on a mid-band tone
                 flutter = 0.55 + 0.45 * self._turn_lfo.render(7.0, n, sr)
                 sig = env * flutter * self._turn.render(band(46.0), n, sr)
             cont += sig
-            peaks[k] = float(np.max(np.abs(sig)))
+            peaks[k] = max(peaks[k], float(np.max(np.abs(sig))))
 
         # ---- duck the rumble under hits ----
         hit_peak = float(np.max(np.abs(hits))) if self._voices or hits.any() else 0.0

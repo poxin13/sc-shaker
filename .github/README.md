@@ -18,6 +18,9 @@ What you feel:
 | Collisions and hard landings, sized by the hit | Heartbeat |
 | Thrust, speed and maneuvering | |
 | Landing gear travelling and locking | |
+| Quantum travel: the drive winding up, the jump, dropping out | |
+| Jump points: the pull at the gate and the tunnel's buffeting | |
+| Power on and off | |
 | Taking or leaving a seat | |
 
 Each effect has its own fader and on/off switch on a local control page, along
@@ -36,7 +39,8 @@ SC Shaker adds one folder, [`shaker/`](../shaker), that skips SimHub and
 synthesises the shaker signal directly. That suits a rig with one transducer,
 where SimHub is more than is needed. Along the way a few more of the game's
 unnamed events were identified from recordings (ship gun shots, missile
-launches, landing gear); the notes are at the top of
+launches, landing gear, ship power, jump points, quantum travel); the notes
+are at the top of
 [`shaker/telemetry.py`](../shaker/telemetry.py).
 
 Upstream's own documentation is unchanged: [README.md](../README.md) for how
@@ -104,10 +108,10 @@ is the one upstream's tool recognises.
 ## Try it without the game
 
 Steps 2, 3 and 5 are enough for this; no D-BOX software or game needed. With
-the app running, play a 21-second scripted session through the same encrypted
+the app running, play a 27-second scripted session through the same encrypted
 connection the game uses. It walks, fires a hand-held burst, takes off, raises
-the gear, fires the ship's guns and a missile, and crashes, so every effect
-plays once:
+the gear, fires the ship's guns and a missile, flies a jump point, makes a
+quantum jump and crashes, so every effect plays once:
 
 ```powershell
 & "$env:USERPROFILE\.sc-shaker\venv\Scripts\python.exe" tools\fake_game.py
@@ -131,7 +135,7 @@ Run that as administrator to put D-BOX's files back, then delete
 - This is a hobby project, not affiliated with Cloud Imperium Games or D-BOX.
   Use it at your own risk.
 - The effect mapping comes from a handful of recordings in light fighters.
-  Being shot at, quantum travel and ground vehicles are not identified yet.
+  Being shot at and ground vehicles are not identified yet.
 - Day-to-day use, tuning and the full list of limits are in
   [docs/SHAKER.md](../docs/SHAKER.md).
 

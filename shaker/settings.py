@@ -28,6 +28,15 @@ EFFECTS: dict[str, dict[str, Any]] = {
                   "hint": "A steady low hum that rises with speed."},
     "maneuver":  {"kind": "level", "gain": 0.35, "group": "ship", "label": "Maneuvering",
                   "hint": "A flutter while the ship is rotating quickly."},
+    "quantum":   {"kind": "level", "gain": 0.30, "group": "ship", "label": "Quantum travel",
+                  "hint": "The drive winding up, a hum for the length of the jump, and "
+                          "a thump as the ship drops out."},
+    "wormhole":  {"kind": "level", "gain": 0.70, "group": "ship", "label": "Wormhole",
+                  "hint": "The pull at a jump point and the buffeting inside the "
+                          "tunnel, at the strength the game reports."},
+    "power":     {"kind": "hit",   "gain": 0.60, "group": "ship", "label": "Power on / off",
+                  "hint": "A rising rumble as the ship powers up, a falling one as it "
+                          "shuts down."},
     "gear":      {"kind": "hit",   "gain": 0.60, "group": "ship", "label": "Landing gear",
                   "hint": "A clunk as the gear starts and as it locks, with the motor "
                           "ticking in between."},
