@@ -15,38 +15,41 @@ from typing import Any
 # The effects, in the order the UI shows them. `kind` decides how the engine
 # renders it: "hit" effects are one-shot thumps, "level" effects are continuous.
 # `group` is the heading it sits under: "ship" (in a ship) or "foot" (on foot).
+# An effect starts switched on unless it says `"on": False`.
 EFFECTS: dict[str, dict[str, Any]] = {
-    "shipgun":   {"kind": "hit",   "gain": 0.80, "group": "ship", "label": "Ship guns",
+    "shipgun":   {"kind": "hit",   "gain": 0.45, "group": "ship", "label": "Ship guns",
                   "hint": "A kick for each shot from the ship's guns."},
-    "missile":   {"kind": "hit",   "gain": 0.90, "group": "ship", "label": "Missile launch",
+    "missile":   {"kind": "hit",   "gain": 0.65, "group": "ship", "label": "Missile launch",
                   "hint": "A clunk as the missile drops, then the rush of it leaving."},
-    "impact":    {"kind": "hit",   "gain": 1.00, "group": "ship", "label": "Impacts",
+    "impact":    {"kind": "hit",   "gain": 0.80, "group": "ship", "label": "Impacts",
                   "hint": "A heavy thump when the ship hits something."},
-    "thrust":    {"kind": "level", "gain": 0.55, "group": "ship", "label": "Thrust",
+    "thrust":    {"kind": "level", "gain": 0.15, "group": "ship", "label": "Thrust",
                   "hint": "Rumble that follows how hard the engines are pushing."},
-    "speed":     {"kind": "level", "gain": 0.20, "group": "ship", "label": "Speed hum",
+    "speed":     {"kind": "level", "gain": 0.11, "group": "ship", "label": "Speed hum",
                   "hint": "A steady low hum that rises with speed."},
-    "maneuver":  {"kind": "level", "gain": 0.35, "group": "ship", "label": "Maneuvering",
+    "maneuver":  {"kind": "level", "gain": 0.25, "group": "ship", "label": "Maneuvering",
                   "hint": "A flutter while the ship is rotating quickly."},
     "quantum":   {"kind": "level", "gain": 0.30, "group": "ship", "label": "Quantum travel",
                   "hint": "The drive winding up, a hum for the length of the jump, and "
                           "a thump as the ship drops out."},
-    "wormhole":  {"kind": "level", "gain": 0.70, "group": "ship", "label": "Wormhole",
+    "wormhole":  {"kind": "level", "gain": 0.55, "group": "ship", "label": "Wormhole",
                   "hint": "The pull at a jump point and the buffeting inside the "
                           "tunnel, at the strength the game reports."},
-    "power":     {"kind": "hit",   "gain": 0.60, "group": "ship", "label": "Power on / off",
+    "power":     {"kind": "hit",   "gain": 0.45, "group": "ship", "label": "Power on / off",
                   "hint": "A rising rumble as the ship powers up, a falling one as it "
                           "shuts down."},
     "gear":      {"kind": "hit",   "gain": 0.60, "group": "ship", "label": "Landing gear",
                   "hint": "A clunk as the gear starts and as it locks, with the motor "
                           "ticking in between."},
-    "ship":      {"kind": "hit",   "gain": 0.50, "group": "ship", "label": "Ship events",
+    "ship":      {"kind": "hit",   "gain": 0.30, "group": "ship", "label": "Ship events",
                   "hint": "A clunk when you take or leave a seat, or toggle decoupled mode."},
-    "weapon":    {"kind": "hit",   "gain": 0.80, "group": "foot", "label": "Hand-held weapons",
+    "weapon":    {"kind": "hit",   "gain": 0.40, "group": "foot", "label": "Hand-held weapons",
                   "hint": "A kick for each shot, sized by the recoil the game reports."},
-    "footstep":  {"kind": "hit",   "gain": 0.35, "group": "foot", "label": "Footsteps",
+    "footstep":  {"kind": "hit",   "gain": 0.19, "group": "foot", "label": "Footsteps",
+                  "on": False,
                   "hint": "A light tap for each step."},
-    "heartbeat": {"kind": "hit",   "gain": 0.40, "group": "foot", "label": "Heartbeat",
+    "heartbeat": {"kind": "hit",   "gain": 0.22, "group": "foot", "label": "Heartbeat",
+                  "on": False,
                   "hint": "Your character's pulse, once it climbs past the threshold. "
                           "It also plays while you are seated."},
 }
@@ -54,14 +57,17 @@ EFFECTS: dict[str, dict[str, Any]] = {
 DEFAULTS: dict[str, Any] = {
     "device": None,          # output device name; None until the user picks one
     "channels": "both",      # both | left | right
-    "master": 0.60,
+    "master": 0.70,
     "muted": False,
-    "band_low": 20.0,        # Hz; every effect is kept inside this band
-    "band_high": 80.0,
-    "centre": 40.0,          # Hz; effect pitches are centred on this
-    "ducking": 0.60,         # how far hits push the continuous rumble down
-    "heartbeat_min_bpm": 85.0,
-    "effects": {k: {"gain": v["gain"], "on": True} for k, v in EFFECTS.items()},
+    # The band, the centre and the fader positions above were tuned by feel on
+    # a Dayton BST-1 under a seat. Another shaker will want its own; the sweep
+    # on the control page finds them.
+    "band_low": 22.0,        # Hz; every effect is kept inside this band
+    "band_high": 70.0,
+    "centre": 31.0,          # Hz; effect pitches are centred on this
+    "ducking": 0.65,         # how far hits push the continuous rumble down
+    "heartbeat_min_bpm": 96.0,
+    "effects": {k: {"gain": v["gain"], "on": v.get("on", True)} for k, v in EFFECTS.items()},
     # What counts as "full strength" for each telemetry signal. These are
     # estimates from recordings in two light fighters; edit shaker.json to
     # change them.

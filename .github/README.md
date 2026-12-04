@@ -9,13 +9,24 @@ hardware.
 Star Citizen --> D-BOX's own connector --> SC Shaker --> sound card --> amp --> shaker
 ```
 
+> [!WARNING]
+> **Use this at your own risk. It is not known whether Cloud Imperium Games
+> allows it.** Star Citizen's D-BOX integration is meant for D-BOX's own
+> software and hardware. This project points D-BOX's connector at a different
+> program instead. It does not inject into the game, read its memory or change
+> its files, but nobody at CIG has said this use is acceptable, and the right
+> way to ask has not been found yet. Until that is settled, treat it as
+> something that could be against the game's terms of service and could put
+> your account at risk. If that worries you, wait. This notice stays here
+> until there is an answer.
+
 What you feel:
 
 | In a ship | On foot |
 |---|---|
 | Ship guns, one kick per shot | Hand-held weapon recoil |
-| Missile launch | Footsteps |
-| Collisions and hard landings, sized by the hit | Heartbeat |
+| Missile launch | Footsteps (off until you switch it on) |
+| Collisions and hard landings, sized by the hit | Heartbeat (off until you switch it on) |
 | Thrust, speed and maneuvering | |
 | Landing gear travelling and locking | |
 | Quantum travel: the drive winding up, the jump, dropping out | |
@@ -26,6 +37,7 @@ What you feel:
 Each effect has its own fader and on/off switch on a local control page, along
 with a sound card picker, a frequency sweep for finding what your shaker and
 seat respond to, and session recording so you can tune at your desk.
+The [control page](#the-control-page) is pictured further down.
 
 ## Where it comes from
 
@@ -111,11 +123,20 @@ Steps 2, 3 and 5 are enough for this; no D-BOX software or game needed. With
 the app running, play a 27-second scripted session through the same encrypted
 connection the game uses. It walks, fires a hand-held burst, takes off, raises
 the gear, fires the ship's guns and a missile, flies a jump point, makes a
-quantum jump and crashes, so every effect plays once:
+quantum jump and crashes, so every effect plays once. Footsteps and Heartbeat
+start switched off; turn them on first to feel those too.
 
 ```powershell
 & "$env:USERPROFILE\.sc-shaker\venv\Scripts\python.exe" tools\fake_game.py
 ```
+
+## The control page
+
+This is a fresh install once a sound card has been chosen. The fader positions
+and the frequency band are the ones that felt right on the rig under "Tested
+with"; expect to adjust them for your own shaker and seat.
+
+<img src="../docs/control-page.png" alt="The SC Shaker control page: an output picker, a master fader, a fader with on/off and test buttons for each effect, and the shaker tuning controls" width="700">
 
 ## Undo
 
@@ -132,8 +153,8 @@ Run that as administrator to put D-BOX's files back, then delete
   game loads D-BOX's own signed connector, unmodified, and that connector is
   told to talk to this app. Upstream's manual explains why the connector must
   never be replaced with a custom build.
-- This is a hobby project, not affiliated with Cloud Imperium Games or D-BOX.
-  Use it at your own risk.
+- This is a hobby project, not affiliated with or approved by Cloud Imperium
+  Games or D-BOX. See the warning at the top of this page.
 - The effect mapping comes from a handful of recordings in light fighters.
   Being shot at and ground vehicles are not identified yet.
 - Day-to-day use, tuning and the full list of limits are in

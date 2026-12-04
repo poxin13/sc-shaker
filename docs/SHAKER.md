@@ -9,6 +9,11 @@ Star Citizen --(D-BOX LiveMotion, gRPC/TLS)--> scapi --> shaker --> sound card -
 `scapi` is the upstream sc-api server, unchanged. `shaker/` is a consumer that
 receives the mapped telemetry in-process and synthesises low-frequency audio.
 
+**Use this at your own risk.** It is not known whether Cloud Imperium Games
+allows the game's D-BOX integration to be used this way, and until there is an
+answer it should be treated as something that could put an account at risk.
+The warning at the top of the [README](../.github/README.md) says more.
+
 ## Run it
 
 Double-click the **SC Shaker** shortcut on the Desktop (`make-shortcut.bat`
@@ -94,7 +99,7 @@ down rather than clipping, so the calibrated maximum cannot be exceeded.
 ## What protects the shaker
 
 - **Frequency.** Every effect is built from tones inside the band set by
-  "Lowest frequency" and "Highest frequency" (20 to 80 Hz by default). Nothing
+  "Lowest frequency" and "Highest frequency" (22 to 70 Hz by default). Nothing
   outside it is generated, so there is nothing to filter out.
 - **Level.** The limiter, plus the amplifier volume you set above.
 - **Heat.** Continuous effects (thrust, speed, maneuvering) default to modest
@@ -110,7 +115,9 @@ Under "Shaker tuning", **Start sweep** plays one tone that climbs from 10 to
 - **Set lowest here** where knocking or bottoming-out stops on the way up.
 - **Set highest here** where the shake turns into an audible buzz.
 
-The defaults (20 to 80 Hz, centred on 40) are a safe guess. A shaker's rated
+The defaults (22 to 70 Hz, centred on 31), like the starting position of every
+fader, are what felt right on a Dayton BST-1 under one seat; treat them as a
+starting point. Footsteps and Heartbeat start switched off. A shaker's rated
 range is measured unmounted; what you feel depends on the seat it is bolted
 to, and on how low your amplifier goes.
 
@@ -125,8 +132,8 @@ original pace, so you can move faders and hear the result at your desk.
 Recordings are large (expect several hundred MB an hour) and live in `captures/`.
 
 `tools/fake_game.py` plays a 27-second scripted session through the real TLS
-connection, with every effect in it once, which is useful for checking the
-chain end to end. Run it with the app's own Python:
+connection, with every effect in it once (Footsteps and Heartbeat only if
+you have switched them on), which is useful for checking the chain end to end. Run it with the app's own Python:
 
 ```powershell
 & "$env:USERPROFILE\.sc-shaker\venv\Scripts\python.exe" tools\fake_game.py
