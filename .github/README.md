@@ -45,16 +45,30 @@ the protocol works, [docs/MANUAL.md](../docs/MANUAL.md) for its setup.
 ## What you need
 
 - Windows 10 or 11, and Star Citizen
-- The **D-BOX HaptiSync Center** (a free download from D-BOX). It supplies
-  `dbxLive64.dll`, the connector the game loads. That file is D-BOX's and is
+- The **D-BOX HaptiSync Center** (a free download from D-BOX; tested with
+  version 1.4.0). It supplies `dbxLive64.dll`, the connector the game loads. That file is D-BOX's and is
   not in this repository. None of D-BOX's programs need to be running afterwards.
 - **Python 3.11 or newer**, on your PATH
 - **Git for Windows**, for Git Bash and the OpenSSL that comes with it
 - A bass shaker and amplifier on a sound output of their own. A cheap USB
   sound card is ideal, so game audio stays on your normal one.
 
-Built and tested on one machine: HaptiSync Center 1.4.0, a Dayton Audio BST-1
-shaker, a Fosi Audio M04 amplifier and a Behringer UCA202, flying an Arrow.
+### Tested with
+
+Built and tested on one machine, in December 2026:
+
+| | |
+|---|---|
+| D-BOX HaptiSync Center | 1.4.0 |
+| D-BOX connector it installs (`dbxLive64.dll`, "Live Motion Connector") | 2.0.0.20040 |
+| Shaker | Dayton Audio BST-1 |
+| Amplifier | Fosi Audio M04 |
+| Sound card | Behringer UCA202 |
+| Ship | Anvil Arrow |
+
+Other HaptiSync Center versions have not been tried. If D-BOX changes the
+connector, `python tools/patch_connector.py --status` reports whether your copy
+is the one upstream's tool recognises.
 
 ## Install
 

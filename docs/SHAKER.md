@@ -51,7 +51,8 @@ running. This app answers the game in their place.
 
 ### One-time setup
 
-Already done on the machine this was built on. From an administrator prompt:
+Already done on the machine this was built on, which has D-BOX HaptiSync Center
+1.4.0 (its `dbxLive64.dll` is version 2.0.0.20040). From an administrator prompt:
 
 ```bash
 sh scripts/make_cert.sh
