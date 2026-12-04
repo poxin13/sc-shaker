@@ -1,0 +1,129 @@
+# SC Shaker
+
+Feel Star Citizen through a single bass shaker. A small Windows app that takes
+the haptic telemetry the game already sends out and turns it into low-frequency
+sound for a tactile transducer bolted to your seat. No SimHub, no D-BOX
+hardware.
+
+```
+Star Citizen --> D-BOX's own connector --> SC Shaker --> sound card --> amp --> shaker
+```
+
+What you feel:
+
+| In a ship | On foot |
+|---|---|
+| Ship guns, one kick per shot | Hand-held weapon recoil |
+| Missile launch | Footsteps |
+| Collisions and hard landings, sized by the hit | Heartbeat |
+| Thrust, speed and maneuvering | |
+| Landing gear travelling and locking | |
+| Taking or leaving a seat | |
+
+Each effect has its own fader and on/off switch on a local control page, along
+with a sound card picker, a frequency sweep for finding what your shaker and
+seat respond to, and session recording so you can tune at your desk.
+
+## Where it comes from
+
+This is a fork of [m1ndgames/sc-api](https://github.com/m1ndgames/sc-api), and
+all of the hard part is theirs. Star Citizen has a built-in integration for
+D-BOX motion seats. sc-api worked out that link: it stands in for D-BOX's
+Motion Engine, receives what the game sends, and decodes it. Upstream then
+feeds SimHub.
+
+SC Shaker adds one folder, [`shaker/`](../shaker), that skips SimHub and
+synthesises the shaker signal directly. That suits a rig with one transducer,
+where SimHub is more than is needed. Along the way a few more of the game's
+unnamed events were identified from recordings (ship gun shots, missile
+launches, landing gear); the notes are at the top of
+[`shaker/telemetry.py`](../shaker/telemetry.py).
+
+Upstream's own documentation is unchanged: [README.md](../README.md) for how
+the protocol works, [docs/MANUAL.md](../docs/MANUAL.md) for its setup.
+
+## What you need
+
+- Windows 10 or 11, and Star Citizen
+- The **D-BOX HaptiSync Center** (a free download from D-BOX). It supplies
+  `dbxLive64.dll`, the connector the game loads. That file is D-BOX's and is
+  not in this repository. None of D-BOX's programs need to be running afterwards.
+- **Python 3.11 or newer**, on your PATH
+- **Git for Windows**, for Git Bash and the OpenSSL that comes with it
+- A bass shaker and amplifier on a sound output of their own. A cheap USB
+  sound card is ideal, so game audio stays on your normal one.
+
+Built and tested on one machine: HaptiSync Center 1.4.0, a Dayton Audio BST-1
+shaker, a Fosi Audio M04 amplifier and a Behringer UCA202, flying an Arrow.
+
+## Install
+
+1. Install the D-BOX HaptiSync Center. You don't need to open it.
+2. Clone this repository.
+3. In **Git Bash**, from the repository folder, create the certificate the
+   game's connector will trust:
+
+   ```bash
+   sh scripts/make_cert.sh
+   ```
+
+4. In an **administrator** terminal, from the repository folder, point the
+   connector at this app:
+
+   ```powershell
+   python tools/patch_connector.py --apply --app-key StarCitizen --port 51666
+   ```
+
+   This changes two text files under `C:\ProgramData\D-BOX\Gaming\LiveMotion\`
+   and keeps the originals beside them. Nothing in the Star Citizen folder is
+   touched.
+5. Double-click `run-shaker.bat`. The first start spends about a minute
+   installing Python packages into `%USERPROFILE%\.sc-shaker`, then puts an
+   icon in the notification area and opens the control page.
+   `make-shortcut.bat` adds a Desktop shortcut.
+6. On the control page, choose the sound card your amplifier is on. Turn the
+   amplifier right down, press **Test** on Impacts, and bring the amplifier up
+   until that thump is as strong as you ever want it.
+7. Start Star Citizen. **The app has to be running first**: the game connects
+   once while it loads. The page's top line reads "Star Citizen connected".
+
+## Try it without the game
+
+Steps 2, 3 and 5 are enough for this; no D-BOX software or game needed. With
+the app running, play a 21-second scripted session through the same encrypted
+connection the game uses. It walks, fires a hand-held burst, takes off, raises
+the gear, fires the ship's guns and a missile, and crashes, so every effect
+plays once:
+
+```powershell
+& "$env:USERPROFILE\.sc-shaker\venv\Scripts\python.exe" tools\fake_game.py
+```
+
+## Undo
+
+```powershell
+python tools/patch_connector.py --restore
+```
+
+Run that as administrator to put D-BOX's files back, then delete
+`%USERPROFILE%\.sc-shaker` and the shortcut.
+
+## Good to know
+
+- It does not inject into the game, read its memory or change its files. The
+  game loads D-BOX's own signed connector, unmodified, and that connector is
+  told to talk to this app. Upstream's manual explains why the connector must
+  never be replaced with a custom build.
+- This is a hobby project, not affiliated with Cloud Imperium Games or D-BOX.
+  Use it at your own risk.
+- The effect mapping comes from a handful of recordings in light fighters.
+  Being shot at, quantum travel and ground vehicles are not identified yet.
+- Day-to-day use, tuning and the full list of limits are in
+  [docs/SHAKER.md](../docs/SHAKER.md).
+
+## Licence
+
+[PolyForm Noncommercial 1.0.0](../LICENSE.md), the same as upstream.
+Noncommercial use only.
+
+Required Notice: Copyright m1ndgames (https://github.com/m1ndgames/sc-api)

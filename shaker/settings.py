@@ -1,0 +1,158 @@
+"""User settings: defaults, validation, and a small JSON file on disk.
+
+Everything the UI can change lives here. The engine and the telemetry sink read
+the live dict directly, so a slider move takes effect on the next audio block
+without any restart.
+"""
+from __future__ import annotations
+
+import copy
+import json
+import pathlib
+import threading
+from typing import Any
+
+# The effects, in the order the UI shows them. `kind` decides how the engine
+# renders it: "hit" effects are one-shot thumps, "level" effects are continuous.
+# `group` is the heading it sits under: "ship" (in a ship) or "foot" (on foot).
+EFFECTS: dict[str, dict[str, Any]] = {
+    "shipgun":   {"kind": "hit",   "gain": 0.80, "group": "ship", "label": "Ship guns",
+                  "hint": "A kick for each shot from the ship's guns."},
+    "missile":   {"kind": "hit",   "gain": 0.90, "group": "ship", "label": "Missile launch",
+                  "hint": "A clunk as the missile drops, then the rush of it leaving."},
+    "impact":    {"kind": "hit",   "gain": 1.00, "group": "ship", "label": "Impacts",
+                  "hint": "A heavy thump when the ship hits something."},
+    "thrust":    {"kind": "level", "gain": 0.55, "group": "ship", "label": "Thrust",
+                  "hint": "Rumble that follows how hard the engines are pushing."},
+    "speed":     {"kind": "level", "gain": 0.20, "group": "ship", "label": "Speed hum",
+                  "hint": "A steady low hum that rises with speed."},
+    "maneuver":  {"kind": "level", "gain": 0.35, "group": "ship", "label": "Maneuvering",
+                  "hint": "A flutter while the ship is rotating quickly."},
+    "gear":      {"kind": "hit",   "gain": 0.60, "group": "ship", "label": "Landing gear",
+                  "hint": "A clunk as the gear starts and as it locks, with the motor "
+                          "ticking in between."},
+    "ship":      {"kind": "hit",   "gain": 0.50, "group": "ship", "label": "Ship events",
+                  "hint": "A clunk when you take or leave a seat, or toggle decoupled mode."},
+    "weapon":    {"kind": "hit",   "gain": 0.80, "group": "foot", "label": "Hand-held weapons",
+                  "hint": "A kick for each shot, sized by the recoil the game reports."},
+    "footstep":  {"kind": "hit",   "gain": 0.35, "group": "foot", "label": "Footsteps",
+                  "hint": "A light tap for each step."},
+    "heartbeat": {"kind": "hit",   "gain": 0.40, "group": "foot", "label": "Heartbeat",
+                  "hint": "Your character's pulse, once it climbs past the threshold. "
+                          "It also plays while you are seated."},
+}
+
+DEFAULTS: dict[str, Any] = {
+    "device": None,          # output device name; None until the user picks one
+    "channels": "both",      # both | left | right
+    "master": 0.60,
+    "muted": False,
+    "band_low": 20.0,        # Hz; every effect is kept inside this band
+    "band_high": 80.0,
+    "centre": 40.0,          # Hz; effect pitches are centred on this
+    "ducking": 0.60,         # how far hits push the continuous rumble down
+    "heartbeat_min_bpm": 85.0,
+    "effects": {k: {"gain": v["gain"], "on": True} for k, v in EFFECTS.items()},
+    # What counts as "full strength" for each telemetry signal. These are
+    # estimates from recordings in two light fighters; edit shaker.json to
+    # change them.
+    "reference": {
+        "accel": 120.0,      # m/s^2 of thrust (an Arrow: 126, or 195 boosting)
+        "speed": 300.0,      # m/s
+        "turn_rate": 1.5,    # rad/s of rotation
+        "recoil": 0.06,
+        "impact": 10.0,      # the game's own impact event
+        "bump": 100.0,       # m/s^2 beyond what the thrusters asked for: a collision
+        "wreck": 40.0,       # m/s lost in one frame for a full-strength impact
+    },
+}
+
+
+def _clamp(v: Any, lo: float, hi: float, fallback: float) -> float:
+    try:
+        f = float(v)
+    except (TypeError, ValueError):
+        return fallback
+    if f != f:  # NaN
+        return fallback
+    return max(lo, min(hi, f))
+
+
+class Settings:
+    """A validated settings dict, saved to disk on every change."""
+
+    def __init__(self, path: pathlib.Path) -> None:
+        self.path = path
+        self._lock = threading.Lock()
+        self.data: dict[str, Any] = copy.deepcopy(DEFAULTS)
+        self.load()
+
+    def load(self) -> None:
+        if not self.path.exists():
+            return
+        try:
+            stored = json.loads(self.path.read_text(encoding="utf8"))
+        except (OSError, json.JSONDecodeError):
+            return
+        if isinstance(stored, dict):
+            self.update(stored, save=False)
+
+    def update(self, patch: dict[str, Any], save: bool = True) -> None:
+        """Merge a partial dict, ignoring unknown keys and clamping values."""
+        with self._lock:
+            d = self.data
+            if "device" in patch:
+                dev = patch["device"]
+                d["device"] = str(dev) if dev else None
+            if patch.get("channels") in ("both", "left", "right"):
+                d["channels"] = patch["channels"]
+            if "master" in patch:
+                d["master"] = _clamp(patch["master"], 0.0, 1.0, d["master"])
+            if "muted" in patch:
+                d["muted"] = bool(patch["muted"])
+            if "ducking" in patch:
+                d["ducking"] = _clamp(patch["ducking"], 0.0, 1.0, d["ducking"])
+            if "heartbeat_min_bpm" in patch:
+                d["heartbeat_min_bpm"] = _clamp(
+                    patch["heartbeat_min_bpm"], 0.0, 200.0, d["heartbeat_min_bpm"])
+            if "centre" in patch:
+                d["centre"] = _clamp(patch["centre"], 20.0, 80.0, d["centre"])
+            lo = _clamp(patch.get("band_low", d["band_low"]), 10.0, 120.0, d["band_low"])
+            hi = _clamp(patch.get("band_high", d["band_high"]), 20.0, 200.0, d["band_high"])
+            if hi < lo + 5.0:  # keep a usable band whichever end moved
+                if "band_low" in patch and "band_high" not in patch:
+                    lo = hi - 5.0
+                else:
+                    hi = lo + 5.0
+            d["band_low"], d["band_high"] = lo, hi
+
+            effects = patch.get("effects")
+            if isinstance(effects, dict):
+                for name, val in effects.items():
+                    if name in d["effects"] and isinstance(val, dict):
+                        cur = d["effects"][name]
+                        if "gain" in val:
+                            cur["gain"] = _clamp(val["gain"], 0.0, 1.0, cur["gain"])
+                        if "on" in val:
+                            cur["on"] = bool(val["on"])
+
+            ref = patch.get("reference")
+            if isinstance(ref, dict):
+                for name, val in ref.items():
+                    if name in d["reference"]:
+                        d["reference"][name] = _clamp(
+                            val, 1e-4, 1e6, d["reference"][name])
+            if save:
+                self._save_locked()
+
+    def _save_locked(self) -> None:
+        try:
+            tmp = self.path.with_suffix(".tmp")
+            tmp.write_text(json.dumps(self.data, indent=2), encoding="utf8")
+            tmp.replace(self.path)
+        except OSError:
+            pass  # a read-only folder must not take the audio path down
+
+    def snapshot(self) -> dict[str, Any]:
+        with self._lock:
+            return copy.deepcopy(self.data)

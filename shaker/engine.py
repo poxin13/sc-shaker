@@ -1,0 +1,371 @@
+"""The effect engine: turns levels and triggers into one mono shaker signal.
+
+A bass shaker is a single channel with a narrow useful band (roughly 20-80 Hz),
+so everything here is built from sine partials inside that band rather than
+from filtered noise -- there is nothing above the band to waste amplifier power
+on, and no filter state to click when a setting changes.
+
+Two kinds of effect:
+
+    hit    a one-shot thump (shot, impact, footstep, heartbeat, ship clunk),
+           a decaying sine whose pitch drops as it rings out
+    level  a continuous tone whose loudness follows a telemetry value
+           (thrust, speed, maneuvering)
+
+With one transducer everything sums into the same piece of metal, so a steady
+rumble masks the hits that matter. Hits therefore duck the continuous effects
+for a moment, and the final sum goes through a limiter that turns the level
+down rather than clipping, so stacked effects stay clean sine-like motion
+instead of becoming a square wave that only heats the voice coil.
+
+`render()` is called from the audio thread. Other threads only ever append to
+a deque (`trigger`) or assign a float (`set_level`), so no lock is held while
+audio is being produced.
+"""
+from __future__ import annotations
+
+import collections
+import math
+import time
+from typing import Any
+
+import numpy as np
+
+from .settings import EFFECTS
+
+TWO_PI = 2.0 * math.pi
+ATTACK = 0.002          # s; softens the very first samples of a hit
+STALE_AFTER = 0.35      # s; a level with no fresh telemetry fades to silence
+LEVEL_TAU = 0.06        # s; smoothing of level changes
+DUCK_RELEASE = 0.18     # s; how quickly the rumble returns after a hit
+CEILING = 0.95          # the limiter holds peaks to this fraction of full scale
+LIMIT_RELEASE = 0.25    # s; how quickly the limiter lets go again
+NOMINAL_CENTRE = 40.0   # Hz; the effect pitches below are written around this
+SWEEP_LOW, SWEEP_HIGH = 10.0, 100.0   # Hz; wider than any sensible band, on purpose
+SWEEP_SECONDS = 30.0
+SWEEP_LEVEL = 0.6       # before the master fader
+SCOPE_RATE = 1500       # Hz; plenty for a signal that stops at ~80 Hz
+SCOPE_SECONDS = 2.0
+
+# name -> voices (delay s, start Hz, end Hz, pitch glide s, decay s, amplitude)
+HITS: dict[str, list[tuple[float, float, float, float, float, float]]] = {
+    "weapon":    [(0.00, 62.0, 42.0, 0.030, 0.055, 1.00)],
+    "shipgun":   [(0.00, 56.0, 36.0, 0.035, 0.070, 1.00)],    # lower and longer
+    "missile":  [(0.00, 60.0, 36.0, 0.040, 0.090, 1.00),     # rack release
+                  (0.07, 30.0, 54.0, 0.250, 0.300, 0.75)],    # motor, pitch rising
+    "impact":    [(0.00, 58.0, 26.0, 0.080, 0.260, 1.00),
+                  (0.00, 36.0, 30.0, 0.100, 0.300, 0.45)],
+    "footstep":  [(0.00, 70.0, 48.0, 0.020, 0.035, 0.70)],
+    "heartbeat": [(0.00, 50.0, 38.0, 0.030, 0.060, 1.00),
+                  (0.16, 46.0, 36.0, 0.030, 0.055, 0.65)],
+    "ship":      [(0.00, 58.0, 34.0, 0.050, 0.110, 0.90)],
+    "gear":      [(0.00, 52.0, 32.0, 0.040, 0.090, 1.00)],
+}
+
+LEVELS = tuple(k for k, v in EFFECTS.items() if v["kind"] == "level")
+
+
+class _Voice:
+    __slots__ = ("effect", "f0", "f1", "glide", "decay", "amp", "pos")
+
+    def __init__(self, effect: str, f0: float, f1: float, glide: float,
+                 decay: float, amp: float, pos: int) -> None:
+        self.effect, self.f0, self.f1 = effect, f0, f1
+        self.glide, self.decay, self.amp, self.pos = glide, decay, amp, pos
+
+    def render(self, out: np.ndarray, sr: float) -> bool:
+        """Add this voice into `out`. Returns False once it has rung out."""
+        n = out.shape[0]
+        start = max(0, -self.pos)          # a delayed voice starts mid-block
+        if start < n:
+            t = np.arange(self.pos + start, self.pos + n) / sr
+            env = np.exp(-t / self.decay) * np.minimum(1.0, t / ATTACK)
+            phase = TWO_PI * (self.f1 * t + (self.f0 - self.f1) * self.glide
+                              * (1.0 - np.exp(-t / self.glide)))
+            out[start:] += self.amp * env * np.sin(phase)
+        self.pos += n
+        return self.pos / sr < 7.0 * self.decay
+
+
+class _Osc:
+    """A phase-continuous sine whose frequency glides between blocks."""
+
+    __slots__ = ("phase", "freq")
+
+    def __init__(self) -> None:
+        self.phase = 0.0
+        self.freq: float | None = None
+
+    def render(self, freq: float, n: int, sr: float) -> np.ndarray:
+        prev = self.freq if self.freq is not None else freq
+        f = prev + (freq - prev) * (np.arange(1, n + 1) / n)
+        ph = self.phase + np.cumsum(TWO_PI * f / sr)
+        self.phase = float(ph[-1] % TWO_PI)
+        self.freq = freq
+        return np.sin(ph)
+
+
+def _ramp(a: float, b: float, n: int) -> np.ndarray | float:
+    if a == b:
+        return a
+    return a + (b - a) * (np.arange(1, n + 1) / n)
+
+
+class Engine:
+    def __init__(self, settings: dict[str, Any], sample_rate: float = 48000.0) -> None:
+        self.s = settings                 # the live settings dict, read each block
+        self.sr = float(sample_rate)
+
+        self._pending: collections.deque = collections.deque()
+        self._voices: list[_Voice] = []
+
+        # Continuous levels: what telemetry asked for, when, and where we are.
+        self._target = {k: 0.0 for k in LEVELS}
+        self._stamp = {k: 0.0 for k in LEVELS}
+        self._test_until = {k: 0.0 for k in LEVELS}
+        self._level = {k: 0.0 for k in LEVELS}
+        self._amp = {k: 0.0 for k in LEVELS}      # level x gain, last block
+
+        self._thrust = [_Osc(), _Osc(), _Osc()]
+        self._thrust_wobble = [1.0, 1.0, 1.0]
+        self._speed = _Osc()
+        self._turn = _Osc()
+        self._turn_lfo = _Osc()
+        self._rng = np.random.default_rng(7)
+
+        self._duck_env = 0.0
+        self._duck = 1.0
+        self._master = 0.0
+        self._limit = 1.0
+
+        self._sweep_osc = _Osc()
+        self._sweep_pos: int | None = None    # samples into the sweep, or not sweeping
+        self._sweep_amp = 0.0
+        self.sweep_hz: float | None = None    # where the sweep is now, for the UI
+
+        # Read by the UI thread.
+        self.activity = {k: 0.0 for k in EFFECTS}
+        self.peak = 0.0
+        self.limited_at = 0.0
+        self._scope_step = max(1, int(round(self.sr / SCOPE_RATE)))
+        self._scope_off = 0
+        self._scope = np.zeros(int(SCOPE_RATE * SCOPE_SECONDS), dtype=np.float32)
+        self._scope_pos = 0
+
+    # -- control side (any thread) ---------------------------------------
+
+    def set_sample_rate(self, sample_rate: float) -> None:
+        self.sr = float(sample_rate)
+        self._scope_step = max(1, int(round(self.sr / SCOPE_RATE)))
+
+    def trigger(self, effect: str, strength: float = 1.0) -> None:
+        """Fire a one-shot effect. `strength` is 0..1."""
+        if effect in HITS:
+            self._pending.append((effect, max(0.0, min(1.0, float(strength)))))
+
+    def set_level(self, effect: str, level: float) -> None:
+        """Set a continuous effect's level, 0..1. Must be refreshed regularly."""
+        if effect in self._target:
+            self._target[effect] = max(0.0, min(1.0, float(level)))
+            self._stamp[effect] = time.monotonic()
+
+    def test(self, effect: str) -> None:
+        """Play an effect at a fixed strength, for tuning without the game."""
+        if effect in HITS:
+            self.trigger(effect, 0.9)
+        elif effect in self._test_until:
+            self._test_until[effect] = time.monotonic() + 1.5
+
+    def start_sweep(self) -> None:
+        """Play one slow tone from SWEEP_LOW to SWEEP_HIGH, in place of the effects.
+
+        For finding where a particular shaker, on a particular seat, is
+        strongest and where it starts to knock or buzz.
+        """
+        self._sweep_osc = _Osc()
+        self._sweep_pos = 0
+
+    def stop_sweep(self) -> None:
+        self._sweep_pos = None
+
+    def silence(self) -> None:
+        for k in LEVELS:
+            self._target[k] = 0.0
+        self._pending.clear()
+
+    # -- audio side ------------------------------------------------------
+
+    def _gain(self, effect: str) -> float:
+        e = self.s["effects"][effect]
+        return float(e["gain"]) if e["on"] else 0.0
+
+    def render(self, n: int) -> np.ndarray:
+        """Produce the next `n` samples, mono, within -1..1."""
+        now = time.monotonic()
+        if self._idle(now):
+            # Nothing is sounding: skip the synthesis. The app spends most of
+            # its life here, waiting for the game.
+            self._master = 0.0 if self.s["muted"] else float(self.s["master"])
+            out = np.zeros(n)
+            peaks = dict.fromkeys(EFFECTS, 0.0)
+        else:
+            out, peaks = self._synth(n, now)
+
+        # ---- meters for the UI ----
+        for k in EFFECTS:
+            self.activity[k] = max(peaks[k], self.activity[k] * 0.80)
+        self.peak = max(float(np.max(np.abs(out))), self.peak * 0.90)
+        if self.peak < 1e-4:
+            self.peak = 0.0
+        dec = out[self._scope_off::self._scope_step]
+        self._scope_off = (self._scope_off - n) % self._scope_step
+        size = self._scope.shape[0]
+        dec = dec[-size:]
+        m = dec.shape[0]
+        if m:
+            idx = (self._scope_pos + np.arange(m)) % size
+            self._scope[idx] = dec
+            self._scope_pos = (self._scope_pos + m) % size
+        return out
+
+    def _idle(self, now: float) -> bool:
+        if self._voices or self._pending or self._sweep_pos is not None or self._sweep_amp:
+            return False
+        if self._duck_env > 1e-4 or self._limit < 0.999:
+            return False
+        for k in LEVELS:
+            if self._amp[k] or self._level[k] or now < self._test_until[k]:
+                return False
+            if self._target[k] and now - self._stamp[k] <= STALE_AFTER:
+                return False
+        return True
+
+    def _synth(self, n: int, now: float) -> tuple[np.ndarray, dict[str, float]]:
+        sr = self.sr
+        s = self.s
+        lo, hi = float(s["band_low"]), float(s["band_high"])
+        block = n / sr
+
+        # Pitches are written around NOMINAL_CENTRE and moved to wherever this
+        # shaker is strongest, then held inside the band.
+        shift = float(s["centre"]) / NOMINAL_CENTRE
+
+        def band(f: float) -> float:
+            return min(max(f * shift, lo), hi)
+
+        # ---- hits ----
+        while self._pending:
+            effect, strength = self._pending.popleft()
+            for delay, f0, f1, glide, decay, amp in HITS[effect]:
+                self._voices.append(_Voice(effect, band(f0), band(f1), glide, decay,
+                                           amp * strength, -int(delay * sr)))
+        hits = np.zeros(n)
+        peaks = {k: 0.0 for k in EFFECTS}
+        if self._voices:
+            buses: dict[str, np.ndarray] = {}
+            alive = []
+            for v in self._voices:
+                bus = buses.get(v.effect)
+                if bus is None:
+                    bus = buses[v.effect] = np.zeros(n)
+                if v.render(bus, sr):
+                    alive.append(v)
+            self._voices = alive[-48:]      # a runaway trigger source cannot pile up
+            for effect, bus in buses.items():
+                g = self._gain(effect)
+                if g:
+                    bus *= g
+                    hits += bus
+                    peaks[effect] = float(np.max(np.abs(bus)))
+
+        # ---- continuous levels ----
+        alpha = 1.0 - math.exp(-block / LEVEL_TAU)
+        cont = np.zeros(n)
+        for k in LEVELS:
+            if now < self._test_until[k]:
+                target = 0.8
+            elif now - self._stamp[k] > STALE_AFTER:
+                target = 0.0
+            else:
+                target = self._target[k]
+            level = self._level[k] + (target - self._level[k]) * alpha
+            if level < 1e-4 and target == 0.0:
+                level = 0.0
+            self._level[k] = level
+            amp = level * self._gain(k)
+            prev = self._amp[k]
+            self._amp[k] = amp
+            if amp == 0.0 and prev == 0.0:
+                continue
+            env = _ramp(prev, amp, n)
+            if k == "thrust":
+                # Three partials whose balance drifts, so it reads as a rumble
+                # rather than a test tone. Pitch climbs a little with load.
+                base = 28.0 + 14.0 * level
+                tone = np.zeros(n)
+                for i, (ratio, weight) in enumerate(((1.0, 0.60), (1.5, 0.28), (2.0, 0.17))):
+                    wob = self._thrust_wobble[i]
+                    new = min(1.3, max(0.5, wob + self._rng.normal(0.0, 0.9) * math.sqrt(block)))
+                    self._thrust_wobble[i] = new
+                    tone += weight * _ramp(wob, new, n) * self._thrust[i].render(
+                        band(base * ratio), n, sr)
+                sig = env * tone
+            elif k == "speed":
+                sig = env * self._speed.render(band(24.0 + 14.0 * level), n, sr)
+            else:  # maneuver: a 7 Hz flutter on a mid-band tone
+                flutter = 0.55 + 0.45 * self._turn_lfo.render(7.0, n, sr)
+                sig = env * flutter * self._turn.render(band(46.0), n, sr)
+            cont += sig
+            peaks[k] = float(np.max(np.abs(sig)))
+
+        # ---- duck the rumble under hits ----
+        hit_peak = float(np.max(np.abs(hits))) if self._voices or hits.any() else 0.0
+        self._duck_env = max(hit_peak, self._duck_env * math.exp(-block / DUCK_RELEASE))
+        duck = 1.0 - float(s["ducking"]) * min(1.0, self._duck_env / 0.4)
+        mix = cont * _ramp(self._duck, duck, n) + hits
+        self._duck = duck
+
+        # ---- sweep: replaces the effects while it runs ----
+        pos = self._sweep_pos
+        if pos is not None and pos >= SWEEP_SECONDS * sr:
+            pos = self._sweep_pos = None
+        if pos is not None or self._sweep_amp > 0.0:
+            if pos is not None:
+                done = min(1.0, (pos + n) / (SWEEP_SECONDS * sr))
+                hz = SWEEP_LOW * (SWEEP_HIGH / SWEEP_LOW) ** done   # equal time per octave
+                self._sweep_pos = pos + n
+                self.sweep_hz, level = hz, SWEEP_LEVEL
+            else:                                   # just stopped: fade out
+                hz = self._sweep_osc.freq or SWEEP_LOW
+                self.sweep_hz, level = None, 0.0
+            mix = _ramp(self._sweep_amp, level, n) * self._sweep_osc.render(hz, n, sr)
+            self._sweep_amp = level
+
+        # ---- master, limiter ----
+        master = 0.0 if s["muted"] else float(s["master"])
+        pre = mix * _ramp(self._master, master, n)
+        self._master = master
+        peak = float(np.max(np.abs(pre)))
+        want = 1.0 if peak <= CEILING else CEILING / peak
+        if want < self._limit:
+            # Clamp down within a millisecond; the clip below covers that edge.
+            edge = min(n, max(1, int(sr * 0.001)))
+            gain = np.full(n, want)
+            gain[:edge] = self._limit + (want - self._limit) * (np.arange(1, edge + 1) / edge)
+            self._limit = want
+            self.limited_at = now
+        else:
+            eased = self._limit + (want - self._limit) * (1.0 - math.exp(-block / LIMIT_RELEASE))
+            gain = _ramp(self._limit, eased, n)
+            self._limit = eased
+            if eased < 0.98:
+                self.limited_at = now
+        out = np.clip(pre * gain, -1.0, 1.0)
+        return out, peaks
+
+    def scope(self, seconds: float = 1.0) -> np.ndarray:
+        """The most recent output, oldest first, at SCOPE_RATE."""
+        size = self._scope.shape[0]
+        m = min(size, int(seconds * SCOPE_RATE))
+        idx = (self._scope_pos - m + np.arange(m)) % size
+        return self._scope[idx]

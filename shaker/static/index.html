@@ -1,0 +1,562 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SC Shaker</title>
+<style>
+  :root {
+    --hull: #161b24;
+    --panel: #1e2531;
+    --well: #11151c;
+    --rule: #313a4b;
+    --ink: #e8e4d8;
+    --dim: #8e98ab;
+    --amber: #f0a53a;
+    --amber-low: #6b5126;
+    --red: #e5564b;
+    --ok: #7fc8a9;
+    --face: Bahnschrift, "DIN Alternate", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html { background: var(--hull); color: var(--ink); }
+  body {
+    margin: 0;
+    font: 400 16px/1.45 var(--face);
+    font-variant-numeric: tabular-nums;
+    -webkit-font-smoothing: antialiased;
+  }
+  main { max-width: 880px; margin: 0 auto; padding: 28px 24px 64px; }
+
+  /* ---- masthead ---- */
+  header { display: flex; align-items: baseline; gap: 20px; flex-wrap: wrap; }
+  h1 {
+    margin: 0; font-weight: 700; font-size: 34px; line-height: 1;
+    font-stretch: 75%; letter-spacing: 0.01em;
+  }
+  .status { margin: 0; color: var(--dim); flex: 1 1 300px; }
+  .status b { font-weight: 600; color: var(--ink); }
+  .status.live b { color: var(--ok); }
+  .status.bad b { color: var(--red); }
+
+  /* ---- the trace: what the shaker is being sent ---- */
+  .trace {
+    margin-top: 20px; position: relative;
+    background: var(--well); border: 1px solid var(--rule); border-radius: 4px;
+  }
+  .trace canvas { display: block; width: 100%; height: 150px; }
+  .trace .note {
+    position: absolute; left: 12px; top: 9px; margin: 0;
+    font-size: 13px; color: var(--dim);
+  }
+  .trace .limit {
+    position: absolute; right: 12px; top: 9px; margin: 0;
+    font-size: 13px; font-weight: 600; color: var(--red); visibility: hidden;
+  }
+  .trace.limiting .limit { visibility: visible; }
+  .trace.limiting { border-color: var(--red); }
+
+  /* ---- sections ---- */
+  section { margin-top: 36px; }
+  h2 {
+    margin: 0 0 4px; font-size: 21px; font-weight: 600; font-stretch: 85%;
+  }
+  .lede { margin: 0 0 14px; color: var(--dim); max-width: 62ch; font-size: 15px; }
+  .alert { color: var(--amber); }
+  .alert.bad { color: var(--red); }
+
+  .row {
+    display: grid; align-items: center; column-gap: 16px;
+    grid-template-columns: minmax(150px, 230px) 1fr 3.2em auto;
+    padding: 11px 0; border-top: 1px solid var(--rule);
+  }
+  .row:last-child { border-bottom: 1px solid var(--rule); }
+  .row .name { font-weight: 600; }
+  .row .hint { display: block; font-weight: 400; font-size: 13.5px; color: var(--dim); line-height: 1.3; }
+  .row output { text-align: right; color: var(--ink); }
+  .row .unit { color: var(--dim); font-size: 13px; }
+  .row .tail { display: flex; gap: 8px; justify-content: flex-end; min-width: 132px; }
+  .row.off .name, .row.off output { color: var(--dim); }
+
+  /* ---- faders ---- */
+  .fader { position: relative; padding: 6px 0 9px; }
+  input[type=range] {
+    --v: 50%;
+    -webkit-appearance: none; appearance: none;
+    width: 100%; height: 22px; margin: 0; background: transparent; cursor: pointer;
+  }
+  input[type=range]::-webkit-slider-runnable-track {
+    height: 6px; border-radius: 3px;
+    background: linear-gradient(to right, var(--amber) var(--v), var(--rule) var(--v));
+  }
+  input[type=range]::-moz-range-track { height: 6px; border-radius: 3px; background: var(--rule); }
+  input[type=range]::-moz-range-progress { height: 6px; border-radius: 3px; background: var(--amber); }
+  input[type=range]::-webkit-slider-thumb {
+    -webkit-appearance: none; width: 12px; height: 22px; margin-top: -8px;
+    border-radius: 2px; background: var(--ink); border: 0;
+  }
+  input[type=range]::-moz-range-thumb {
+    width: 12px; height: 22px; border-radius: 2px; background: var(--ink); border: 0;
+  }
+  .row.off input[type=range]::-webkit-slider-runnable-track {
+    background: linear-gradient(to right, var(--amber-low) var(--v), var(--rule) var(--v));
+  }
+  /* live output of this effect, under its fader */
+  .meter { position: absolute; left: 0; right: 0; bottom: 2px; height: 3px; background: var(--well); border-radius: 2px; overflow: hidden; }
+  .meter i { display: block; height: 100%; width: 0; background: var(--ok); }
+
+  /* ---- buttons, selects ---- */
+  button, select {
+    font: inherit; color: var(--ink); background: var(--panel);
+    border: 1px solid var(--rule); border-radius: 4px; padding: 6px 12px; cursor: pointer;
+  }
+  button:hover, select:hover { border-color: var(--dim); }
+  button:active { background: var(--well); }
+  button:disabled { opacity: 0.4; cursor: default; }
+  button:disabled:hover { border-color: var(--rule); }
+  button[aria-pressed=true] { background: var(--amber); border-color: var(--amber); color: #1a1408; font-weight: 600; }
+  button.danger[aria-pressed=true] { background: var(--red); border-color: var(--red); color: #fff; }
+  select { min-width: 0; max-width: 100%; padding-right: 8px; }
+  :focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
+
+  .bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 14px; }
+  .bar select { flex: 1 1 260px; }
+  .readout { font-size: 22px; font-weight: 600; min-width: 6.5ch; }
+  .readout.idle { font-size: 15px; font-weight: 400; color: var(--dim); }
+  .seg { display: inline-flex; }
+  .seg button { border-radius: 0; margin-left: -1px; }
+  .seg button:first-child { border-radius: 4px 0 0 4px; margin-left: 0; }
+  .seg button:last-child { border-radius: 0 4px 4px 0; }
+
+  /* ---- session ---- */
+  ul.plain { list-style: none; margin: 0; padding: 0; }
+  ul.plain li {
+    display: flex; gap: 14px; align-items: center; justify-content: space-between;
+    padding: 8px 0; border-top: 1px solid var(--rule);
+  }
+  ul.plain li:last-child { border-bottom: 1px solid var(--rule); }
+  ul.plain .sub { color: var(--dim); font-size: 14px; }
+  .seen { display: flex; flex-wrap: wrap; gap: 6px 22px; margin: 0; color: var(--dim); font-size: 14.5px; }
+  .seen b { color: var(--ink); font-weight: 600; }
+
+  @media (max-width: 640px) {
+    main { padding: 20px 16px 48px; }
+    .row { grid-template-columns: 1fr 3.2em; row-gap: 2px; }
+    .row .label { grid-column: 1 / -1; }
+    .row .tail { grid-column: 1 / -1; justify-content: flex-start; padding-top: 4px; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>SC Shaker</h1>
+    <p class="status" id="game"><b>Starting</b></p>
+    <button id="mute" class="danger" aria-pressed="false">Mute</button>
+  </header>
+
+  <div class="trace" id="trace">
+    <canvas id="scope" aria-label="Live trace of the signal sent to the shaker"></canvas>
+    <p class="note">Signal to the shaker, last second</p>
+    <p class="limit">Limiting. Lower the master or an effect.</p>
+  </div>
+
+  <section>
+    <h2>Output</h2>
+    <p class="lede" id="audio">Checking sound cards</p>
+    <div class="bar">
+      <select id="device" aria-label="Sound card"></select>
+      <div class="seg" role="group" aria-label="Channel">
+        <button data-ch="both">Both</button><button data-ch="left">Left</button><button data-ch="right">Right</button>
+      </div>
+      <button id="rescan">Rescan sound cards</button>
+    </div>
+    <div id="master-rows"></div>
+  </section>
+
+  <section>
+    <h2>In a ship</h2>
+    <p class="lede">Each fader sets how strongly that effect reaches the shaker. The green line under a fader shows the effect firing.</p>
+    <div id="effects-ship"></div>
+  </section>
+
+  <section>
+    <h2>On foot</h2>
+    <div id="effects-foot"></div>
+  </section>
+
+  <section>
+    <h2>Shaker tuning</h2>
+    <p class="lede">The sweep plays one tone that climbs from 10 to 100 Hz over 30 seconds, in place of the effects. Press a button the moment it feels strongest, where the knocking stops on the way up, and where it turns into a buzz.</p>
+    <div class="bar">
+      <button id="sweep" aria-pressed="false">Start sweep</button>
+      <span id="sweep-hz" class="readout idle" aria-live="off">Sweep is off</span>
+      <button id="mark-centre" disabled>Strongest here</button>
+      <button id="mark-low" disabled>Set lowest here</button>
+      <button id="mark-high" disabled>Set highest here</button>
+    </div>
+    <p class="lede">Every effect is kept between the lowest and highest frequency, so nothing outside that range is ever sent to the shaker.</p>
+    <div id="tuning"></div>
+  </section>
+
+  <section>
+    <h2>Recordings</h2>
+    <p class="lede">Record what the game sends while you play, then replay it here to adjust the faders without the game running.</p>
+    <div class="bar">
+      <button id="record" class="danger" aria-pressed="false">Record session</button>
+      <span id="rec-note" class="sub"></span>
+    </div>
+    <ul class="plain" id="recordings"></ul>
+  </section>
+
+  <section>
+    <h2>Received from the game</h2>
+    <p class="seen" id="seen">Nothing yet.</p>
+  </section>
+</main>
+
+<script>
+"use strict";
+const $ = (sel) => document.querySelector(sel);
+const el = (tag, props = {}, ...kids) => {
+  const node = Object.assign(document.createElement(tag), props);
+  for (const kid of kids) node.append(kid);
+  return node;
+};
+
+// ---------- talking to the app ----------
+const post = (path, body = {}) => fetch(path, {
+  method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
+});
+let pending = null;                       // settings waiting to be sent
+function change(patch) {
+  pending = merge(pending || {}, patch);
+}
+function merge(into, from) {
+  for (const [key, val] of Object.entries(from)) {
+    into[key] = val && typeof val === "object" ? merge(into[key] || {}, val) : val;
+  }
+  return into;
+}
+setInterval(() => {
+  if (!pending) return;
+  const body = pending; pending = null;
+  post("/api/settings", body).catch(() => {});
+}, 60);
+
+// ---------- faders ----------
+// Each fader knows how to read its value out of the settings and how to write
+// it back. A fader the user is holding is not overwritten by incoming state.
+const faders = [];
+function fader({ parent, id, label, hint, min = 0, max = 100, step = 1, unit = "%", read, write, toggle, test }) {
+  const input = el("input", { type: "range", min, max, step, id: "f-" + id });
+  input.setAttribute("aria-label", label);
+  const out = el("output");
+  const meter = el("i");
+  const row = el("div", { className: "row" },
+    el("label", { className: "label name", htmlFor: "f-" + id }, label,
+      hint ? el("span", { className: "hint" }, hint) : ""),
+    el("div", { className: "fader" }, input, test ? el("div", { className: "meter" }, meter) : ""),
+    el("div", {}, out, el("span", { className: "unit" }, " " + unit)),
+  );
+  const tail = el("div", { className: "tail" });
+  let onBtn = null;
+  if (toggle) {
+    onBtn = el("button", {}, "On");
+    onBtn.addEventListener("click", () => {
+      const on = onBtn.getAttribute("aria-pressed") !== "true";
+      paintToggle(on);
+      toggle.write(on);
+    });
+    tail.append(onBtn);
+  }
+  if (test) {
+    const btn = el("button", {}, "Test");
+    btn.setAttribute("aria-label", "Test " + label);
+    btn.addEventListener("click", () => post("/api/test", { effect: id }));
+    tail.append(btn);
+  }
+  row.append(tail);
+  parent.append(row);
+
+  const paint = (v) => {
+    input.style.setProperty("--v", ((v - min) / (max - min) * 100) + "%");
+    out.textContent = String(Math.round(v));
+  };
+  const paintToggle = (on) => {
+    onBtn.setAttribute("aria-pressed", String(on));
+    onBtn.textContent = on ? "On" : "Off";
+    row.classList.toggle("off", !on);
+  };
+  let held = 0;
+  input.addEventListener("input", () => {
+    held = Date.now();
+    paint(+input.value);
+    write(+input.value);
+  });
+  faders.push({
+    id, meter,
+    sync(settings) {
+      if (Date.now() - held > 900) {
+        const v = read(settings);
+        input.value = v; paint(v);
+      }
+      if (onBtn && Date.now() - held > 900) paintToggle(toggle.read(settings));
+    },
+  });
+}
+
+fader({
+  parent: $("#master-rows"), id: "master", label: "Master",
+  hint: "Overall strength of everything.",
+  read: (s) => s.master * 100, write: (v) => change({ master: v / 100 }),
+});
+
+const tuning = $("#tuning");
+fader({
+  parent: tuning, id: "centre", label: "Strongest frequency", unit: "Hz", min: 20, max: 80,
+  hint: "Effects are pitched around this. Find it with the sweep.",
+  read: (s) => s.centre, write: (v) => change({ centre: v }),
+});
+fader({
+  parent: tuning, id: "band_low", label: "Lowest frequency", unit: "Hz", min: 10, max: 60,
+  hint: "Raise it if the shaker knocks or bottoms out on deep hits.",
+  read: (s) => s.band_low, write: (v) => change({ band_low: v }),
+});
+fader({
+  parent: tuning, id: "band_high", label: "Highest frequency", unit: "Hz", min: 40, max: 120,
+  hint: "Lower it if effects turn buzzy or you can hear them.",
+  read: (s) => s.band_high, write: (v) => change({ band_high: v }),
+});
+fader({
+  parent: tuning, id: "ducking", label: "Ducking",
+  hint: "How far a shot or impact pushes the continuous rumble down so the hit stands out.",
+  read: (s) => s.ducking * 100, write: (v) => change({ ducking: v / 100 }),
+});
+fader({
+  parent: tuning, id: "heartbeat_min_bpm", label: "Heartbeat starts at", unit: "bpm", min: 0, max: 160,
+  hint: "The heartbeat stays silent below this pulse. Zero plays it always.",
+  read: (s) => s.heartbeat_min_bpm, write: (v) => change({ heartbeat_min_bpm: v }),
+});
+
+fetch("/api/meta").then((r) => r.json()).then((meta) => {
+  for (const fx of meta) {
+    fader({
+      parent: $("#effects-" + fx.group), id: fx.id, label: fx.label, hint: fx.hint, test: true,
+      read: (s) => s.effects[fx.id].gain * 100,
+      write: (v) => change({ effects: { [fx.id]: { gain: v / 100 } } }),
+      toggle: {
+        read: (s) => s.effects[fx.id].on,
+        write: (on) => change({ effects: { [fx.id]: { on } } }),
+      },
+    });
+  }
+});
+
+// ---------- output controls ----------
+const deviceSel = $("#device");
+let deviceHeld = 0;
+async function loadDevices(current) {
+  const list = await fetch("/api/devices").then((r) => r.json()).catch(() => []);
+  deviceSel.replaceChildren(el("option", { value: "" }, "No sound card selected"));
+  const names = new Set();
+  for (const d of list) {
+    names.add(d.name);
+    deviceSel.append(el("option", { value: d.name },
+      d.name + (d.system_default ? " (Windows default)" : "")));
+  }
+  if (current && !names.has(current)) {
+    deviceSel.append(el("option", { value: current }, current + " (not connected)"));
+  }
+  deviceSel.value = current || "";
+}
+deviceSel.addEventListener("change", () => {
+  deviceHeld = Date.now();
+  change({ device: deviceSel.value || null });
+});
+$("#rescan").addEventListener("click", async () => {
+  await post("/api/rescan");
+  setTimeout(() => loadDevices(state && state.settings.device), 700);
+});
+for (const btn of document.querySelectorAll("[data-ch]")) {
+  btn.addEventListener("click", () => {
+    paintChannels(btn.dataset.ch);
+    change({ channels: btn.dataset.ch });
+  });
+}
+function paintChannels(mode) {
+  for (const btn of document.querySelectorAll("[data-ch]")) {
+    btn.setAttribute("aria-pressed", String(btn.dataset.ch === mode));
+  }
+}
+const muteBtn = $("#mute");
+muteBtn.addEventListener("click", () => {
+  const muted = muteBtn.getAttribute("aria-pressed") !== "true";
+  paintMute(muted);
+  change({ muted });
+});
+function paintMute(muted) {
+  muteBtn.setAttribute("aria-pressed", String(muted));
+  muteBtn.textContent = muted ? "Muted" : "Mute";
+}
+
+// ---------- sweep ----------
+const sweepBtn = $("#sweep");
+const marks = { centre: [20, 80], band_low: [10, 60], band_high: [40, 120] };
+let sweepHz = null;
+sweepBtn.addEventListener("click", () => {
+  post("/api/sweep", { on: sweepBtn.getAttribute("aria-pressed") !== "true" });
+});
+for (const [id, key] of [["mark-centre", "centre"], ["mark-low", "band_low"], ["mark-high", "band_high"]]) {
+  $("#" + id).addEventListener("click", () => {
+    if (sweepHz === null) return;
+    const [min, max] = marks[key];
+    change({ [key]: Math.round(Math.min(max, Math.max(min, sweepHz))) });
+  });
+}
+function paintSweep(hz, muted) {
+  sweepHz = hz;
+  const on = hz !== null;
+  sweepBtn.setAttribute("aria-pressed", String(on));
+  sweepBtn.textContent = on ? "Stop sweep" : "Start sweep";
+  const out = $("#sweep-hz");
+  out.classList.toggle("idle", !on);
+  out.textContent = on ? Math.round(hz) + " Hz" + (muted ? ", muted" : "") : "Sweep is off";
+  for (const id of ["mark-centre", "mark-low", "mark-high"]) $("#" + id).disabled = !on;
+}
+
+// ---------- recordings ----------
+const recBtn = $("#record");
+recBtn.addEventListener("click", () => {
+  post("/api/record", { on: recBtn.getAttribute("aria-pressed") !== "true" });
+});
+const megabytes = (n) => (n / 1048576).toFixed(n < 10485760 ? 1 : 0) + " MB";
+let recListKey = "";
+function paintRecordings(list, replay) {
+  const key = JSON.stringify([list, replay.file]);
+  if (key === recListKey) return;
+  recListKey = key;
+  const ul = $("#recordings");
+  ul.replaceChildren();
+  for (const rec of list) {
+    const playing = replay.file === rec.name;
+    const btn = el("button", {}, playing ? "Stop replay" : "Replay");
+    btn.setAttribute("aria-pressed", String(playing));
+    btn.addEventListener("click", () => post("/api/replay", { file: playing ? null : rec.name }));
+    ul.append(el("li", {},
+      el("span", {}, rec.name, " ", el("span", { className: "sub" }, megabytes(rec.bytes))), btn));
+  }
+}
+
+// ---------- live state ----------
+let state = null;
+let devicesLoaded = false;
+let build = null;
+async function poll() {
+  try {
+    state = await fetch("/api/state").then((r) => r.json());
+  } catch {
+    setStatus("bad", "Not running", "The app has stopped. Start it again and reload this page.");
+    return;
+  }
+  // The app loaded new effects while this page was open: its list of faders
+  // may be out of date, so start again.
+  if (build !== null && state.build !== build) { location.reload(); return; }
+  build = state.build;
+  const { settings, game, audio, activity, recording, replay } = state;
+
+  for (const f of faders) {
+    f.sync(settings);
+    if (f.meter && activity[f.id] !== undefined) {
+      f.meter.style.width = Math.min(100, activity[f.id] * 100) + "%";
+    }
+  }
+  paintChannels(settings.channels);
+  paintMute(settings.muted);
+  if (!devicesLoaded) { devicesLoaded = true; loadDevices(settings.device); }
+  else if (Date.now() - deviceHeld > 1500 && deviceSel.value !== (settings.device || "")) {
+    loadDevices(settings.device);
+  }
+
+  // game line
+  const where = game.in_vehicle ? "In " + (game.vehicle || "a vehicle") + "." : (game.receiving ? "On foot." : "");
+  if (game.error) setStatus("bad", "Cannot listen for the game", game.error);
+  else if (replay.file) setStatus("live", "Replaying", replay.file + ", " + Math.round(replay.position) + " s in.");
+  else if (game.connected && game.receiving) setStatus("live", "Star Citizen connected", game.rate + " events a second. " + where);
+  else if (game.connected) setStatus("live", "Star Citizen connected", "Nothing coming in right now, which is normal in menus.");
+  else setStatus("", "Waiting for Star Citizen", "It connects while loading. If the game was already open, restart it.");
+
+  // output line
+  const line = $("#audio");
+  line.className = "lede";
+  if (audio.error) {
+    line.classList.add("alert", "bad");
+    line.textContent = "Cannot play: " + audio.error + ". Trying again every few seconds.";
+  } else if (audio.playing) {
+    line.textContent = "Playing to " + audio.device + " at " + (audio.sample_rate / 1000) + " kHz.";
+  } else {
+    line.classList.add("alert");
+    line.textContent = "No sound card selected. Choose the one your shaker amplifier is plugged into. The trace and meters work without one.";
+  }
+  $("#trace").classList.toggle("limiting", audio.limiting);
+  paintSweep(state.sweep.hz, settings.muted);
+
+  // recordings
+  recBtn.setAttribute("aria-pressed", String(recording.on));
+  recBtn.textContent = recording.on ? "Stop recording" : "Record session";
+  $("#rec-note").textContent = recording.on ? recording.file + ", " + megabytes(recording.bytes) : "";
+  paintRecordings(state.recordings || [], replay);
+
+  // what the game has sent
+  const seen = $("#seen");
+  if (state.seen.length) {
+    seen.replaceChildren(...state.seen.map((ev) =>
+      el("span", {}, (ev.name ? ev.name.replaceAll("_", " ") : "event " + ev.key) + " ",
+        el("b", {}, ev.posted.toLocaleString()))));
+  } else {
+    seen.textContent = "Nothing yet.";
+  }
+}
+function setStatus(kind, head, rest) {
+  const p = $("#game");
+  p.className = "status " + kind;
+  p.replaceChildren(el("b", {}, head), " " + rest);
+}
+setInterval(poll, 160);
+poll();
+
+// ---------- the trace ----------
+const canvas = $("#scope");
+const ctx = canvas.getContext("2d");
+function fit() {
+  const ratio = window.devicePixelRatio || 1;
+  canvas.width = Math.round(canvas.clientWidth * ratio);
+  canvas.height = Math.round(canvas.clientHeight * ratio);
+}
+window.addEventListener("resize", fit);
+fit();
+function draw(samples) {
+  const w = canvas.width, h = canvas.height, mid = h / 2, ratio = window.devicePixelRatio || 1;
+  ctx.clearRect(0, 0, w, h);
+  ctx.strokeStyle = "#313a4b"; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(0, mid); ctx.lineTo(w, mid); ctx.stroke();
+  if (!samples.length) return;
+  ctx.strokeStyle = "#f0a53a"; ctx.lineWidth = 1.5 * ratio; ctx.lineJoin = "round";
+  ctx.beginPath();
+  const step = w / (samples.length - 1), gain = mid * 0.88;
+  for (let i = 0; i < samples.length; i++) {
+    const y = mid - samples[i] * gain;
+    if (i) ctx.lineTo(i * step, y); else ctx.moveTo(0, y);
+  }
+  ctx.stroke();
+}
+async function trace() {
+  try {
+    draw(await fetch("/api/scope").then((r) => r.json()));
+  } catch { /* the status line already says the app is down */ }
+  setTimeout(trace, document.hidden ? 1000 : 70);
+}
+trace();
+</script>
+</body>
+</html>

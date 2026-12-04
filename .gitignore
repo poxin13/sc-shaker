@@ -35,3 +35,7 @@ vendor/livemotion-connector/*
 
 # --- the user's own SimHub settings ------------------------------------
 simhub/profile-backups/
+
+# --- sc-shaker: the user's own settings -----------------------------
+shaker.json
+shaker.tmp

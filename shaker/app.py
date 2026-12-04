@@ -1,0 +1,270 @@
+"""Wires the pieces together: game server, engine, sound card, recordings.
+
+The game connects once, while it loads, and does not come back if this process
+restarts. So the part that holds that connection (the gRPC service) is kept
+apart from the part that changes while effects are being tuned (settings,
+engine, telemetry mapping, sound output). `App.reload()` re-imports the second
+part and swaps it in under the live connection.
+"""
+from __future__ import annotations
+
+import importlib
+import json
+import logging
+import pathlib
+import threading
+import time
+from concurrent import futures
+from typing import Any
+
+import grpc
+
+import scapi.server as scserver
+from scapi import data_root
+from scapi.mapping import EVENT_NAMES, map_event
+
+from . import audio as audio_mod
+from . import engine as engine_mod
+from . import settings as settings_mod
+from . import telemetry as telemetry_mod
+
+# In dependency order: each imports names from the ones before it.
+RELOADABLE = (settings_mod, engine_mod, telemetry_mod, audio_mod)
+
+log = logging.getLogger("shaker")
+
+
+class _Recorder(scserver.Recorder):
+    """The upstream recorder, made safe to stop while the game is posting."""
+
+    def write(self, kind: str, payload: dict) -> None:
+        try:
+            super().write(kind, payload)
+        except ValueError:      # file closed between the check and the write
+            pass
+
+    def close(self) -> None:
+        with self._lock:
+            super().close()
+            self._fh = None
+
+
+class App:
+    def __init__(self, root: pathlib.Path | None = None) -> None:
+        self.root = root or data_root()
+        self.captures = self.root / "captures"
+        self.settings, self.engine, self.sink, self.audio = self._build()
+        self.build = 1                 # goes up on every reload; the page watches it
+        self._reload_lock = threading.Lock()
+        # The sink stands in for upstream's UDP aggregator: same update() call.
+        self.service = scserver.LiveMotionService(_Recorder(None), agg=self.sink)
+        self._grpc: grpc.Server | None = None
+        self.game_port: int | None = None
+        self.game_error: str | None = None
+
+        self._lock = threading.Lock()
+        self._recording: pathlib.Path | None = None
+        self._replay_stop = threading.Event()
+        self._replay_thread: threading.Thread | None = None
+        self._replay_file: str | None = None
+        self._replay_pos = 0.0
+        self._rate_mark = (time.monotonic(), 0)
+        self._rate = 0.0
+
+    def _build(self):
+        settings = settings_mod.Settings(self.root / "shaker.json")
+        engine = engine_mod.Engine(settings.data)
+        sink = telemetry_mod.TelemetrySink(engine, settings.data)
+        audio = audio_mod.AudioOutput(engine, settings.data)
+        return settings, engine, sink, audio
+
+    def reload(self) -> str | None:
+        """Load the effect code and settings file again, keeping the game link.
+
+        Covers settings.py, engine.py, telemetry.py, audio.py and shaker.json.
+        Returns None, or what went wrong; on failure the previous code keeps
+        running.
+        """
+        with self._reload_lock:
+            try:
+                for mod in RELOADABLE:      # catch a typo before touching anything
+                    path = pathlib.Path(mod.__file__)
+                    compile(path.read_text(encoding="utf8"), str(path), "exec")
+                for mod in RELOADABLE:
+                    importlib.reload(mod)
+                settings, engine, sink, audio = self._build()
+            except Exception as e:
+                log.exception("reload failed; still running the previous code")
+                return f"{type(e).__name__}: {e}"
+            self.stop_replay()
+            old = self.sink
+            self.audio.stop()
+            for name in ("events", "last_event", "vehicle", "in_vehicle_until", "heart_rate"):
+                if hasattr(old, name) and hasattr(sink, name):
+                    setattr(sink, name, getattr(old, name))
+            self.settings, self.engine, self.sink, self.audio = settings, engine, sink, audio
+            self.service.agg = sink
+            audio.start()
+            self.build += 1
+            log.info("reloaded effects and settings (build %d)", self.build)
+            return None
+
+    # -- game-facing server ----------------------------------------------
+
+    def start_game_server(self, port: int, plaintext: bool = False) -> bool:
+        """Listen for Star Citizen's D-BOX client. Loopback only."""
+        cert = self.root / "certs" / "livemotion.crt"
+        key = self.root / "certs" / "livemotion.key"
+        server = grpc.server(futures.ThreadPoolExecutor(max_workers=8))
+        scserver.pbg.add_LiveMotionServicer_to_server(self.service, server)
+        addr = f"127.0.0.1:{port}"
+        try:
+            if plaintext:
+                bound = server.add_insecure_port(addr)
+            else:
+                if not cert.exists() or not key.exists():
+                    self.game_error = ("No certificate yet. Run "
+                                       "“sh scripts/make_cert.sh” once, then restart.")
+                    return False
+                bound = server.add_secure_port(
+                    addr, scserver.build_credentials(cert, key))
+            if not bound:
+                raise RuntimeError("bind failed")
+        except Exception as e:
+            self.game_error = (f"Port {port} is not available ({e}). Close whatever "
+                               f"else is using it, or pick another with --port.")
+            return False
+        server.start()
+        self._grpc, self.game_port, self.game_error = server, port, None
+        log.info("waiting for Star Citizen on %s", addr)
+        return True
+
+    def start(self) -> None:
+        self.audio.start()
+
+    def stop(self) -> None:
+        self.stop_replay()
+        self.record(False)
+        if self._grpc is not None:
+            self._grpc.stop(grace=0.5)
+        self.audio.stop()
+
+    # -- recordings ------------------------------------------------------
+
+    def record(self, on: bool) -> None:
+        with self._lock:
+            if on and self._recording is None:
+                path = self.captures / time.strftime("session-%Y%m%d-%H%M%S.jsonl")
+                self.service.rec = _Recorder(path)
+                self._recording = path
+            elif not on and self._recording is not None:
+                old, self.service.rec = self.service.rec, _Recorder(None)
+                old.close()
+                self._recording = None
+
+    def recordings(self) -> list[dict[str, Any]]:
+        if not self.captures.is_dir():
+            return []
+        files = sorted(self.captures.glob("*.jsonl"),
+                       key=lambda p: p.stat().st_mtime, reverse=True)
+        return [{"name": p.name, "bytes": p.stat().st_size} for p in files[:30]]
+
+    def start_replay(self, name: str) -> bool:
+        path = self.captures / pathlib.Path(name).name   # no directory traversal
+        if not path.is_file():
+            return False
+        self.stop_replay()
+        self._replay_stop.clear()
+        self._replay_file = path.name
+        self._replay_pos = 0.0
+        self._replay_thread = threading.Thread(
+            target=self._replay, args=(path,), name="shaker-replay", daemon=True)
+        self._replay_thread.start()
+        return True
+
+    def stop_replay(self) -> None:
+        t = self._replay_thread
+        if t is not None:
+            self._replay_stop.set()
+            t.join(timeout=1.5)
+        self._replay_thread = None
+        self._replay_file = None
+
+    def _replay(self, path: pathlib.Path) -> None:
+        """Feed a recorded session through the sink at its original pace."""
+        first = None
+        began = time.monotonic()
+        try:
+            with path.open(encoding="utf8") as fh:
+                for line in fh:
+                    if self._replay_stop.is_set():
+                        break
+                    try:
+                        rec = json.loads(line)
+                    except json.JSONDecodeError:
+                        continue
+                    if not str(rec.get("kind", "")).startswith("post_event"):
+                        continue
+                    stamp = rec.get("t") or 0.0
+                    if first is None:
+                        first = stamp
+                    self._replay_pos = stamp - first
+                    wait = self._replay_pos - (time.monotonic() - began)
+                    if wait > 0 and self._replay_stop.wait(min(wait, 5.0)):
+                        break
+                    self.sink.update(map_event(rec))
+        except OSError as e:
+            log.warning("replay stopped: %s", e)
+        self.engine.silence()
+        self._replay_file = None
+
+    # -- state for the UI --------------------------------------------------
+
+    def state(self) -> dict[str, Any]:
+        now = time.monotonic()
+        t0, n0 = self._rate_mark
+        if now - t0 >= 0.5:
+            self._rate = (self.sink.events - n0) / (now - t0)
+            self._rate_mark = (now, self.sink.events)
+
+        game = self.sink.status()
+        game.update({
+            "connected": self.service._clients > 0,
+            "rate": round(self._rate),
+            "port": self.game_port,
+            "error": self.game_error,
+        })
+        audio = self.audio.status()
+        audio.update({
+            "peak": round(self.engine.peak, 3),
+            "limiting": now - self.engine.limited_at < 0.4,
+        })
+        rec = self._recording
+        return {
+            "build": self.build,
+            "settings": self.settings.snapshot(),
+            "game": game,
+            "audio": audio,
+            "activity": {k: round(v, 3) for k, v in self.engine.activity.items()},
+            "recording": {
+                "on": rec is not None,
+                "file": rec.name if rec else None,
+                "bytes": rec.stat().st_size if rec and rec.exists() else 0,
+            },
+            "replay": {"file": self._replay_file, "position": round(self._replay_pos, 1)},
+            "recordings": self.recordings(),
+            "sweep": {"hz": None if self.engine.sweep_hz is None
+                      else round(self.engine.sweep_hz, 1)},
+            "seen": [
+                {"key": row["eventKey"],
+                 "name": EVENT_NAMES.get(row["eventKey"], ""),
+                 "posted": row["posted"]}
+                for row in self.service.registry.summary() if row["posted"]
+            ],
+        }
+
+    def meta(self) -> list[dict[str, Any]]:
+        have = self.settings.data["effects"]
+        return [{"id": k, "label": v["label"], "hint": v["hint"], "kind": v["kind"],
+                 "group": v["group"]}
+                for k, v in settings_mod.EFFECTS.items() if k in have]
