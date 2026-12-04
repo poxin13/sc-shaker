@@ -5,6 +5,8 @@ the haptic telemetry the game already sends out and turns it into low-frequency
 sound for a tactile transducer bolted to your seat. No SimHub, no D-BOX
 hardware.
 
+<img src="../docs/control-page-live.png" alt="The SC Shaker control page while the bundled test session plays: the signal going to the shaker drawn as a trace, and a fader for each effect" width="820">
+
 ```
 Star Citizen --> D-BOX's own connector --> SC Shaker --> sound card --> amp --> shaker
 ```
@@ -37,7 +39,9 @@ What you feel:
 Each effect has its own fader and on/off switch on a local control page, along
 with a sound card picker, a frequency sweep for finding what your shaker and
 seat respond to, and session recording so you can tune at your desk.
-The [control page](#the-control-page) is pictured further down.
+The picture above is the control page during the scripted test session
+described under [Try it without the game](#try-it-without-the-game); the whole
+page is shown [further down](#the-control-page).
 
 ## Where it comes from
 
@@ -49,7 +53,13 @@ feeds SimHub.
 
 SC Shaker adds one folder, [`shaker/`](../shaker), that skips SimHub and
 synthesises the shaker signal directly. That suits a rig with one transducer,
-where SimHub is more than is needed. Along the way a few more of the game's
+where SimHub is more than is needed.
+
+It drives a single shaker because one shaker is the hardware it was built and
+tested on, not because the approach stops there. Every effect is already
+generated separately before being mixed, so sending different effects to
+different shakers is a reasonable thing to add; it just hasn't been, because
+there is nothing here to test it on. Along the way a few more of the game's
 unnamed events were identified from recordings (ship gun shots, missile
 launches, landing gear, ship power, jump points, quantum travel); the notes
 are at the top of
