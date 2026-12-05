@@ -9,6 +9,8 @@ from pathlib import Path
 
 import pytest
 
+from rig import rig  # noqa: F401
+
 # A launch.pyw that only records how it was started, then ends.
 RECORDER = """\
 import json, os, sys
