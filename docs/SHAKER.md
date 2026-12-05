@@ -47,9 +47,10 @@ you play.
 
 To pick up a change without losing the game, right-click the tray icon and
 choose **Reload settings file**. That loads `shaker.json` and the effect code
-(`settings.py`, `engine.py`, `telemetry.py`, `audio.py`) again while the game
-stays connected, and an open control page refreshes itself. If the new code has
-a mistake in it, the reload is refused and the old code keeps running. Changes
+(`settings.py`, `engine.py`, `signals.py`, `ship.py`, `character.py`,
+`telemetry.py`, `audio.py`) again while the game stays connected, and an open
+control page refreshes itself. If the new code has a mistake in it, the reload
+is refused and the old code keeps running. Changes
 to `app.py`, `web.py`, `tray.py` or `__main__.py` still need a full restart.
 `POST /api/reload` does the same from a script.
 
@@ -225,18 +226,28 @@ Everything on the page is saved to `shaker.json` in the data folder
 (`%LOCALAPPDATA%\SC Shaker\data`). One block is not on the page:
 
 ```json
-"reference": { "accel": 120, "speed": 300, "turn_rate": 1.5, "recoil": 0.06,
-               "impact": 10, "bump": 100, "wreck": 40 }
+"reference": { "accel": 120, "speed": 300, "turn_rate": 1.5, "turret_rate": 1.4,
+               "recoil": 0.06, "impact": 10, "hit_taken": 15, "bump": 100,
+               "gforce": 200, "landing": 12, "eva_thrust": 12, "wreck": 40 }
 ```
 
 These say what counts as full strength for each telemetry value: thrust in
 m/s², speed in m/s, rotation in rad/s. The ship is taken to have hit something
 when it accelerates `bump` m/s² harder than its thrusters asked for; lower it
 to feel lighter scrapes. `wreck` is the speed, in m/s, lost in a single frame
-that counts as a full-strength impact. They are estimates from
-recordings in two light fighters; if thrust never gets going in a slow hauler,
-lower `accel`, and so on. After editing, choose **Reload settings file** from
-the tray icon; do not move a fader in between, or the page saves over your edit.
+that counts as a full-strength impact. Also:
+
+- `turret_rate`: how fast a turret turns, in rad/s (a fast turn reads 1.4).
+- `impact`: only sizes an explosion that arrives without the game's own intensity.
+- `hit_taken`: the size of a hit on your ship (the game reports 2 to 19).
+- `gforce`: sustained acceleration in m/s² (a hard turn reads about 206).
+- `landing`: falling speed at touchdown in m/s (a fall that costs health reads about 12).
+- `eva_thrust`: the suit thrusters' push (thrusting reads 3.5, braking 8 to 17).
+
+They are estimates from a handful of recordings; if thrust never gets going
+in a slow hauler, lower `accel`, and so on. After editing, choose **Reload
+settings file** from the tray icon; do not move a fader in between, or the page
+saves over your edit.
 
 ## Options
 
@@ -286,8 +297,9 @@ really hold. The notes at the top of `shaker/telemetry.py` have the details.
 The Arrow's crash sent no impact event, so a ship collision is also detected
 from acceleration the thrusters did not ask for, sized by the speed lost.
 
-Hand-held weapons, footsteps and the game's own impact event have only been
-seen in upstream's recording.
+Hand-held weapons have only been seen in upstream's recording. Footsteps and
+the game's own impact event (8) turned up again in the recordings of
+2026-12-04 and 05 below, event 8 with explosions rather than a crash.
 
 A fourth recording, in an Origin M80, covered a jump point and a quantum jump.
 The game sends its own shake strength for a jump point (the approach, the
@@ -316,6 +328,7 @@ since the Arena Commander spawn fix. A spawn freezes the ship frame with every
 value exactly zero, and the fix treats only a freeze with non-zero values as
 quantum travel. A real jump is covered by tests built by hand, not by a
 recording.
+
 The "Received from the game" list on the page shows which event
 types your own sessions produce; unnamed ones there are the candidates for new
 effects. To identify one, record a session doing one distinct thing at a time

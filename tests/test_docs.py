@@ -1,6 +1,9 @@
+import json
+import re
 from pathlib import Path
 
 import shaker
+from shaker.settings import DEFAULTS
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -12,6 +15,12 @@ def test_page_and_readme_name_the_new_effects():
     for label in ("Explosions", "Hits taken", "VTOL", "Turret", "G-force",
                   "Engine idle", "Landings", "EVA thrusters"):
         assert label in readme
+
+
+def test_reference_block_matches_the_defaults():
+    text = (ROOT / "docs/SHAKER.md").read_text(encoding="utf8")
+    block = re.search(r'"reference": (\{.*?\})', text, re.S).group(1)
+    assert json.loads(block) == DEFAULTS["reference"]
 
 
 def test_version_and_notes():

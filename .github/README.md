@@ -241,8 +241,9 @@ with"; expect to adjust them for your own shaker and seat.
   never be replaced with a custom build.
 - This is a hobby project, not affiliated with or approved by Cloud Imperium
   Games or D-BOX. See the warning at the top of this page.
-- The effect mapping comes from a handful of recordings in light fighters.
-  Ground vehicles are not identified yet.
+- The effect mapping comes from a handful of recordings in a few ships (an
+  Arrow, an M80, a Hornet and an Asgard turret) and on foot. Ground vehicles
+  are not identified yet.
 - Day-to-day use, tuning and the full list of limits are in
   [docs/SHAKER.md](../docs/SHAKER.md).
 

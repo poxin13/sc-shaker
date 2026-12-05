@@ -1,5 +1,6 @@
-"""The ship effects: thrust, speed, maneuver, quantum travel, collisions, jump
-points, power, landing gear, the seat transition and decoupling."""
+"""The ship effects: thrust, speed, maneuver, G-force, engine idle, quantum
+travel, jump points, collisions, explosions, hits taken, power, landing gear,
+VTOL, turret turning, the seat transition and decoupling."""
 from __future__ import annotations
 
 import collections

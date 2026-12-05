@@ -91,8 +91,7 @@ DEFAULTS: dict[str, Any] = {
     "tone_pulsed": False,    # tuning tone as a train of thumps instead of steady
     "effects": {k: {"gain": v["gain"], "on": v.get("on", True)} for k, v in EFFECTS.items()},
     # What counts as "full strength" for each telemetry signal. These are
-    # estimates from recordings in two light fighters; edit shaker.json to
-    # change them.
+    # estimates from a handful of recordings; edit shaker.json to change them.
     "reference": {
         "accel": 120.0,      # m/s^2 of thrust (an Arrow: 126, or 195 boosting)
         "speed": 300.0,      # m/s

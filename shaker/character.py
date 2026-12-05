@@ -1,4 +1,4 @@
-"""The on-foot effects: footsteps, landings and the heartbeat."""
+"""The on-foot effects: footsteps, landings, EVA thrusters and the heartbeat."""
 from __future__ import annotations
 
 from typing import Any
