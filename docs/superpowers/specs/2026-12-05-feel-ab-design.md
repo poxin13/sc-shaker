@@ -238,3 +238,15 @@ Exact smoothing and glide constants within the values above; how the rumble
 level is wired to the Hits taken fader; the page layout of the box and of the
 update line; the drag interaction details; how the switches and the order
 are exposed to the engine and the telemetry.
+
+## Later ideas (parked by the owner)
+
+1. **Effect groups (Maneuvering / Combat / Ship systems).** The owner's session
+   showed that "keep the strongest one per group" would flip combat on and off
+   13-26 times a minute and cut flight to one hum for 139-212 s of a 454 s
+   session. A softer variant to try if mud remains: while combat thuds are
+   ringing, the hum cap drops by one. Grouped rows could also be a page layout.
+2. **Testing effects together.** Short scenes cut from the owner's recordings
+   (a hard turn, the 3:20 dogfight, a missile hit, a burst of incoming fire)
+   added to the Recordings list for Replay. Alternatives: a Scenes panel on the
+   page, or ticking several effects to test together.

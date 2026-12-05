@@ -220,6 +220,68 @@ checking the chain end to end. Run it with the app's own Python:
 (That path is the git clone's Python; `--cert` is the app's certificate in the
 data folder.) Do it while the game is not connected, or the two streams mix.
 
+## Trying new feel (A/B)
+
+This test build adds a box on the control page, **Try new feel (A/B)**. It has
+nine switches. Each one changes how one thing feels. A is how it felt in 0.3.0.
+B is the new way. All nine start on A. A switch applies the moment you flip it,
+so you can flip it while an effect is playing.
+
+1. **Hit rumble.** A hit adds 0.25 s x strength to a rumble (at most 1.5 s).
+   The rumble plays under the Hits taken fader. Hits that land while it runs
+   add time and do not thud.
+2. **Bigger feels deeper.** Hits taken, explosions and impacts are pitched by
+   strength, about 15% higher for the weakest and 15% lower for the strongest.
+3. **G-force drops the tone.** Pulling G slides the shared tone down towards the
+   bottom of the band. There is little room when the bottom of the band is
+   close to the centre.
+4. **Steady maneuvering.** A plain tone instead of the 7 Hz flutter, at the
+   same average loudness.
+5. **Rough thrust.** The pitch of the tone wanders by up to about 2 Hz with
+   thrust. It stays inside the band.
+6. **Incoming hits cut through.** Your own gun kicks play at 30% while a hit
+   taken, an explosion or an impact is ringing.
+7. **Calmer sustained fire.** Full strength for the first 0.3 s of a burst, then
+   easing to 40% over the next second, at most about 12 kicks a second. It
+   resets after 0.5 s without a shot.
+8. **Fewer things at once.** Within each section, at most **Keep at most** hums
+   play (1 to 6, default 3). The rest glide out over about 0.4 s.
+9. **Steady ducking.** Explosions, impacts, hits taken and landings dip the hums
+   by the full Ducking setting. Everything else (your own weapons, ship
+   systems, footsteps, heartbeat) dips them by 30% of it. The dip holds 0.15 s
+   after the latest strong thud (0.45 s inside a burst) and releases over
+   0.15 s. A crash that ends the flight stops the ship hums with the impact.
+
+### The hum cap and the order of the rows
+
+**Keep at most** sets how many hums may play at once in each section. Which
+ones stay depends on the order of the rows in that section and on how strongly
+each is playing. Drag a row up or down, or use its **▲** and **▼** buttons, to
+set the order. Rows higher up win. A hum that is already playing gets a 1.5x
+head start, so two close ones do not trade places all the time. A hum you are
+testing always plays.
+
+### Updates
+
+The update check and **Update now** sit together at the top of the page.
+
+### Comparing
+
+The best way to compare is **Replay**. Pick a busy recording, start it, and flip
+one switch at the same moment each time. Switch 8 and switch 9 are the ones
+you will notice most in a busy stretch.
+
+### Installing the test build
+
+Close SC Shaker, then run from the repo folder:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File installer\install.ps1 -Source .
+```
+
+Start SC Shaker from its shortcut. The test build is version 0.3.0.1. To go
+back, run the installer without `-Source`.
+
 ## Settings
 
 Everything on the page is saved to `shaker.json` in the data folder
