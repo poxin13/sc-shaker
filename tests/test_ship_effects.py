@@ -121,19 +121,19 @@ def test_b_clusters(monkeypatch):
 
 def test_hit_strength(rig):
     rig.send(hit(15.0)); rig.send(hit(3.0), dt=0.2)
-    assert [s for _, s in rig.engine.fired("hit")] == pytest.approx([1.0, 0.25])
+    assert [s for _, s in rig.engine.fired("hit_taken")] == pytest.approx([1.0, 0.25])
 
 
 def test_fast_hits_are_thinned(rig):
     for _ in range(8):                      # every 0.03 s: plays the 1st, 4th and 7th
         rig.send(hit(10.0), dt=0.03)
-    times = [t for t, _ in rig.engine.fired("hit")]
+    times = [t for t, _ in rig.engine.fired("hit_taken")]
     assert len(times) == 3 and all(b - a >= 0.07 - 1e-9 for a, b in zip(times, times[1:]))
 
 
 def test_b_hits_burst(monkeypatch):
     # 22 hits in about 2 s, many arriving in pairs closer than 0.07 s: 11 thuds.
-    fired = replay("b_hits", monkeypatch).engine.fired("hit")
+    fired = replay("b_hits", monkeypatch).engine.fired("hit_taken")
     assert 10 <= len(fired) <= 12
     assert all(0.25 <= s <= 1.0 for _, s in fired)
 

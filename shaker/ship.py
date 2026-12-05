@@ -272,8 +272,8 @@ class ShipEffects:
         if props.get("sc.hit_taken.count") and now - self._last_hit >= HIT_GAP:
             self._last_hit = now
             size = mag(props, "sc.raw.e7.m38")
-            eng.trigger("hit", 1.0 if size is None
-                        else max(0.25, unit(size, ref["hit"])))
+            eng.trigger("hit_taken", 1.0 if size is None
+                        else max(0.25, unit(size, ref["hit_taken"])))
 
         if props.get("sc.vehicle.transition.count"):
             eng.trigger("ship", 1.0)

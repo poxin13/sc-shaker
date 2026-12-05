@@ -120,7 +120,7 @@ or `sc.raw.e<event>.m<field>` with `.x/.y/.z` for vectors.
 | Effect | D-BOX source | Rule | Strength |
 |---|---|---|---|
 | Explosions | event 8 (`sc.impact.count`), intensity `sc.impact.a` (field 39, 0.4–1.0 seen) | Event 8 arrives in clusters of 2–3 within 0.2 s (recording B: 60.43, 60.52, 60.61 s). One boom per cluster: a new boom only after 0.5 s; a stronger event inside the first 0.25 s tops the boom up, as collisions already do. | `max(0.3, intensity)`; if intensity is missing, the vector size against `reference.impact` as today |
-| Hits taken | event 7: any `sc.raw.e7.*` property; strength = size of vector field 38 (2–19 seen) | One thud per event, at most one per 0.07 s (bursts reach 10 hits a second). | `max(0.25, size / reference.hit)`, `reference.hit` = 15 |
+| Hits taken | event 7: any `sc.raw.e7.*` property; strength = size of vector field 38 (2–19 seen) | One thud per event, at most one per 0.07 s (bursts reach 10 hits a second). | `max(0.25, size / reference.hit_taken)`, `reference.hit_taken` = 15 |
 | VTOL | `sc.raw.e3.m42`: 0 off, 1 on, travels smoothly over 3.2 s each way | Level 1.0 while the value is strictly between 0.01 and 0.99 and changing; a clunk when it arrives at 0 or 1 after travelling. Capped at 12 s of travel, like the gear. Reset on a seat change. | whir level 1.0, clunk 1.0 |
 | Turret turning | event 11, vector `sc.raw.e11.m38` = turn rate in rad/s (0.45 slow, 1.4 fast, 0.002 at rest); sent every frame only while in a turret | Level follows the rate; it fades by itself when the events stop (the engine's stale timeout). | `unit(rate, reference.turret_rate = 1.4, dead 0.05)` |
 | G-force | `sc.vehicle.angular_velocity` = the ship's actual acceleration, m/s² (about 206 in a hard turn) | Smoothed over about 0.3 s, ignoring frames that belong to a collision spike and anything during quantum travel. | `unit(accel, reference.gforce = 200, dead 30)` |
@@ -184,7 +184,7 @@ group:
 | EVA thrusters | level | foot | on | about 0.30 |
 
 Each gets a one-line hint in the style of the existing ones. New `reference`
-values: `hit` 15, `turret_rate` 1.4, `gforce` 200, `landing` 12,
+values: `hit_taken` 15, `turret_rate` 1.4, `gforce` 200, `landing` 12,
 `eva_thrust` 12.
 
 Sound, as starting points the owner tunes by feel (pitches written around the
