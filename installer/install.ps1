@@ -568,11 +568,18 @@ function New-Shortcut([string]$Path, [string]$Target, [string]$Arguments, [strin
     $link.Save()
 }
 
+# The private pythonw.exe's arguments for starting the launcher. -E -s: no
+# PYTHON* variables or user site-packages that another Python on this computer
+# may have set. (launch.pyw puts the current version's folder on sys.path.)
+function Get-LaunchArguments([string]$HomeDir) {
+    return '-E -s "' + (Join-Path $HomeDir 'launch.pyw') + '"'
+}
+
 # "SC Shaker" on the Desktop and in the Start Menu, and "Uninstall SC Shaker"
 # beside it in the Start Menu.
 function New-ShortcutFiles([string]$HomeDir, [string]$Desktop, [string]$Programs) {
     $pythonw = Join-Path $HomeDir 'python\pythonw.exe'
-    $launch = '"' + (Join-Path $HomeDir 'launch.pyw') + '"'
+    $launch = Get-LaunchArguments $HomeDir
     $icon = Join-Path $HomeDir 'shaker.ico'
     $powershell = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
     $uninstall = '-NoProfile -ExecutionPolicy Bypass -File "' + (Join-Path $HomeDir 'uninstall.ps1') + '"'
@@ -640,7 +647,7 @@ function Test-Dbox {
 function Start-Shaker([string]$HomeDir) {
     $info = New-Object System.Diagnostics.ProcessStartInfo
     $info.FileName = Join-Path $HomeDir 'python\pythonw.exe'
-    $info.Arguments = '"' + (Join-Path $HomeDir 'launch.pyw') + '" --open'
+    $info.Arguments = (Get-LaunchArguments $HomeDir) + ' --open'
     $info.WorkingDirectory = $HomeDir
     $info.UseShellExecute = $true
     [void][System.Diagnostics.Process]::Start($info)

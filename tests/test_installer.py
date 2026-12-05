@@ -28,6 +28,10 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
+from conftest import stand_in_python, wait_started
+
+from shaker import connector
+from shaker.cert import ensure_cert
 
 pytestmark = pytest.mark.skipif(sys.platform != "win32", reason="the installer is for Windows")
 
@@ -206,6 +210,61 @@ def local_open(url: str, data: bytes | None = None, timeout: float = 3.0) -> byt
 
 def names(folder: Path) -> list[str]:
     return sorted(p.name for p in folder.iterdir())
+
+
+DBOX_CONFIG = "<Configuration><ReceiverPort>61666</ReceiverPort></Configuration>"
+DBOX_CERT = b"dbox own certificate"
+
+
+def fake_dbox(tree: Path) -> Path:
+    """A D-BOX LiveMotion folder as HaptiSync Center leaves it (fake files)."""
+    c = tree / "LiveMotionConnector"
+    c.mkdir(parents=True)
+    (c / "dbxLive64.dll").write_bytes(b"not the real dll")
+    (c / "LiveMotionConnector.config").write_text(DBOX_CONFIG, encoding="utf8")
+    (c / "livemotion.crt").write_bytes(DBOX_CERT)
+    return tree
+
+
+def assert_dbox_back(tree: Path) -> None:
+    c = tree / "LiveMotionConnector"
+    assert names(c) == ["LiveMotionConnector.config", "dbxLive64.dll", "livemotion.crt"]
+    assert (c / "LiveMotionConnector.config").read_text(encoding="utf8") == DBOX_CONFIG
+    assert (c / "livemotion.crt").read_bytes() == DBOX_CERT
+    assert names(tree / "StarCitizen") == ["dbxLive64.dll"]      # SC Shaker's files gone
+
+
+def restore_home(root: Path) -> Path:
+    """An install folder with a stand-in private Python, the app's code and a
+    certificate: what the connector restore's command line needs."""
+    home = root / HOME_NAME
+    stand_in_python(home)
+    code = home / "app" / VERSION
+    shutil.copytree(REPO / "shaker", code / "shaker",
+                    ignore=shutil.ignore_patterns("__pycache__", "static"))
+    (code / "tools").mkdir()
+    shutil.copy2(REPO / "tools" / "patch_connector.py", code / "tools")
+    (home / "app" / "current.txt").write_text(VERSION, encoding="utf8")
+    ensure_cert(home / "data" / "certs")
+    return home
+
+
+# Restore-Connector with its one elevated start replaced by a plain start of
+# the same ProcessStartInfo, recorded in $env:T_SEEN.
+RESTORE_FOR_REAL = (
+    "$u.Remove('SkipConnector'); $u.LiveMotionDir = $env:T_TREE; . $env:T_UNINSTALL @u;"
+    "function Start-Elevated($Info) {"
+    "  $seen = @($Info.FileName, $Info.Arguments, $Info.WorkingDirectory, $Info.Verb) -join \"`n\";"
+    "  [IO.File]::WriteAllText($env:T_SEEN, $seen, [Text.Encoding]::UTF8);"
+    "  $Info.UseShellExecute = $false;"
+    "  return [System.Diagnostics.Process]::Start($Info) };"
+    "Restore-Connector $env:T_HOME")
+
+
+def restore_for_real(tmp_path: Path, home: Path, tree: Path) -> tuple:
+    seen = tmp_path / "seen.txt"
+    result = dot_source(tmp_path, RESTORE_FOR_REAL, home=home, tree=tree, seen=seen)
+    return result, seen.read_text(encoding="utf-8-sig").split("\n")
 
 
 # -- fixtures ------------------------------------------------------------------
@@ -442,10 +501,67 @@ def test_a_failed_connector_restore_stops_the_uninstall(tmp_path):
     assert "took more than 120 seconds, so nothing was removed" in outcomes["slow"]
 
 
-def test_shortcuts_start_the_launcher_and_the_uninstaller(tmp_path):
-    home = tmp_path / HOME_NAME
-    (home / "python").mkdir(parents=True)
-    for name in ("python/pythonw.exe", "launch.pyw", "shaker.ico", "uninstall.ps1"):
+def test_restore_command_line_puts_dbox_back_for_real(tmp_path):
+    """The uninstaller's restore, run for real (only not elevated): its
+    private Python, arguments and working folder against a fake D-BOX tree."""
+    home = restore_home(tmp_path)
+    certs = home / "data" / "certs"
+    tree = fake_dbox(tmp_path / "LiveMotion")
+    assert connector.run_apply(certs, 51666, livemotion=tree)[0]
+    result, seen = restore_for_real(tmp_path, home, tree)
+    assert result.returncode == 0, result.out
+    exe, args, workdir, verb = seen
+    assert exe == str(home / "python" / "python.exe") and verb == "runas"
+    assert args.startswith(f'-E -s -m shaker.connector restore --cert-dir "{certs}" --result "')
+    assert workdir == str(home / "app" / VERSION)
+    assert_dbox_back(tree)
+    assert "removed SC Shaker's" in result.out
+
+
+def test_restore_runs_when_only_our_certificate_is_left(tmp_path):
+    """No D-BOX originals were kept anywhere (the setup made StarCitizen\\ and
+    nothing else changed): SC Shaker's files there are still removed."""
+    home = restore_home(tmp_path)
+    tree = fake_dbox(tmp_path / "LiveMotion")
+    sc = tree / "StarCitizen"
+    sc.mkdir()
+    (sc / "dbxLive64.dll").write_bytes(b"not the real dll")
+    (sc / "LiveMotionConnector.config").write_text("ours", encoding="utf8")
+    shutil.copy2(home / "data" / "certs" / "livemotion.crt", sc / "livemotion.crt")
+    result, _ = restore_for_real(tmp_path, home, tree)
+    assert result.returncode == 0, result.out
+    assert_dbox_back(tree)
+
+
+def test_connector_changed(tmp_path):
+    home = restore_home(tmp_path)
+    ours = home / "data" / "certs" / "livemotion.crt"
+    plain = fake_dbox(tmp_path / "plain")
+    backups = fake_dbox(tmp_path / "backups")
+    (backups / "LiveMotionConnector" / "livemotion.crt.sc-api-backup").write_bytes(DBOX_CERT)
+    cert_only = fake_dbox(tmp_path / "cert only")
+    (cert_only / "StarCitizen").mkdir()
+    shutil.copy2(ours, cert_only / "StarCitizen" / "livemotion.crt")
+    out = tmp_path / "changed.json"
+    result = dot_source(
+        tmp_path,
+        ". $env:T_UNINSTALL @u; $found = [ordered]@{};"
+        "foreach ($name in 'plain', 'backups', 'cert only', 'missing') {"
+        "  $LiveMotion = Join-Path $env:T_DIR $name;"
+        "  $found[$name] = Test-ConnectorChanged $env:T_HOME };"
+        "$LiveMotion = Join-Path $env:T_DIR 'cert only';"
+        "$found['no certificate'] = Test-ConnectorChanged $env:T_DIR;"
+        "[IO.File]::WriteAllText($env:T_OUT, ($found | ConvertTo-Json), [Text.Encoding]::UTF8)",
+        home=home, dir=tmp_path, out=out)
+    assert result.returncode == 0, result.out
+    assert json.loads(out.read_text(encoding="utf-8-sig")) == {
+        "plain": False, "backups": True, "cert only": True, "missing": False,
+        "no certificate": False}
+
+
+def test_shortcuts_start_the_launcher_and_the_uninstaller(tmp_path, launch_home):
+    home = launch_home(tmp_path / HOME_NAME)
+    for name in ("shaker.ico", "uninstall.ps1"):
         (home / name).write_bytes(b"")
     out = tmp_path / "links.json"
     result = dot_source(
@@ -462,7 +578,7 @@ def test_shortcuts_start_the_launcher_and_the_uninstaller(tmp_path):
         programs=tmp_path / "links" / "Programs", root=tmp_path / "links", out=out)
     assert result.returncode == 0, result.out
     found = json.loads(out.read_text(encoding="utf-8-sig"))
-    start = [str(home / "python" / "pythonw.exe"), f'"{home / "launch.pyw"}"', str(home),
+    start = [str(home / "python" / "pythonw.exe"), f'-E -s "{home / "launch.pyw"}"', str(home),
              f"{home / 'shaker.ico'},0"]
     assert found[r"Desktop\SC Shaker.lnk"] == start
     assert found[r"Programs\SC Shaker\SC Shaker.lnk"] == start
@@ -475,6 +591,22 @@ def test_shortcuts_start_the_launcher_and_the_uninstaller(tmp_path):
         "UninstallString":
             f'powershell.exe -NoProfile -ExecutionPolicy Bypass -File "{home / "uninstall.ps1"}"',
         "URLInfoAbout": "https://github.com/poxin13/sc-shaker"}
+
+    # Opened for real, the shortcut starts the launcher isolated, in the home.
+    os.startfile(tmp_path / "links" / "Desktop" / "SC Shaker.lnk")
+    started = wait_started(home)
+    assert started["argv"] == [] and Path(started["cwd"]) == home
+    assert started["ignore_environment"] and started["no_user_site"]
+
+
+def test_start_shaker_starts_the_launcher_for_real(tmp_path, launch_home):
+    home = launch_home(tmp_path / HOME_NAME)
+    result = dot_source(tmp_path, ". $env:T_INSTALL @i; Start-Shaker $env:T_HOME", home=home)
+    assert result.returncode == 0, result.out
+    started = wait_started(home)
+    assert started["argv"] == ["--open"] and Path(started["cwd"]) == home
+    assert started["ignore_environment"] and started["no_user_site"]
+    assert Path(started["executable"]) == home / "python" / "pythonw.exe"
 
 
 def test_uninstall_removes_only_this_installs_shortcuts(tmp_path):
@@ -630,9 +762,11 @@ def test_installed_app_starts_and_quits(installed):
     (home / "data").mkdir(exist_ok=True)              # quiet: no sound, no update check
     (home / "data" / "shaker.json").write_text(
         json.dumps({"device": None, "muted": True, "check_updates": False}), encoding="utf8")
+    # The shortcut's command line (-E -s: launch.pyw finds the code itself),
+    # plus ports away from a copy that may be running.
     proc = subprocess.Popen(
-        [str(home / "python" / "pythonw.exe"), str(home / "launch.pyw"), "--no-tray",
-         "--no-browser", "--ui-port", "8790", "--port", "51790"],
+        [str(home / "python" / "pythonw.exe"), "-E", "-s", str(home / "launch.pyw"),
+         "--no-tray", "--no-browser", "--ui-port", "8790", "--port", "51790"],
         cwd=home, env={**os.environ, "SC_SHAKER_HOME": str(home)})
     try:
         deadline = time.monotonic() + 60
@@ -650,6 +784,43 @@ def test_installed_app_starts_and_quits(installed):
     finally:
         if proc.poll() is None:
             proc.kill()
+
+
+@pytest.mark.slow
+def test_installed_connector_setup_and_restore(installed, tmp_path, monkeypatch):
+    """Both elevated command lines with the private Python and the installed
+    code, run for real (only not elevated) against a fake D-BOX tree."""
+    home = installed.home
+    code = home / "app" / VERSION
+    certs = home / "data" / "certs"
+    assert (certs / "livemotion.crt").is_file()       # made by the app's first start
+    tree = fake_dbox(tmp_path / "LiveMotion")
+
+    # Set up connector, as the installed app builds it.
+    monkeypatch.setattr(connector.sys, "executable", str(home / "python" / "pythonw.exe"))
+    monkeypatch.setattr(connector, "CODE_ROOT", code)
+    seen = {}
+
+    def run_for_real(exe, params, directory):
+        seen.update(exe=exe, params=params, directory=directory)
+        subprocess.run(f'"{exe}" {params} --livemotion "{tree}"', cwd=directory, timeout=60)
+        return 0
+    monkeypatch.setattr(connector, "_shell_execute_runas", run_for_real)
+    job = connector.SetupJob()
+    job.start(51666, certs, home / "data" / "connector-result.json")
+    deadline = time.monotonic() + 60
+    while job.state()["running"] and time.monotonic() < deadline:
+        time.sleep(0.05)
+    assert job.state()["ok"] is True, (job.state(), seen)
+    assert seen["exe"] == str(home / "python" / "pythonw.exe")
+    assert seen["directory"] == str(code)
+    assert connector.status(51666, certs / "livemotion.crt", tree).points_here
+
+    # The uninstaller puts it back.
+    result, restore = restore_for_real(tmp_path, home, tree)
+    assert result.returncode == 0, result.out
+    assert restore[0] == str(home / "python" / "python.exe")
+    assert_dbox_back(tree)
 
 
 @pytest.mark.slow

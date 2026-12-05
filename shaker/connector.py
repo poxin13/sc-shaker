@@ -137,10 +137,47 @@ def run_apply(cert_dir: Path, port: int,
     return ok, text or ("Connector set up." if ok else "Setup failed.")
 
 
-def run_restore(livemotion: Path | None = None) -> tuple[bool, str]:
+def run_restore(cert_dir: Path | None = None,
+                livemotion: Path | None = None) -> tuple[bool, str]:
+    """Put D-BOX's connector back as it was.
+
+    Upstream's restore copies back the originals that setup kept beside them.
+    A folder with no originals kept (one setup created, or one D-BOX re-created
+    without a config) would still hold SC Shaker's config and certificate, so
+    in every folder whose certificate is still SC Shaker's (from `cert_dir`)
+    those two are removed, unless an original of that file was put back.
+    D-BOX's own files (its DLL, dbxInfo.xml, the log config) stay.
+    """
     mod = _target(livemotion)
+    root = Path(mod.LIVEMOTION)
+    folders = sorted(p for p in root.iterdir() if p.is_dir()) if root.is_dir() else []
+    kept = {(d.name, n) for d in folders for n in (_CONFIG, _CERT)
+            if (d / (n + mod.BACKUP_SUFFIX)).exists()}
     ok, text = _run(mod.restore)
-    return ok, text or ("Connector restored." if ok else "Restore failed.")
+    if not ok:
+        return False, text or "Restore failed."
+    lines = [text] if text else []
+    try:
+        ours = (cert_dir / _CERT).read_bytes() if cert_dir is not None else None
+    except OSError:
+        ours = None
+    for d in folders if ours else ():
+        try:
+            if (d / _CERT).read_bytes() != ours:
+                continue
+        except OSError:
+            continue
+        for name in (_CONFIG, _CERT):
+            path = d / name
+            if (d.name, name) in kept or not path.exists():
+                continue
+            try:
+                path.unlink()
+            except OSError as e:
+                lines.append(f"  {d.name}/{name}: could not remove SC Shaker's ({e})")
+                return False, "\n".join(lines)
+            lines.append(f"  {d.name}/{name}: removed SC Shaker's")
+    return True, "\n".join(lines) or "Connector restored."
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -159,7 +196,7 @@ def main(argv: list[str] | None = None) -> int:
             else:
                 ok, msg = run_apply(args.cert_dir, args.port, args.livemotion)
         else:
-            ok, msg = run_restore(args.livemotion)
+            ok, msg = run_restore(args.cert_dir, args.livemotion)
     except Exception as e:                    # always leave a result behind
         ok, msg = False, f"{type(e).__name__}: {e}"
     args.result.parent.mkdir(parents=True, exist_ok=True)
@@ -243,7 +280,9 @@ class SetupJob:
             result.unlink(missing_ok=True)
             pyw = Path(sys.executable).with_name("pythonw.exe")
             exe = str(pyw if pyw.is_file() else sys.executable)
-            params = (f'-m shaker.connector apply --port {port} '
+            # -E -s: no PYTHON* variables or user site-packages from elsewhere.
+            # The working folder is the code folder, so -m finds this package.
+            params = (f'-E -s -m shaker.connector apply --port {port} '
                       f'--cert-dir "{cert_dir}" --result "{result}"')
             try:
                 handle = _shell_execute_runas(exe, params, str(CODE_ROOT))
@@ -261,3 +300,7 @@ class SetupJob:
                                            "Press Set up connector to try again.")
         except Exception as e:                # never leave it at running
             self._finish(False, f"Setup failed: {e}")
+
+
+if __name__ == "__main__":
+    sys.exit(main())

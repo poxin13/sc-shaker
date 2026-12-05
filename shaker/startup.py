@@ -36,9 +36,10 @@ def startup_folder() -> Path:
 
 
 def launch_target(code_root: Path, home: Path) -> tuple[Path, str, Path]:
-    """What the shortcut runs: program, arguments, working folder."""
+    """What the shortcut runs: program, arguments, working folder. The private
+    Python gets -E -s, as the installer's shortcuts do."""
     if install_kind(code_root) == "installer":
-        return home / "python" / "pythonw.exe", f'"{home / "launch.pyw"}"', home
+        return home / "python" / "pythonw.exe", f'-E -s "{home / "launch.pyw"}"', home
     return code_root / "run-shaker.bat", "", code_root
 
 

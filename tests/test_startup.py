@@ -7,6 +7,7 @@ import sys
 from pathlib import Path
 
 import pytest
+from conftest import wait_started
 
 from shaker import startup
 
@@ -38,7 +39,7 @@ def test_launch_target(tmp_path):
     home, code = installer_layout(tmp_path)
     exe, args, workdir = startup.launch_target(code, home)
     assert exe == home / "python" / "pythonw.exe"
-    assert args == f'"{home / "launch.pyw"}"' and " " in args and "Ü" in args
+    assert args == f'-E -s "{home / "launch.pyw"}"' and " " in args and "Ü" in args
     assert workdir == home
     git = tmp_path / "clone"
     exe, args, workdir = startup.launch_target(git, tmp_path / "home")
@@ -64,10 +65,23 @@ def test_shortcut_with_apostrophe_in_the_path(tmp_path, monkeypatch):
     startup.set_enabled(True, folder=folder)
     link = read_link(folder / "SC Shaker.lnk")
     assert Path(link["target"]) == home / "python" / "pythonw.exe"
-    assert link["args"] == f'"{home / "launch.pyw"}"'
+    assert link["args"] == f'-E -s "{home / "launch.pyw"}"'
     assert Path(link["workdir"]) == home
     assert link["icon"].startswith(str(code / "shaker" / "static" / "shaker.ico"))
     assert link["style"] == "7"                        # minimised
+
+
+def test_startup_shortcut_starts_the_launcher_for_real(tmp_path, monkeypatch, launch_home):
+    home, code = installer_layout(tmp_path / "O'Brien's")
+    launch_home(home)
+    monkeypatch.setenv("SC_SHAKER_HOME", str(home))
+    monkeypatch.setattr(startup, "CODE_ROOT", code)
+    folder = tmp_path / "Startup"
+    startup.set_enabled(True, folder=folder)
+    os.startfile(folder / "SC Shaker.lnk")             # as Windows does at sign-in
+    started = wait_started(home)
+    assert started["argv"] == [] and Path(started["cwd"]) == home
+    assert started["ignore_environment"] and started["no_user_site"]
 
 
 # -- the app and its web API --------------------------------------------------

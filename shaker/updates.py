@@ -161,8 +161,11 @@ def download_file(url: str, dest: Path) -> None:
 
 
 def pip_install(python_exe: Path, app_dir: Path) -> None:
+    # -E -s and --isolated, as in the installer: ignore PYTHON* and PIP_*
+    # variables, pip settings and user site-packages from elsewhere.
     subprocess.run(
-        [str(python_exe), "-m", "pip", "install", "--disable-pip-version-check",
+        [str(python_exe), "-E", "-s", "-m", "pip", "install", "--isolated",
+         "--disable-pip-version-check",
          "-r", str(Path(app_dir) / "shaker" / "requirements.txt")],
         check=True, capture_output=True, creationflags=CREATE_NO_WINDOW)
 
@@ -171,7 +174,7 @@ def launch_launcher(home: Path, after_pid: int) -> None:
     """Start the launcher detached; it waits for `after_pid` to end, then runs
     whatever `current.txt` names."""
     subprocess.Popen(
-        [str(home / "python" / "pythonw.exe"), str(home / "launch.pyw"),
+        [str(home / "python" / "pythonw.exe"), "-E", "-s", str(home / "launch.pyw"),
          "--after-pid", str(after_pid)],
         cwd=str(home), close_fds=True,
         creationflags=DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP)

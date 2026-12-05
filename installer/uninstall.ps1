@@ -27,10 +27,13 @@ param(
     # For tests: do not put D-BOX's connector back (no Windows prompt).
     [Parameter(DontShow)][switch]$SkipConnector,
     # For tests: the control page port of a copy that may be running.
-    [Parameter(DontShow)][int]$UiPort = 8765
+    [Parameter(DontShow)][int]$UiPort = 8765,
+    # For tests: a fake D-BOX LiveMotion folder, passed on to the restore.
+    [Parameter(DontShow)][string]$LiveMotionDir
 )
 
 $LiveMotion = 'C:\ProgramData\D-BOX\Gaming\LiveMotion'
+if ($LiveMotionDir) { $LiveMotion = $LiveMotionDir }
 $BackupSuffix = '.sc-api-backup'        # what tools\patch_connector.py keeps D-BOX's files as
 $UninstallKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\SCShaker'
 $RestoreTimeout = 120                   # seconds, as the app's own connector setup waits
@@ -167,23 +170,53 @@ function Stop-RunningShaker {
     Fail 'SC Shaker did not close, so nothing was removed. Quit it from its icon in the notification area.'
 }
 
-# True if SC Shaker changed D-BOX's connector (it kept D-BOX's own files beside it).
-function Test-ConnectorChanged {
+# True if SC Shaker changed D-BOX's connector: it kept D-BOX's own files beside
+# it, or a folder still holds SC Shaker's certificate (a folder the setup
+# created, or one D-BOX re-created, has nothing kept beside it).
+function Test-ConnectorChanged([string]$HomeDir) {
     if (-not (Test-Path -LiteralPath $LiveMotion -PathType Container)) { return $false }
+    $ours = Join-Path $HomeDir 'data\certs\livemotion.crt'
+    $ourHash = ''
+    if (Test-Path -LiteralPath $ours -PathType Leaf) {
+        $ourHash = (Get-FileHash -LiteralPath $ours -Algorithm SHA256).Hash
+    }
     foreach ($folder in Get-ChildItem -LiteralPath $LiveMotion -Directory -Force) {
         foreach ($name in 'LiveMotionConnector.config', 'livemotion.crt') {
             if (Test-Path -LiteralPath (Join-Path $folder.FullName ($name + $BackupSuffix))) { return $true }
         }
+        $cert = Join-Path $folder.FullName 'livemotion.crt'
+        if ($ourHash -and (Test-Path -LiteralPath $cert -PathType Leaf) -and
+            (Get-FileHash -LiteralPath $cert -Algorithm SHA256).Hash -eq $ourHash) { return $true }
     }
     return $false
 }
 
-# Put D-BOX's connector back with the app's own restore, as administrator.
+# The restore's command line: the app's own helper, given SC Shaker's
+# certificate so it can also remove SC Shaker's files where D-BOX kept none.
 # ProcessStartInfo rather than Start-Process -Verb RunAs, whose
 # -WorkingDirectory treats [ and ] in a path as wildcards.
+function New-RestoreInfo([string]$HomeDir, [string]$AppDir, [string]$Result) {
+    $certs = Join-Path $HomeDir 'data\certs'
+    $info = New-Object System.Diagnostics.ProcessStartInfo
+    $info.FileName = Join-Path $HomeDir 'python\python.exe'
+    $info.Arguments = "-E -s -m shaker.connector restore --cert-dir `"$certs`" --result `"$Result`""
+    if ($LiveMotionDir) { $info.Arguments += " --livemotion `"$LiveMotion`"" }
+    $info.WorkingDirectory = $AppDir
+    $info.Verb = 'runas'
+    $info.UseShellExecute = $true
+    $info.WindowStyle = [System.Diagnostics.ProcessWindowStyle]::Hidden
+    return $info
+}
+
+# The one start behind a Windows prompt (the tests put a plain start in its place).
+function Start-Elevated($Info) {
+    return [System.Diagnostics.Process]::Start($Info)
+}
+
+# Put D-BOX's connector back with the app's own restore, as administrator.
 function Restore-Connector([string]$HomeDir) {
     if ($SkipConnector) { return }
-    if (-not (Test-ConnectorChanged)) {
+    if (-not (Test-ConnectorChanged $HomeDir)) {
         Say 'D-BOX''s connector has nothing of SC Shaker''s to put back.'
         return
     }
@@ -199,15 +232,8 @@ function Restore-Connector([string]$HomeDir) {
     }
     Say 'Putting D-BOX''s connector back as it was. Windows asks for permission: choose Yes.'
     $result = Join-Path ([System.IO.Path]::GetTempPath()) ('sc-shaker-restore-' + [guid]::NewGuid().ToString('N') + '.json')
-    $info = New-Object System.Diagnostics.ProcessStartInfo
-    $info.FileName = $python
-    $info.Arguments = "-E -s -m shaker.connector restore --result `"$result`""
-    $info.WorkingDirectory = $appDir
-    $info.Verb = 'runas'
-    $info.UseShellExecute = $true
-    $info.WindowStyle = [System.Diagnostics.ProcessWindowStyle]::Hidden
     try {
-        $process = [System.Diagnostics.Process]::Start($info)
+        $process = Start-Elevated (New-RestoreInfo $HomeDir $appDir $result)
     } catch {
         Fail "Windows did not allow it ($(Get-Reason $_.Exception)), so nothing was removed. Run the uninstaller again and choose Yes."
     }

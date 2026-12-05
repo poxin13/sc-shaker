@@ -13,6 +13,7 @@ import zipfile
 from pathlib import Path
 
 import pytest
+from conftest import wait_started
 
 from shaker import updates
 from shaker.updates import Release, UpdateChecker, apply_update, is_newer
@@ -229,6 +230,25 @@ def test_apply_update_refuses_zip_members_that_escape(tmp_path):
     assert not (home / "evil.txt").exists() and not (home / "app" / "evil.txt").exists()
     assert (home / "app" / "current.txt").read_text() == "0.2.0"
     assert not (home / "app" / "0.3.0.partial").exists()
+
+
+def test_launch_launcher_starts_it_for_real(tmp_path, launch_home):
+    home = launch_home(tmp_path / "Ünï's home")
+    updates.launch_launcher(home, after_pid=4242)
+    started = wait_started(home)
+    assert started["argv"] == ["--after-pid", "4242"]
+    assert Path(started["cwd"]) == home
+    assert started["ignore_environment"] and started["no_user_site"]
+    assert Path(started["executable"]) == home / "python" / "pythonw.exe"
+
+
+def test_pip_install_runs_pip_for_real(tmp_path):
+    """The updater's pip command line, with the test Python and a requirement
+    it already has (so nothing is downloaded or changed)."""
+    app_dir = tmp_path / "0.3.0.partial"
+    (app_dir / "shaker").mkdir(parents=True)
+    (app_dir / "shaker" / "requirements.txt").write_text("pytest\n", encoding="utf8")
+    updates.pip_install(Path(sys.executable), app_dir)
 
 
 def test_apply_update_refuses_a_tag_that_is_not_a_version(tmp_path):
