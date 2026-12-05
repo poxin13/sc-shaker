@@ -155,6 +155,25 @@
   .update-line a { color: var(--amber); }
   .update-line .why { flex-basis: 100%; color: var(--dim); font-size: 14px; }
 
+  /* ---- row order: handle and move buttons ---- */
+  .mover { display: inline-flex; align-items: center; gap: 4px; margin-right: 4px; }
+  .mover button { padding: 2px 7px; font-size: 12px; line-height: 1.3; }
+  .handle { cursor: grab; color: var(--dim); user-select: none; padding: 2px 4px; letter-spacing: -0.15em; }
+  .handle:active { cursor: grabbing; }
+  .row.dragging { opacity: 0.45; }
+
+  /* ---- A/B box ---- */
+  #feel[hidden] { display: none; }
+  .feelrow { display: grid; grid-template-columns: 1fr auto; align-items: center; column-gap: 16px;
+    padding: 11px 0; border-top: 1px solid var(--rule); }
+  .feelrow:last-child { border-bottom: 1px solid var(--rule); }
+  .feelrow .name { font-weight: 600; }
+  .feelrow .hint { display: block; font-weight: 400; font-size: 13.5px; color: var(--dim); line-height: 1.3; }
+  .feelrow .cap { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; padding-top: 8px;
+    color: var(--dim); font-size: 14px; }
+  .feelrow .cap input { width: 4.5em; font: inherit; color: var(--ink); background: var(--well);
+    border: 1px solid var(--rule); border-radius: 4px; padding: 4px 8px; }
+
   /* ---- tuning: the band strip, with the tone slider lined up under it ---- */
   /* 6px is half the slider thumb: the strip and the tick labels are inset by
      it, so a frequency sits at the same place on all three. */
@@ -246,6 +265,12 @@
     <p class="limit">Limiting. Lower the master or an effect.</p>
   </div>
 
+  <section id="feel" hidden>
+    <h2>Try new feel (A/B)</h2>
+    <p class="lede">Each switch changes how one thing feels. A is how it felt before, B is the new way. Flip between them while you play and keep the one you like.</p>
+    <div id="feel-rows"></div>
+  </section>
+
   <section>
     <h2>Output</h2>
     <p class="lede" id="audio">Checking sound cards</p>
@@ -323,11 +348,8 @@
 
   <section>
     <h2>App</h2>
-    <p class="lede" id="app-version">SC Shaker</p>
     <div class="bar">
       <button id="updates-toggle" aria-pressed="true">Check for updates daily: On</button>
-      <button id="updates-now">Check now</button>
-      <span class="note-line" id="updates-note" role="status"></span>
     </div>
     <div class="bar">
       <button id="startup-toggle" aria-pressed="false" hidden>Start SC Shaker with Windows: Off</button>
@@ -419,7 +441,7 @@ function fader({ parent, id, label, hint, min = 0, max = 100, step = 1, unit = "
     write(+input.value);
   });
   faders.push({
-    id, meter,
+    id, meter, row,
     sync(settings) {
       if (Date.now() - held > 900) {
         const v = read(settings);
@@ -428,7 +450,126 @@ function fader({ parent, id, label, hint, min = 0, max = 100, step = 1, unit = "
       if (onBtn && Date.now() - held > 900) paintToggle(toggle.read(settings));
     },
   });
+  return row;
 }
+
+// ---------- row order ----------
+// Effect rows can be moved inside their own section, by the buttons or by
+// dragging the handle. The full list of ids goes to the app after each move.
+let orderHeld = 0;
+let dragging = null;
+const rowsOf = (group) => [...$("#effects-" + group).children];
+function commitOrder(group) {
+  orderHeld = Date.now();
+  change({ order: { [group]: rowsOf(group).map((r) => r.dataset.id) } });
+}
+function moveRow(row, dir) {
+  const next = dir < 0 ? row.previousElementSibling : row.nextElementSibling;
+  if (!next) return false;                 // first row up, last row down: nothing
+  if (dir < 0) next.before(row); else next.after(row);
+  return true;
+}
+function makeMovable(row, group, id, label) {
+  row.dataset.id = id;
+  row.dataset.group = group;
+  const handle = el("span", { className: "handle", draggable: true, title: "Drag to move " + label }, "⋮⋮");
+  handle.setAttribute("aria-hidden", "true");
+  const mk = (text, name, dir) => {
+    const b = el("button", { type: "button" }, text);
+    b.setAttribute("aria-label", "Move " + label + " " + name);
+    b.addEventListener("click", () => {
+      if (moveRow(row, dir)) { commitOrder(group); b.focus(); }
+    });
+    return b;
+  };
+  const mover = el("span", { className: "mover" }, handle, mk("▲", "up", -1), mk("▼", "down", 1));
+  row.querySelector(".tail").prepend(mover);
+
+  handle.addEventListener("dragstart", (e) => {
+    dragging = row;
+    row.classList.add("dragging");
+    e.dataTransfer.effectAllowed = "move";
+    e.dataTransfer.setData("text/plain", id);
+    if (e.dataTransfer.setDragImage) e.dataTransfer.setDragImage(row, 12, 12);
+  });
+  handle.addEventListener("dragend", () => {
+    row.classList.remove("dragging");
+    if (dragging === row) { dragging = null; commitOrder(group); }
+  });
+  row.addEventListener("dragover", (e) => {
+    if (!dragging || dragging === row || dragging.dataset.group !== group) return;
+    e.preventDefault();                    // this row accepts the drop
+    e.dataTransfer.dropEffect = "move";
+    const box = row.getBoundingClientRect();
+    if (e.clientY < box.top + box.height / 2) row.before(dragging); else row.after(dragging);
+  });
+  row.addEventListener("drop", (e) => { if (dragging) e.preventDefault(); });
+}
+function syncOrder(settings) {
+  if (dragging || Date.now() - orderHeld <= 900) return;
+  const order = settings.order || {};
+  for (const group of ["ship", "foot"]) {
+    const want = order[group];
+    if (!Array.isArray(want)) continue;
+    const rows = rowsOf(group);
+    const byId = new Map(rows.map((r) => [r.dataset.id, r]));
+    const seq = [];
+    for (const id of want) if (byId.has(id)) { seq.push(byId.get(id)); byId.delete(id); }
+    seq.push(...rows.filter((r) => byId.has(r.dataset.id)));   // a row the order lacks goes last
+    if (seq.every((r, i) => r === rows[i])) continue;           // already right: leave focus alone
+    $("#effects-" + group).append(...seq);
+  }
+}
+
+// ---------- the A/B box ----------
+const feelRows = [];
+let capHeld = 0;
+function buildFeel(list) {
+  const box = $("#feel-rows");
+  for (const sw of list) {
+    const a = el("button", { type: "button" }, "A"), b = el("button", { type: "button" }, "B");
+    a.setAttribute("aria-label", sw.label + ": A");
+    b.setAttribute("aria-label", sw.label + ": B");
+    const paint = (isB) => {
+      a.setAttribute("aria-pressed", String(!isB));
+      b.setAttribute("aria-pressed", String(isB));
+    };
+    let held = 0;
+    const pick = (isB) => { held = Date.now(); paint(isB); change({ feel_b: { [sw.id]: isB } }); };
+    a.addEventListener("click", () => pick(false));
+    b.addEventListener("click", () => pick(true));
+    const seg = el("span", { className: "seg", role: "group" }, a, b);
+    seg.setAttribute("aria-label", sw.label);
+    const row = el("div", { className: "feelrow" },
+      el("div", { className: "name" }, sw.label, sw.hint ? el("span", { className: "hint" }, sw.hint) : ""),
+      seg);
+    let capInput = null;
+    if (sw.id === "fewer_at_once") {
+      capInput = el("input", { type: "number", id: "hum-cap", min: 1, max: 6, step: 1, value: 3 });
+      row.append(el("div", { className: "cap" },
+        el("label", { htmlFor: "hum-cap" }, "Keep at most"), capInput, "effects humming at once"));
+      capInput.addEventListener("input", () => {
+        const n = Math.round(+capInput.value);
+        if (capInput.value === "" || !(n >= 1 && n <= 6)) return;   // wait for a usable number
+        capHeld = Date.now();
+        change({ hum_cap: n });
+      });
+    }
+    box.append(row);
+    feelRows.push({
+      sync(s) {
+        if (Date.now() - held > 900) paint(!!(s.feel_b || {})[sw.id]);
+        if (capInput && Date.now() - capHeld > 900 && document.activeElement !== capInput
+            && s.hum_cap !== undefined) capInput.value = s.hum_cap;
+      },
+    });
+  }
+  $("#feel").hidden = list.length === 0;
+  if (state) for (const f of feelRows) f.sync(state.settings);
+}
+fetch("/api/feel").then((r) => (r.ok ? r.json() : [])).then((list) => {
+  if (Array.isArray(list)) buildFeel(list);
+}).catch(() => {});       // an older app has no A/B switches: the box stays hidden
 
 fader({
   parent: $("#master-rows"), id: "master", label: "Master",
@@ -472,7 +613,7 @@ fader({
 
 fetch("/api/meta").then((r) => r.json()).then((meta) => {
   for (const fx of meta) {
-    fader({
+    const row = fader({
       parent: $("#effects-" + fx.group), id: fx.id, label: fx.label, hint: fx.hint, test: true,
       read: (s) => s.effects[fx.id].gain * 100,
       write: (v) => change({ effects: { [fx.id]: { gain: v / 100 } } }),
@@ -481,7 +622,9 @@ fetch("/api/meta").then((r) => r.json()).then((meta) => {
         write: (on) => change({ effects: { [fx.id]: { on } } }),
       },
     });
+    makeMovable(row, fx.group, fx.id, fx.label);
   }
+  if (state) syncOrder(state.settings);
 });
 
 // ---------- output controls ----------
@@ -789,6 +932,8 @@ async function poll() {
       f.meter.style.width = Math.min(100, activity[f.id] * 100) + "%";
     }
   }
+  syncOrder(settings);
+  for (const f of feelRows) f.sync(settings);
   paintChannels(settings.channels);
   paintMute(settings.muted);
   if (Date.now() - updatesHeld > 900) paintUpdates(settings.check_updates !== false);
@@ -902,25 +1047,55 @@ function paintChecks(data) {
   checksEl.hidden = false;
 }
 let updating = false;
+let checking = false;
+let updateNote = "";                      // the last Check now result, kept across repaints
 function paintUpdate(u) {
   const line = $("#update-line");
   if (!u) { line.hidden = true; return; }
-  $("#app-version").textContent = "SC Shaker version " + u.current + ".";
   if (u.applying || updating) {
     line.replaceChildren(el("p", {}, "Updating… SC Shaker will restart in a moment."));
     line.hidden = false;
     return;
   }
-  if (!u.available) { line.hidden = true; return; }
-  const btn = el("button", { disabled: !u.can_apply }, "Update now");
-  btn.onclick = () => { btn.disabled = true; applyUpdate(); };     // one press, one update
-  line.replaceChildren(
-    el("p", {}, el("b", {}, "Version " + u.available.version + " is available"), " — ",
-      el("a", { href: u.available.notes_url, target: "_blank", rel: "noopener" }, "Release notes")),
-    btn);
-  if (u.reason && !u.can_apply) line.append(el("p", { className: "why" }, u.reason));
-  if (u.error) line.append(el("p", { className: "why" }, "The last update failed: " + u.error));
+  const check = el("button", { id: "updates-now", disabled: checking }, "Check now");
+  check.onclick = checkNow;
+  const kids = [
+    el("p", {}, el("b", {}, "SC Shaker " + u.current)),
+    check,
+    el("span", { className: "note-line", id: "updates-note", role: "status" }, updateNote),
+  ];
+  if (u.available) {
+    const btn = el("button", { disabled: !u.can_apply }, "Update now");
+    btn.onclick = () => { btn.disabled = true; applyUpdate(); };     // one press, one update
+    kids.push(
+      el("p", {}, el("b", {}, "Version " + u.available.version + " is available"), " — ",
+        el("a", { href: u.available.notes_url, target: "_blank", rel: "noopener" }, "Release notes")),
+      btn);
+  }
+  line.replaceChildren(...kids);
+  if (u.available) {
+    if (u.reason && !u.can_apply) line.append(el("p", { className: "why" }, u.reason));
+    if (u.error) line.append(el("p", { className: "why" }, "The last update failed: " + u.error));
+  }
   line.hidden = false;
+}
+async function checkNow() {
+  if (checking) return;
+  checking = true;
+  const say = (text) => { updateNote = text; const n = $("#updates-note"); if (n) n.textContent = text; };
+  const btn = $("#updates-now");
+  if (btn) btn.disabled = true;
+  say("Checking…");
+  try {
+    const r = await post("/api/update/check");
+    if (!r.ok) throw new Error(r.status);
+    const u = await r.json();
+    say(u.available ? "Checked." : "You have the latest version, or GitHub could not be reached.");
+  } catch (e) {
+    say("This copy of the app cannot check for updates. Restart it and try again.");
+  }
+  checking = false;
+  pollChecks();
 }
 async function applyUpdate() {
   if (updating) return;
@@ -947,20 +1122,6 @@ updatesBtn.onclick = () => {
   updatesHeld = Date.now();
   paintUpdates(on);
   change({ check_updates: on });
-};
-$("#updates-now").onclick = async () => {
-  const note = $("#updates-note");
-  note.textContent = "Checking…";
-  try {
-    const r = await post("/api/update/check");
-    if (!r.ok) throw new Error(r.status);
-    const u = await r.json();
-    note.textContent = u.available ? "Version " + u.available.version + " is available."
-      : "You have the latest version, or GitHub could not be reached.";
-    pollChecks();
-  } catch (e) {
-    note.textContent = "This copy of the app cannot check for updates. Restart it and try again.";
-  }
 };
 const startupBtn = $("#startup-toggle");
 let startupHeld = 0;
