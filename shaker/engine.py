@@ -26,6 +26,7 @@ from __future__ import annotations
 
 import collections
 import math
+import random
 import time
 from typing import Any
 
@@ -102,6 +103,10 @@ STEADY_SWELL = math.sqrt(0.55 ** 2 + 0.45 ** 2 / 2)   # RMS of the flutter, so s
 TURN_DEPTH_TIME = 0.1   # s; how long the maneuver flutter takes to fade in or out
 HARMONIC_FADE = 0.9     # the shared tone's 2nd harmonic fades out from this x band_high
 QUANTUM_DRIFT_HZ = 0.2  # how slowly the colour of the quantum hum drifts
+ROUGH_STEP = 0.125      # s; how often rough thrust picks a new pitch to wander to
+ROUGH_DEPTH = 2.0       # Hz; how far at full thrust (feel switch rough_thrust)
+G_DROP_PITCH = (32.0, -12.0)   # feel switch g_drop: G-force pulls the tone down
+G_DROP_WEIGHT = 3.0
 
 
 class _Voice:
@@ -184,6 +189,10 @@ class Engine:
         self._turn_depth = 1.0                    # 1 = flutter, 0 = steady (feel switch)
         self._worm_lfo = _Osc()
         self._drift = 0.0                         # phase of the quantum hum's colour
+        self._rng = random.Random(7)              # rough thrust; seeded so tests repeat
+        self._rough = 0.0                         # -1..1, the wander so far
+        self._rough_target = 0.0
+        self._rough_next = 0.0
 
         self._duck_env = 0.0
         self._duck = 1.0
@@ -290,7 +299,8 @@ class Engine:
 
     def _b(self, key: str) -> bool:
         """A feel A/B switch; read each block so a flip applies at once."""
-        return bool(self.s.get("feel_b", {}).get(key))
+        fb = self.s.get("feel_b")
+        return bool(fb.get(key)) if isinstance(fb, dict) else False
 
     def _gain(self, effect: str) -> float:
         e = self.s["effects"][effect]
@@ -388,6 +398,7 @@ class Engine:
         # average of the pitches the effects ask for, weighted by loudness.
         alpha = 1.0 - math.exp(-block / LEVEL_TAU)
         pull = weight = 0.0
+        g_drop = self._b("g_drop")
         for k in LEVELS:
             if now < self._test_until[k]:
                 target = 0.8
@@ -401,9 +412,15 @@ class Engine:
             self._level[k] = level
             amp = self._amp[k] = level * self._gain(k)
             if amp:
-                low, rise = LEVEL_PITCH[k]
-                pull += amp * (low + rise * level)
-                weight += amp
+                if g_drop and k == "gforce":
+                    # Switch g_drop: G-force pulls the whole tone down, firmly.
+                    low, rise = G_DROP_PITCH
+                    w = G_DROP_WEIGHT * amp
+                else:
+                    low, rise = LEVEL_PITCH[k]
+                    w = amp
+                pull += w * (low + rise * level)
+                weight += w
         if weight:                  # with nothing playing, the tone keeps its pitch
             want = pull / weight
             hz = self._bed_hz
@@ -413,9 +430,20 @@ class Engine:
         turn_goal = 0.0 if self._b("steady_maneuver") else 1.0
         step = block / TURN_DEPTH_TIME
         self._turn_depth += max(-step, min(step, turn_goal - self._turn_depth))
+        # Switch rough_thrust: the thrust tone wanders a couple of Hz, a new
+        # random pitch every ROUGH_STEP. Off, it glides back to nothing.
+        if self._b("rough_thrust"):
+            if now >= self._rough_next:
+                self._rough_target = self._rng.uniform(-1.0, 1.0)
+                self._rough_next = now + ROUGH_STEP
+        else:
+            self._rough_target = 0.0
+        self._rough += (self._rough_target - self._rough) * min(1.0, block / ROUGH_STEP)
         cont = np.zeros(n)
         if weight or any(a or b for a, b in self._part.values()):
             f = band(self._bed_hz)
+            if self._rough != 0.0:
+                f = min(max(f + ROUGH_DEPTH * self._level["thrust"] * self._rough, lo), hi)
             phase = self._bed.phases(f, n, sr)
             fund, second = np.sin(phase), np.sin(2.0 * phase)
             # Nothing outside the band is ever sent to the shaker (the page
