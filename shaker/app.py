@@ -20,11 +20,11 @@ from typing import Any
 import grpc
 
 import scapi.server as scserver
-from scapi import data_root
 from scapi.mapping import EVENT_NAMES, map_event
 
 from . import audio as audio_mod
 from . import engine as engine_mod
+from .home import data_dir
 from . import settings as settings_mod
 from . import telemetry as telemetry_mod
 
@@ -51,7 +51,7 @@ class _Recorder(scserver.Recorder):
 
 class App:
     def __init__(self, root: pathlib.Path | None = None) -> None:
-        self.root = root or data_root()
+        self.root = root or data_dir()
         self.captures = self.root / "captures"
         self.settings, self.engine, self.sink, self.audio = self._build()
         self.build = 1                 # goes up on every reload; the page watches it

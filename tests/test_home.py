@@ -1,0 +1,64 @@
+from __future__ import annotations
+
+from shaker.home import data_dir, install_home, install_kind, migrate_legacy
+
+
+def test_home_honours_env(home):
+    assert install_home() == home
+    assert data_dir() == home / "data"
+    assert (home / "data").is_dir()
+
+
+def test_install_kind(tmp_path):
+    inst = tmp_path / "inst"
+    code = inst / "app" / "0.2.0"
+    code.mkdir(parents=True)
+    (inst / "launch.pyw").write_text("")
+    assert install_kind(code) == "installer"
+
+    repo = tmp_path / "repo"
+    (repo / ".git").mkdir(parents=True)
+    assert install_kind(repo) == "git"
+
+    plain = tmp_path / "plain"
+    plain.mkdir()
+    assert install_kind(plain) == "folder"
+
+
+def test_migrate_moves_old_files(tmp_path):
+    code, data = tmp_path / "code", tmp_path / "data"
+    (code / "certs").mkdir(parents=True)
+    (code / "captures").mkdir()
+    data.mkdir()
+    (code / "shaker.json").write_text("{}")
+    (code / "certs" / "livemotion.crt").write_bytes(b"\x00crt\xff")
+    (code / "certs" / "livemotion.key").write_bytes(b"\x01key\xfe")
+    (code / "captures" / "a.jsonl").write_text("{}\n")
+    (code / "shaker.log").write_text("hi")
+
+    moved = migrate_legacy(code, data)
+
+    assert sorted(moved) == ["captures", "certs", "shaker.json", "shaker.log"]
+    assert (data / "certs" / "livemotion.crt").read_bytes() == b"\x00crt\xff"
+    assert (data / "certs" / "livemotion.key").read_bytes() == b"\x01key\xfe"
+    assert (data / "captures" / "a.jsonl").exists()
+    assert (data / "shaker.json").exists() and (data / "shaker.log").exists()
+    for name in moved:
+        assert not (code / name).exists()
+
+
+def test_migrate_skips_when_data_has_settings(tmp_path):
+    code, data = tmp_path / "code", tmp_path / "data"
+    code.mkdir()
+    data.mkdir()
+    (data / "shaker.json").write_text("{}")
+    (code / "shaker.json").write_text('{"old": 1}')
+    assert migrate_legacy(code, data) == []
+    assert (code / "shaker.json").read_text() == '{"old": 1}'
+
+
+def test_migrate_nothing_to_move(tmp_path):
+    code, data = tmp_path / "code", tmp_path / "data"
+    code.mkdir()
+    data.mkdir()
+    assert migrate_legacy(code, data) == []
