@@ -1,0 +1,213 @@
+"""The ship effects: thrust, speed, maneuver, quantum travel, collisions, jump
+points, power, landing gear, the seat transition and decoupling."""
+from __future__ import annotations
+
+import collections
+import math
+from typing import Any
+
+from .engine import Engine
+from .signals import VECTOR_ENDS, mag, unit
+
+JOLT_GAP = 0.6           # s; one thump per collision, however long it scrapes
+JOLT_GROW = 0.1          # s; a hit may still build for this long after it starts
+SPIKE_FRAMES = 3         # a collision is over within this many frames; a push
+                         # that lasts longer is something else
+SPIKE_WAIT = 0.08        # s; if the ship frames stop mid-spike, play it anyway
+WORM_HOLD = 1.0          # s the jump point still counts after its last shake
+WORM_GAP = 0.6           # s between buffets in the tunnel
+WORM_MAX = 0.6           # the strongest a buffet gets; the pull at the mouth
+                         # of the jump point would otherwise be a wall of them
+QT_FRAMES = 12           # identical ship frames in a row: quantum travel
+DEMAND_WINDOW = 0.3      # s; the ship answers a thrust change within a few frames
+SEAT_GAP = 1.0           # s without a ship frame: the pilot left the seat
+GEAR_TICK = 0.11         # s between motor ticks while the gear travels
+GEAR_MAX = 12.0          # s; no gear takes longer than this
+
+# The game's jump point shakes, and how much of each to play. The approach and
+# the exit are turned down a little against the tunnel.
+_WORM_FIELDS = (("sc.raw.e4.m54", 0.7), ("sc.raw.e4.m55", 0.8), ("sc.raw.e4.m56", 1.0))
+
+
+class ShipEffects:
+    def __init__(self, engine: Engine, settings: dict[str, Any]) -> None:
+        self.engine = engine
+        self.s = settings
+
+        self._last_jolt = 0.0
+        self._jolt = 0.0               # strength already played for this hit
+        self._over = 0                 # frames in a row pushed past the thrust
+        self._spike = 0.0              # the strongest of them
+        self._spike_at = 0.0
+        self._sudden = False           # it began in a single frame
+        self._actual = 0.0             # the ship's acceleration, last frame
+        self._worm_until = 0.0         # in or at a jump point until then
+        self._last_worm = 0.0
+        self._qt = False               # in quantum travel
+        self._qt_frame: tuple | None = None
+        self._qt_same = 0
+        self._speed = 0.0
+        self._frame = 1.0 / 60.0       # s; the game's frame time
+        self._demands: collections.deque[tuple[float, float]] = collections.deque()
+        self._gear: float | None = None
+        self._gear_moving = False
+        self._gear_since = 0.0
+        self._gear_tick = 0.0
+        self._power: bool | None = None
+        self._last_frame = 0.0         # when the last ship frame arrived
+        self._decoupled: Any = None
+
+    def update(self, props: dict[str, Any], now: float) -> None:
+        ref = self.s["reference"]
+        eng = self.engine
+
+        if "sc.vehicle.accel.x" in props:
+            if now - self._last_frame > SEAT_GAP:
+                # A different seat, maybe a different ship: what the last one
+                # was doing says nothing about this one.
+                self._power = self._gear = None
+                self._gear_moving = False
+                self._over = self._qt_same = 0
+                self._qt, self._qt_frame = False, None
+            self._last_frame = now
+        elif self._over and now - self._spike_at > SPIKE_WAIT:
+            # The ship frames stopped in the middle of a spike: the crash that
+            # ends the flight still gets its thump.
+            if self._over <= SPIKE_FRAMES and self._sudden:
+                self.jolted(now)
+            self._over = 0
+
+        frame = props.get("sc.raw.e0.m93")
+        if frame is not None and 0.002 < frame < 0.1:
+            self._frame = float(frame)
+
+        # ---- ship motion (vehicle frame, once per game frame while seated) ----
+        demand = mag(props, "sc.vehicle.accel")
+        speed = mag(props, "sc.vehicle.velocity")
+        if demand is not None:
+            # Quantum travel: the frame is frozen, down to the last bit.
+            vectors = tuple(v for k, v in props.items()
+                            if k.startswith("sc.vehicle.") and k.endswith(VECTOR_ENDS))
+            if vectors == self._qt_frame and speed == 0.0:
+                self._qt_same += 1
+            else:
+                self._qt_frame, self._qt_same = vectors, 0
+            qt = self._qt_same >= QT_FRAMES
+            if qt != self._qt:
+                self._qt = qt
+                eng.trigger("quantum", 1.0, variant=None if qt else "exit")
+            if qt:
+                eng.set_level("quantum", 1.0)
+            # accel_alt is the same thrust demand, except that it reads zero
+            # once the ship is standing on its gear, where accel freezes at
+            # its last value. The dead zone hides the thrust that only holds
+            # a hovering ship up against gravity (5.5 m/s^2).
+            thrust = mag(props, "sc.vehicle.accel_alt")
+            if thrust is None:
+                thrust = demand
+            if self._qt:
+                thrust = 0.0           # frozen at whatever it read as the jump began
+            eng.set_level("thrust", unit(thrust, ref["accel"], dead=7.0, curve=0.7))
+            self._demands.append((now, thrust))
+            while now - self._demands[0][0] > DEMAND_WINDOW:
+                self._demands.popleft()
+        if speed is not None:
+            self._speed = speed
+            eng.set_level("speed", unit(speed, ref["speed"], curve=1.5))
+        turn = mag(props, "sc.vehicle.vec35")
+        if turn is not None:
+            eng.set_level("maneuver", unit(turn, ref["turn_rate"], dead=0.1))
+
+        # A collision: more acceleration than the thrusters were asking for,
+        # arriving all at once and gone again within a frame or three. Its
+        # size is the speed the ship lost in a frame, so a scrape, a hard
+        # landing and a wreck come out as different strengths. It plays as the
+        # spike ends, about 15 ms late, because a push that goes on is not a
+        # collision: that is hard braking, or a jump point, where it becomes
+        # the tunnel's buffeting instead.
+        actual = mag(props, "sc.vehicle.angular_velocity")
+        if actual is not None and self._demands:
+            asked = max(d for _, d in self._demands)
+            before, self._actual = self._actual, actual
+            if actual > 1.25 * asked + ref["bump"]:
+                lost = actual * self._frame                      # m/s
+                strength = 0.25 + 0.75 * unit(math.log10(max(lost, 2.0) / 2.0),
+                                              math.log10(ref["wreck"] / 2.0))
+                if not self._over:
+                    self._sudden = actual > 2.0 * before + 0.5 * ref["bump"]
+                self._over += 1
+                self._spike = max(self._spike, strength) if self._over > 1 else strength
+                self._spike_at = now
+                if (self._over > SPIKE_FRAMES and now < self._worm_until
+                        and now - self._last_worm > WORM_GAP):
+                    self._last_worm = now
+                    eng.trigger("wormhole", min(WORM_MAX, strength))
+            elif self._over:
+                # A frame of exact zeros is the quantum drive taking hold, which
+                # throws one wild frame of its own on the way in.
+                if (self._over <= SPIKE_FRAMES and self._sudden
+                        and not (actual == 0.0 and self._speed == 0.0)):
+                    self.jolted(now)
+                self._over = 0
+
+        # ---- jump point: the game's own shake, 0..1 ----
+        worm = None
+        for key, weight in _WORM_FIELDS:
+            value = props.get(key)
+            if value is not None:
+                worm = max(worm or 0.0, weight * float(value))
+        if worm is not None:
+            if worm > 0.02:
+                self._worm_until = now + WORM_HOLD
+            eng.set_level("wormhole", worm)
+
+        # ---- ship power: 0 off, 1 on ----
+        power = props.get("sc.raw.e3.m4")
+        if power is not None:
+            on = bool(power)
+            if self._power is not None and on != self._power:
+                eng.trigger("power", 1.0, variant=None if on else "off")
+            self._power = on
+
+        # ---- landing gear: 0 up, 0.5 travelling, 1 down and locked ----
+        gear = props.get("sc.raw.e3.m92")
+        if gear is not None:
+            moving = 0.01 < gear < 0.99
+            if self._gear is not None and gear != self._gear:
+                if moving and not self._gear_moving:
+                    self._gear_since = now
+                    eng.trigger("gear", 0.7)                     # doors unlatch
+                elif not moving:
+                    eng.trigger("gear", 1.0)                     # locked
+            # The motor, as a run of soft ticks while the gear travels. Capped
+            # in case some ship parks this value half way.
+            if (moving and self._gear is not None and now - self._gear_since < GEAR_MAX
+                    and now - self._gear_tick > GEAR_TICK):
+                self._gear_tick = now
+                eng.trigger("gear", 0.22)
+            self._gear, self._gear_moving = gear, moving
+
+        # ---- discrete events ----
+        if props.get("sc.impact.count"):
+            force = mag(props, "sc.impact.vector")
+            eng.trigger("impact", 1.0 if force is None
+                        else max(0.3, unit(force, ref["impact"])))
+
+        if props.get("sc.vehicle.transition.count"):
+            eng.trigger("ship", 1.0)
+        decoupled = props.get("sc.vehicle.decoupled")
+        if decoupled is not None:
+            if self._decoupled is not None and decoupled != self._decoupled:
+                eng.trigger("ship", 0.6)
+            self._decoupled = decoupled
+
+    def jolted(self, now: float) -> None:
+        """Play the collision whose spike has just ended."""
+        strength = self._spike
+        if now - self._last_jolt > JOLT_GAP:
+            self._last_jolt, self._jolt = now, strength
+            self.engine.trigger("impact", strength)
+        elif now - self._last_jolt < JOLT_GROW and strength > self._jolt:
+            # The same hit, still building over the next frame or two.
+            self.engine.trigger("impact", strength - self._jolt)
+            self._jolt = strength

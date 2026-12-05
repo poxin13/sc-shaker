@@ -27,19 +27,23 @@ import scapi.server as scserver
 from scapi.mapping import EVENT_NAMES, map_event
 
 from . import audio as audio_mod
+from . import character as character_mod
 from . import checks as checks_mod
 from . import connector as connector_mod
 from . import engine as engine_mod
 from . import gamecheck as gamecheck_mod
 from . import report as report_mod
 from . import settings as settings_mod
+from . import ship as ship_mod
+from . import signals as signals_mod
 from . import startup as startup_mod
 from . import telemetry as telemetry_mod
 from . import updates as updates_mod
 from .home import data_dir, install_kind
 
 # In dependency order: each imports names from the ones before it.
-RELOADABLE = (settings_mod, engine_mod, telemetry_mod, audio_mod)
+RELOADABLE = (settings_mod, engine_mod, signals_mod, ship_mod, character_mod,
+              telemetry_mod, audio_mod)
 
 log = logging.getLogger("shaker")
 
@@ -117,7 +121,8 @@ class App:
     def reload(self) -> str | None:
         """Load the effect code and settings file again, keeping the game link.
 
-        Covers settings.py, engine.py, telemetry.py, audio.py and shaker.json.
+        Covers settings.py, engine.py, signals.py, ship.py, character.py,
+        telemetry.py, audio.py and shaker.json.
         Returns None, or what went wrong; on failure the previous code keeps
         running.
         """
