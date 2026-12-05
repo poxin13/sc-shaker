@@ -8,6 +8,9 @@ rem   Install-SC-Shaker.bat <path or URL> [args]   that install.ps1 instead (for
 rem                                                testing); further arguments are
 rem                                                passed to it, e.g. -Source <zip>
 setlocal
+rem Run from a PowerShell 7 window, this would hand Windows PowerShell 7's
+rem module folders; an empty value makes it use its own.
+set "PSModulePath="
 set "SC_PS1_URL=https://github.com/poxin13/sc-shaker/releases/latest/download/install.ps1"
 set "SC_PS1=%TEMP%\sc-shaker-install.ps1"
 set "SC_LOCAL="

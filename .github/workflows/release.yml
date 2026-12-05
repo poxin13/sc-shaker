@@ -1,13 +1,17 @@
-# Drafts a GitHub release when a version tag such as v0.2.1 is pushed.
+# Publishes a GitHub release when a version tag such as v0.2.1 is pushed.
+# Pushing the tag is the go-ahead: there is no manual step after it.
 #
 # 1. Runs the fast tests on Windows (the app is Windows-only).
 # 2. Checks the tag is "v" plus exactly the version in shaker/__init__.py, so
 #    the installer and Update now never meet a release that names itself
 #    differently from its code.
-# 3. Creates a DRAFT release named "SC Shaker <version>" with the installer
-#    files attached, using docs/releases/<version>.md as the notes when that
-#    file exists. Nothing is public until the owner presses Publish.
+# 3. Publishes the release "SC Shaker <version>" with the installer files
+#    attached, using docs/releases/<version>.md as the notes when that file
+#    exists (GitHub's generated notes otherwise). If a release for the tag
+#    already exists, even as a draft, its installer files are refreshed and it
+#    is published.
 #
+# If the tests or the version check fail, nothing is released.
 # Run it by hand (Actions > release > Run workflow) for a dry run: tests only.
 
 name: release
@@ -53,8 +57,8 @@ jobs:
           }
           "Tag $env:TAG matches version $version."
 
-  draft:
-    name: draft release
+  publish:
+    name: publish release
     needs: check
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
@@ -63,7 +67,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Create the draft release
+      - name: Publish the release
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
@@ -72,11 +76,12 @@ jobs:
           notes="docs/releases/${version}.md"
           files=(installer/install.ps1 installer/Install-SC-Shaker.bat)
           if gh release view "$TAG" >/dev/null 2>&1; then
-            echo "A release for $TAG already exists; refreshing its installer files."
+            echo "A release for $TAG already exists; refreshing its installer files and publishing it."
             gh release upload "$TAG" "${files[@]}" --clobber
+            gh release edit "$TAG" --draft=false --latest
           elif [ -f "$notes" ]; then
-            gh release create "$TAG" --draft --verify-tag --title "SC Shaker $version" --notes-file "$notes" "${files[@]}"
+            gh release create "$TAG" --verify-tag --latest --title "SC Shaker $version" --notes-file "$notes" "${files[@]}"
           else
-            gh release create "$TAG" --draft --verify-tag --title "SC Shaker $version" --generate-notes "${files[@]}"
+            gh release create "$TAG" --verify-tag --latest --title "SC Shaker $version" --generate-notes "${files[@]}"
           fi
-          echo "Draft ready: review it on the Releases page and press Publish."
+          echo "Published: https://github.com/${GITHUB_REPOSITORY}/releases/tag/${TAG}"

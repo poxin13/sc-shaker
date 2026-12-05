@@ -252,8 +252,8 @@ the data folder.
 
 ## Making a release
 
-Pushing a version tag drafts the release; the owner looks it over and
-publishes it. Nothing is public until **Publish** is pressed.
+Pushing a version tag publishes the release automatically; there is no
+manual step after the push, so the tag is the go-ahead.
 
 1. Set `__version__` in `shaker/__init__.py` to the new version and write the
    release notes in `docs/releases/<version>.md` (for example
@@ -263,14 +263,13 @@ publishes it. Nothing is public until **Publish** is pressed.
    `git push origin v0.2.1`.
 3. The `release` workflow (`.github/workflows/release.yml`) then runs the
    fast tests on Windows, refuses a tag that differs from `__version__`, and
-   creates a draft release named "SC Shaker <version>" with
-   `installer/install.ps1` and `installer/Install-SC-Shaker.bat` attached and
-   the notes file as its text (GitHub's generated notes if there is none).
-   GitHub adds the source zip that the installer and **Update now** download.
-   Watch it under the repository's Actions tab; running the workflow by hand
-   there does a dry run (tests only).
-4. Review the draft on the Releases page and press **Publish release**.
-5. If `shaker/requirements.txt` raises the minimum version of a package the
+   publishes the release "SC Shaker <version>" with `installer/install.ps1`
+   and `installer/Install-SC-Shaker.bat` attached and the notes file as its
+   text (GitHub's generated notes if there is none). If the tests or the
+   version check fail, nothing is released. GitHub adds the source zip that
+   the installer and **Update now** download. Watch it under the repository's
+   Actions tab; running the workflow by hand there does a dry run (tests only).
+4. If `shaker/requirements.txt` raises the minimum version of a package the
    app already has loaded while it runs, the release notes must say to run the
    installer again, not **Update now**: the running app holds those files open,
    and the installer closes it before installing.

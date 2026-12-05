@@ -32,6 +32,16 @@ param(
     [Parameter(DontShow)][string]$LiveMotionDir
 )
 
+# Started from a PowerShell 7 window, Windows PowerShell inherits PowerShell
+# 7's module folders and then cannot load its own built-in commands
+# (Get-FileHash, Invoke-WebRequest and the rest). Use its own module path.
+if ($PSVersionTable.PSEdition -ne 'Core') {
+    $env:PSModulePath = @(
+        [Environment]::GetEnvironmentVariable('PSModulePath', 'Machine'),
+        (Join-Path ([Environment]::GetFolderPath('MyDocuments')) 'WindowsPowerShell\Modules')
+    ) -join ';'
+}
+
 $LiveMotion = 'C:\ProgramData\D-BOX\Gaming\LiveMotion'
 if ($LiveMotionDir) { $LiveMotion = $LiveMotionDir }
 $BackupSuffix = '.sc-api-backup'        # what tools\patch_connector.py keeps D-BOX's files as
