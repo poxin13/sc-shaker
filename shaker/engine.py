@@ -78,6 +78,18 @@ HITS: dict[str, list[tuple[float, float, float, float, float, float]]] = {
 
 LEVELS = tuple(k for k, v in EFFECTS.items() if v["kind"] == "level")
 
+# The pitch each continuous effect pulls the shared tone towards, written around
+# NOMINAL_CENTRE: (Hz at level 0, Hz more at level 1).
+LEVEL_PITCH: dict[str, tuple[float, float]] = {
+    "thrust":   (28.0, 14.0),     # climbs with load
+    "speed":    (24.0, 14.0),
+    "maneuver": (46.0, 0.0),
+    "quantum":  (32.0, 0.0),
+    "wormhole": (30.0, 8.0),
+}
+HARMONIC_FADE = 1.25    # the shared tone's 2nd harmonic is gone by this x band_high
+QUANTUM_DRIFT_HZ = 0.2  # how slowly the colour of the quantum hum drifts
+
 
 class _Voice:
     __slots__ = ("effect", "f0", "f1", "glide", "decay", "amp", "pos")
@@ -110,19 +122,30 @@ class _Osc:
         self.phase = 0.0
         self.freq: float | None = None
 
-    def render(self, freq: float, n: int, sr: float) -> np.ndarray:
+    def phases(self, freq: float, n: int, sr: float) -> np.ndarray:
+        """The next `n` phases, in radians; sin(k * phases) is its k-th harmonic."""
         prev = self.freq if self.freq is not None else freq
         f = prev + (freq - prev) * (np.arange(1, n + 1) / n)
         ph = self.phase + np.cumsum(TWO_PI * f / sr)
         self.phase = float(ph[-1] % TWO_PI)
         self.freq = freq
-        return np.sin(ph)
+        return ph
+
+    def render(self, freq: float, n: int, sr: float) -> np.ndarray:
+        return np.sin(self.phases(freq, n, sr))
 
 
 def _ramp(a: float, b: float, n: int) -> np.ndarray | float:
     if a == b:
         return a
     return a + (b - a) * (np.arange(1, n + 1) / n)
+
+
+def _colour(share: float) -> tuple[float, float]:
+    """Weights of a fundamental and its 2nd harmonic when the harmonic has
+    `share` of the amplitude, scaled so that the power is the same at any share."""
+    norm = math.hypot(1.0 - share, share)
+    return (1.0 - share) / norm, share / norm
 
 
 class Engine:
@@ -140,15 +163,13 @@ class Engine:
         self._level = {k: 0.0 for k in LEVELS}
         self._amp = {k: 0.0 for k in LEVELS}      # level x gain, last block
 
-        self._thrust = [_Osc(), _Osc(), _Osc()]
-        self._thrust_wobble = [1.0, 1.0, 1.0]
-        self._speed = _Osc()
-        self._turn = _Osc()
+        # The one tone they all play on (see _synth), and how each one sounds.
+        self._bed = _Osc()
+        self._bed_hz: float | None = None         # its pitch before band(), gliding
+        self._part = {k: (0.0, 0.0) for k in LEVELS}   # fundamental, harmonic; last block
         self._turn_lfo = _Osc()
-        self._worm = [_Osc(), _Osc()]
         self._worm_lfo = _Osc()
-        self._quantum = [_Osc(), _Osc()]
-        self._rng = np.random.default_rng(7)
+        self._drift = 0.0                         # phase of the quantum hum's colour
 
         self._duck_env = 0.0
         self._duck = 1.0
@@ -338,8 +359,13 @@ class Engine:
                     peaks[effect] = float(np.max(np.abs(bus)))
 
         # ---- continuous levels ----
+        # They all play on one shared tone, a fundamental and its 2nd harmonic,
+        # and each effect only adds to how strongly the two sound. Effects on
+        # tones of their own a few Hz apart beat against each other, which is
+        # felt as a pulse; on one tone they cannot. The tone's pitch is the
+        # average of the pitches the effects ask for, weighted by loudness.
         alpha = 1.0 - math.exp(-block / LEVEL_TAU)
-        cont = np.zeros(n)
+        pull = weight = 0.0
         for k in LEVELS:
             if now < self._test_until[k]:
                 target = 0.8
@@ -351,44 +377,55 @@ class Engine:
             if level < 1e-4 and target == 0.0:
                 level = 0.0
             self._level[k] = level
-            amp = level * self._gain(k)
-            prev = self._amp[k]
-            self._amp[k] = amp
-            if amp == 0.0 and prev == 0.0:
-                continue
-            env = _ramp(prev, amp, n)
-            if k == "thrust":
-                # Three partials whose balance drifts, so it reads as a rumble
-                # rather than a test tone. Pitch climbs a little with load.
-                base = 28.0 + 14.0 * level
-                tone = np.zeros(n)
-                for i, (ratio, weight) in enumerate(((1.0, 0.60), (1.5, 0.28), (2.0, 0.17))):
-                    wob = self._thrust_wobble[i]
-                    new = min(1.3, max(0.5, wob + self._rng.normal(0.0, 0.9) * math.sqrt(block)))
-                    self._thrust_wobble[i] = new
-                    tone += weight * _ramp(wob, new, n) * self._thrust[i].render(
-                        band(base * ratio), n, sr)
-                sig = env * tone
-            elif k == "speed":
-                sig = env * self._speed.render(band(24.0 + 14.0 * level), n, sr)
-            elif k == "wormhole":
-                # A surge that comes faster and higher as the game's intensity
-                # climbs. Kept well under the buffets that share this fader.
-                surge = 0.55 + 0.45 * self._worm_lfo.render(1.3 + 1.7 * level, n, sr)
-                base = 30.0 + 8.0 * level
-                tone = (0.75 * self._worm[0].render(band(base), n, sr)
-                        + 0.25 * self._worm[1].render(band(base * 1.5), n, sr))
-                sig = env * 0.3 * surge * tone
-            elif k == "quantum":
-                # Two tones a little apart, so the hum swells about once a second.
-                f = band(34.0)
-                sig = env * (0.62 * self._quantum[0].render(f, n, sr)
-                             + 0.38 * self._quantum[1].render(f + 1.1, n, sr))
-            else:  # maneuver: a 7 Hz flutter on a mid-band tone
-                flutter = 0.55 + 0.45 * self._turn_lfo.render(7.0, n, sr)
-                sig = env * flutter * self._turn.render(band(46.0), n, sr)
-            cont += sig
-            peaks[k] = max(peaks[k], float(np.max(np.abs(sig))))
+            amp = self._amp[k] = level * self._gain(k)
+            if amp:
+                low, rise = LEVEL_PITCH[k]
+                pull += amp * (low + rise * level)
+                weight += amp
+        if weight:                  # with nothing playing, the tone keeps its pitch
+            want = pull / weight
+            hz = self._bed_hz
+            self._bed_hz = want if hz is None else hz + (want - hz) * alpha
+        cont = np.zeros(n)
+        if weight or any(a or b for a, b in self._part.values()):
+            f = band(self._bed_hz)
+            phase = self._bed.phases(f, n, sr)
+            fund, second = np.sin(phase), np.sin(2.0 * phase)
+            # Far above the band a harmonic only wastes amplifier power, so it
+            # fades out as it climbs from band_high to HARMONIC_FADE x band_high.
+            fade = (HARMONIC_FADE - 1.0) * hi
+            keep = min(1.0, max(0.0, (HARMONIC_FADE * hi - 2.0 * f) / fade))
+            for k in LEVELS:
+                level, amp, prev = self._level[k], self._amp[k], self._part[k]
+                if amp == 0.0 and prev == (0.0, 0.0):
+                    continue
+                swell = None
+                if k == "thrust":
+                    # A little more of the harmonic as the load climbs; 0.65 is
+                    # about as loud as the three-partial rumble it replaced.
+                    w1, w2 = (0.65 * w for w in _colour(0.15 + 0.10 * level))
+                elif k == "quantum":
+                    # A steady hum whose colour drifts slowly, a little like the
+                    # wormhole but without its surge; 0.73 is about as loud as
+                    # the two-tone hum it replaced.
+                    self._drift = (self._drift + TWO_PI * QUANTUM_DRIFT_HZ * block) % TWO_PI
+                    w1, w2 = (0.73 * w for w in _colour(0.225 + 0.075 * math.sin(self._drift)))
+                elif k == "wormhole":
+                    # A surge that comes faster as the game's intensity climbs.
+                    # Kept well under the buffets that share this fader.
+                    swell = 0.55 + 0.45 * self._worm_lfo.render(1.3 + 1.7 * level, n, sr)
+                    w1, w2 = 0.3 * 0.75, 0.3 * 0.25
+                elif k == "maneuver":
+                    swell = 0.55 + 0.45 * self._turn_lfo.render(7.0, n, sr)   # a 7 Hz flutter
+                    w1, w2 = 1.0, 0.0
+                else:  # speed: a plain hum
+                    w1, w2 = 1.0, 0.0
+                part = self._part[k] = (amp * w1, amp * w2 * keep)
+                sig = _ramp(prev[0], part[0], n) * fund + _ramp(prev[1], part[1], n) * second
+                if swell is not None:
+                    sig = sig * swell
+                cont += sig
+                peaks[k] = max(peaks[k], float(np.max(np.abs(sig))))
 
         # ---- duck the rumble under hits ----
         hit_peak = float(np.max(np.abs(hits))) if self._voices or hits.any() else 0.0
