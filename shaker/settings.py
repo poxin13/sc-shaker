@@ -65,6 +65,8 @@ EFFECTS: dict[str, dict[str, Any]] = {
                   "hint": "A light tap for each step."},
     "landing":   {"kind": "hit",   "gain": 0.50, "group": "foot", "label": "Landings",
                   "hint": "A thump when you land after a jump or a fall, harder the further you fell."},
+    "eva":       {"kind": "level", "gain": 0.30, "group": "foot", "label": "EVA thrusters",
+                  "hint": "A soft rumble while your suit's thrusters push, stronger when they brake."},
     "heartbeat": {"kind": "hit",   "gain": 0.22, "group": "foot", "label": "Heartbeat",
                   "on": False,
                   "hint": "Your character's pulse, once it climbs past the threshold. "
@@ -102,6 +104,7 @@ DEFAULTS: dict[str, Any] = {
         "bump": 100.0,       # m/s^2 beyond what the thrusters asked for: a collision
         "gforce": 200.0,     # m/s^2 of sustained acceleration: a hard turn reads about 206
         "landing": 12.0,     # m/s of downward speed on touchdown for a full-strength landing
+        "eva_thrust": 12.0,  # m/s^2 of suit-thruster push for full strength (thrusting reads 3.5, braking 8 to 17)
         "wreck": 40.0,       # m/s lost in one frame for a full-strength impact
     },
 }

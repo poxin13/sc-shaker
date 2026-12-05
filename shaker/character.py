@@ -4,9 +4,10 @@ from __future__ import annotations
 from typing import Any
 
 from .engine import Engine
-from .signals import unit
+from .signals import mag, unit
 
 LAND_MIN = 1.5  # m/s of downward speed below which a touchdown is silent
+EVA_CURVE = 0.6  # eases the suit-thruster rumble up, so light thrust still reads
 
 
 def _num(value: Any) -> float | None:
@@ -31,6 +32,9 @@ class CharacterEffects:
 
         if "sc.raw.e12.m39" in props:
             self._landing(props, seated)
+
+        if "sc.raw.e12.m45" in props or "sc.raw.e12.m42.x" in props:
+            self._eva(props)
 
         rate = props.get("sc.actor.heart_rate")
         if rate is None:
@@ -60,3 +64,17 @@ class CharacterEffects:
                 ref = float(self.s["reference"]["landing"])
                 self.engine.trigger("landing", 0.25 + 0.75 * unit(speed, ref, dead=LAND_MIN))
         self._air = air
+
+    def _eva(self, props: dict[str, Any]) -> None:
+        """The suit thrusters' rumble: only in EVA (mode 2), sized by the push."""
+        try:
+            push = mag(props, "sc.raw.e12.m42") or 0.0
+        except (TypeError, ValueError):
+            push = 0.0
+        if push != push:  # NaN
+            push = 0.0
+        level = 0.0
+        if _num(props.get("sc.raw.e12.m45")) == 2.0:
+            ref = float(self.s["reference"]["eva_thrust"])
+            level = unit(push, ref, dead=0.5, curve=EVA_CURVE)
+        self.engine.set_level("eva", level)

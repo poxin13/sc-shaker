@@ -94,6 +94,7 @@ LEVEL_PITCH: dict[str, tuple[float, float]] = {
     "quantum":  (32.0, 0.0),
     "vtol":     (36.0, 6.0),
     "turret":   (40.0, 8.0),
+    "eva":      (44.0, 6.0),
     "wormhole": (30.0, 8.0),
 }
 HARMONIC_FADE = 0.9     # the shared tone's 2nd harmonic fades out from this x band_high

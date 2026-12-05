@@ -35,3 +35,17 @@ def test_eva_then_seat_then_stand_does_not_land(rig):
 def test_landing_clips(name, speeds, monkeypatch):
     got = [s for _, s in replay(name, monkeypatch).engine.fired("landing")]
     assert got == pytest.approx([expected(v) for v in speeds], abs=0.01)
+
+
+def test_eva_level(rig):
+    rig.send(actor(mode=2, push=3.5, off_ground=1, zero_g=1))
+    assert rig.engine.level_at("eva", rig.t) == pytest.approx((3.0 / 11.5) ** 0.6, abs=1e-3)
+    rig.send(actor(mode=0, push=5.0))
+    assert rig.engine.level_at("eva", rig.t) == 0.0
+
+
+def test_c_eva_clip(monkeypatch):
+    e = replay("c_eva", monkeypatch).engine     # clip t = recording t - 24.8
+    assert e.level_at("eva", 2.2) == pytest.approx(0.45, abs=0.05)   # thrusting
+    assert e.level_at("eva", 5.2) == 0.0                              # coasting
+    assert e.level_at("eva", 7.0) > 0.8                               # braking
