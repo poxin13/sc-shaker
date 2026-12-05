@@ -13,7 +13,7 @@ EVA_CURVE = 0.6  # eases the suit-thruster rumble up, so light thrust still read
 def _num(value: Any) -> float | None:
     try:
         return float(value)
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         return None
 
 
@@ -28,7 +28,12 @@ class CharacterEffects:
         eng = self.engine
 
         if props.get("sc.actor.footstep.count"):
-            eng.trigger("footstep", 1.0)
+            # The game reports each step twice: foot down (m39 = 0), then the
+            # push-off (m39 = 1). Only the foot-down taps, sized by m40.
+            phase = _num(props.get("sc.raw.e16.m39"))
+            if phase is None or phase == 0:
+                size = _num(props.get("sc.raw.e16.m40"))
+                eng.trigger("footstep", 1.0 if size is None else max(0.15, size))
 
         if "sc.raw.e12.m39" in props:
             self._landing(props, seated)
@@ -55,7 +60,7 @@ class CharacterEffects:
             return
         try:
             air = int(props["sc.raw.e12.m39"])
-        except (TypeError, ValueError):
+        except (TypeError, ValueError, OverflowError):
             return
         if self._air == 1 and air == 0:
             vz = _num(props.get("sc.raw.e12.m9.z"))
@@ -69,7 +74,7 @@ class CharacterEffects:
         """The suit thrusters' rumble: only in EVA (mode 2), sized by the push."""
         try:
             push = mag(props, "sc.raw.e12.m42") or 0.0
-        except (TypeError, ValueError):
+        except (TypeError, ValueError, OverflowError):
             push = 0.0
         if push != push:  # NaN
             push = 0.0

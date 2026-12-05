@@ -62,7 +62,7 @@ EFFECTS: dict[str, dict[str, Any]] = {
                   "hint": "A kick for each shot, sized by the recoil the game reports."},
     "footstep":  {"kind": "hit",   "gain": 0.19, "group": "foot", "label": "Footsteps",
                   "on": False,
-                  "hint": "A light tap for each step."},
+                  "hint": "A light tap for each step, softer for gentle steps."},
     "landing":   {"kind": "hit",   "gain": 0.50, "group": "foot", "label": "Landings",
                   "hint": "A thump when you land after a jump or a fall, harder the further you fell."},
     "eva":       {"kind": "level", "gain": 0.30, "group": "foot", "label": "EVA thrusters",

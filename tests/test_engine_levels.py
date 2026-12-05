@@ -1,4 +1,4 @@
-"""The continuous effects: thrust, speed, maneuver, quantum and wormhole.
+"""The continuous effects, generally.
 
 Held at a steady level they should feel steady -- no beating between effects
 that play together, no wobble of their own -- except the wormhole surge and the

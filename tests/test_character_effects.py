@@ -1,6 +1,6 @@
 import pytest
 
-from rig import actor, ship_frame, replay
+from rig import actor, footstep, load_clip, ship_frame, replay
 
 
 def expected(v):
@@ -49,3 +49,21 @@ def test_c_eva_clip(monkeypatch):
     assert e.level_at("eva", 2.2) == pytest.approx(0.45, abs=0.05)   # thrusting
     assert e.level_at("eva", 5.2) == 0.0                              # coasting
     assert e.level_at("eva", 7.0) > 0.8                               # braking
+
+
+def test_one_tap_per_step(rig):
+    rig.send(footstep(down=True, strength=0.8))
+    rig.send(footstep(down=False, strength=0.9), dt=0.07)
+    rig.send(footstep(down=True, strength=0.03), dt=0.2)
+    assert [s for _, s in rig.engine.fired("footstep")] == pytest.approx([0.8, 0.15])
+
+
+def test_footstep_without_fields_plays_full(rig):
+    rig.send({"sc.actor.footstep.count": 1})
+    assert [s for _, s in rig.engine.fired("footstep")] == [1.0]
+
+
+def test_d_walk_footsteps(monkeypatch):
+    downs = sum(1 for r in load_clip("d_walk") if r["eventKey"] == 16
+                and {f["meaning"]: f["value"] for f in r["instances"][0]}.get(39) == 0)
+    assert len(replay("d_walk", monkeypatch).engine.fired("footstep")) == downs

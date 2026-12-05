@@ -216,7 +216,10 @@ class ShipEffects:
             self._gear, self._gear_moving = gear, moving
 
         # ---- VTOL: 0 and 1 are the two ends, in between the engines swing ----
-        vtol = props.get("sc.raw.e3.m42")
+        try:
+            vtol = float(props["sc.raw.e3.m42"])
+        except (KeyError, TypeError, ValueError, OverflowError):
+            vtol = None
         if vtol is not None:
             moving = 0.01 < vtol < 0.99
             was = self._vtol is not None and 0.01 < self._vtol < 0.99
@@ -239,9 +242,12 @@ class ShipEffects:
         # ---- discrete events ----
         if props.get("sc.impact.count"):
             force = mag(props, "sc.impact.vector")
-            level = props.get("sc.impact.a")
+            try:
+                level = float(props["sc.impact.a"])
+            except (KeyError, TypeError, ValueError, OverflowError):
+                level = None  # absent or not a number: size it from the vector
             if level is not None:
-                strength = max(0.3, float(level))
+                strength = max(0.3, level)
             elif force is None:
                 strength = 1.0
             else:

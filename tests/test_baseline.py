@@ -18,9 +18,10 @@ BASELINE_PATH = CLIPS_DIR / "baseline.json"
 # The effects the clips pin, as a literal so later additions to settings.EFFECTS do not grow it.
 # 0.3.0: no quantum at a spawn (all-zero freeze)
 # 0.3.0: event 8 plays as Explosions (no clip holds a collision)
+# 0.3.0: one tap per step, sized by the game
 BASELINE_EFFECTS = {
     "shipgun", "missile", "thrust", "speed", "maneuver",
-    "wormhole", "power", "gear", "ship", "weapon", "footstep", "heartbeat",
+    "wormhole", "power", "gear", "ship", "weapon", "heartbeat",
 }
 
 

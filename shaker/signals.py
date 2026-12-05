@@ -8,13 +8,17 @@ VECTOR_ENDS = (".x", ".y", ".z")
 
 
 def mag(props: dict[str, Any], base: str) -> float | None:
-    """Length of an x/y/z vector property, or None if it is not in this event."""
+    """Length of an x/y/z vector property, or None if it is not in this event
+    (or cannot be measured)."""
     x = props.get(base + ".x")
     if x is None:
         return None
     y = props.get(base + ".y") or 0.0
     z = props.get(base + ".z") or 0.0
-    return math.sqrt(x * x + y * y + z * z)
+    try:
+        return math.sqrt(x * x + y * y + z * z)
+    except (TypeError, ValueError, OverflowError):
+        return None  # a non-numeric or absurd component counts as no vector
 
 
 def unit(value: float, full: float, dead: float = 0.0, curve: float = 1.0) -> float:
