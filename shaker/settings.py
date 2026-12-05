@@ -45,6 +45,9 @@ EFFECTS: dict[str, dict[str, Any]] = {
     "gear":      {"kind": "hit",   "gain": 0.60, "group": "ship", "label": "Landing gear",
                   "hint": "A clunk as the gear starts and as it locks, with the motor "
                           "ticking in between."},
+    "vtol":      {"kind": "level", "gain": 0.30, "group": "ship", "label": "VTOL",
+                  "hint": "A motor whir while the engines swing for VTOL, and a clunk "
+                          "as they lock."},
     "ship":      {"kind": "hit",   "gain": 0.30, "group": "ship", "label": "Ship events",
                   "hint": "A clunk when you take or leave a seat, or toggle decoupled mode."},
     "weapon":    {"kind": "hit",   "gain": 0.40, "group": "foot", "label": "Hand-held weapons",

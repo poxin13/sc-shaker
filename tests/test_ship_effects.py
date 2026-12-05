@@ -1,3 +1,4 @@
+import math
 import pytest
 
 from rig import hit, impact, replay, ship_frame
@@ -95,3 +96,47 @@ def test_b_hits_burst(monkeypatch):
     fired = replay("b_hits", monkeypatch).engine.fired("hit")
     assert 10 <= len(fired) <= 12
     assert all(0.25 <= s <= 1.0 for _, s in fired)
+
+
+def _ramp(rig, a, b, seconds=3.2):
+    n = int(seconds * 60)
+    for i in range(1, n + 1):
+        rig.send(ship_frame(vtol=a + (b - a) * i / n))
+
+
+def test_vtol_whirs_then_clunks(rig):
+    rig.send(ship_frame(vtol=0.0))
+    _ramp(rig, 0.0, 1.0)
+    assert len(rig.engine.fired("vtol")) == 1
+    assert rig.engine.level_at("vtol", rig.t - 1.0) == 1.0
+    rig.send(ship_frame(vtol=1.0))
+    assert rig.engine.level_at("vtol", rig.t) == 0.0
+
+
+def test_vtol_parked_half_way_goes_quiet(rig):
+    rig.send(ship_frame(vtol=0.0)); _ramp(rig, 0.0, 0.5, 1.6)
+    for _ in range(60):
+        rig.send(ship_frame(vtol=0.5))
+    assert rig.engine.level_at("vtol", rig.t) == 0.0 and rig.engine.fired("vtol") == []
+
+
+def test_vtol_whir_is_capped(rig):
+    rig.send(ship_frame(vtol=0.0))
+    for i in range(13 * 60):                 # a value that never settles, for 13 s
+        rig.send(ship_frame(vtol=0.5 + 0.2 * math.sin(i / 10)))
+    assert rig.engine.level_at("vtol", rig.t) == 0.0
+
+
+def test_new_seat_does_not_clunk(rig):
+    rig.send(ship_frame(vtol=0.4)); rig.wait(2.0)
+    rig.send(ship_frame(vtol=1.0))
+    assert rig.engine.fired("vtol") == []
+
+
+def test_f_vtol_clip(monkeypatch):
+    e = replay("f_vtol", monkeypatch).engine
+    assert len(e.fired("vtol")) == 4
+    for t in (2.5, 8.0, 14.0, 18.5):            # clip time; all inside a travel
+        assert e.level_at("vtol", t) == 1.0
+    for t in (5.5, 11.5, 20.8):
+        assert e.level_at("vtol", t) == 0.0

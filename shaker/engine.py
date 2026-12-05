@@ -67,6 +67,7 @@ HITS: dict[str, list[tuple[float, float, float, float, float, float]]] = {
                   (0.16, 46.0, 36.0, 0.030, 0.055, 0.65)],
     "ship":      [(0.00, 58.0, 34.0, 0.050, 0.110, 0.90)],
     "gear":      [(0.00, 52.0, 32.0, 0.040, 0.090, 1.00)],
+    "vtol":      [(0.00, 50.0, 32.0, 0.040, 0.100, 0.90)],
     "power":     [(0.00, 26.0, 50.0, 0.550, 0.600, 0.90),     # spooling up
                   (0.45, 44.0, 54.0, 0.300, 0.450, 0.60),
                   (1.10, 58.0, 36.0, 0.040, 0.090, 0.70)],    # systems latch
@@ -88,6 +89,7 @@ LEVEL_PITCH: dict[str, tuple[float, float]] = {
     "speed":    (24.0, 14.0),
     "maneuver": (46.0, 0.0),
     "quantum":  (32.0, 0.0),
+    "vtol":     (36.0, 6.0),
     "wormhole": (30.0, 8.0),
 }
 HARMONIC_FADE = 0.9     # the shared tone's 2nd harmonic fades out from this x band_high
@@ -413,6 +415,8 @@ class Engine:
                     # the two-tone hum it replaced.
                     self._drift = (self._drift + TWO_PI * QUANTUM_DRIFT_HZ * block) % TWO_PI
                     w1, w2 = (0.73 * w for w in _colour(0.225 + 0.075 * math.sin(self._drift)))
+                elif k == "vtol":
+                    w1, w2 = _colour(0.25)
                 elif k == "wormhole":
                     # A surge that comes faster as the game's intensity climbs.
                     # Kept well under the buffets that share this fader.

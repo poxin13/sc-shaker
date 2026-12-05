@@ -27,6 +27,8 @@ DEMAND_WINDOW = 0.3      # s; the ship answers a thrust change within a few fram
 SEAT_GAP = 1.0           # s without a ship frame: the pilot left the seat
 GEAR_TICK = 0.11         # s between motor ticks while the gear travels
 GEAR_MAX = 12.0          # s; no gear takes longer than this
+VTOL_MAX = 12.0          # s; no VTOL swing takes longer than this
+VTOL_STILL = 0.25        # s; a value that has not moved this long is parked
 
 # The game's jump point shakes, and how much of each to play. The approach and
 # the exit are turned down a little against the tunnel.
@@ -61,6 +63,9 @@ class ShipEffects:
         self._gear_since = 0.0
         self._gear_tick = 0.0
         self._power: bool | None = None
+        self._vtol: float | None = None
+        self._vtol_left = 0.0
+        self._vtol_changed = 0.0
         self._last_frame = 0.0         # when the last ship frame arrived
         self._decoupled: Any = None
 
@@ -72,7 +77,7 @@ class ShipEffects:
             if now - self._last_frame > SEAT_GAP:
                 # A different seat, maybe a different ship: what the last one
                 # was doing says nothing about this one.
-                self._power = self._gear = None
+                self._power = self._gear = self._vtol = None
                 self._gear_moving = False
                 self._over = self._qt_same = 0
                 self._qt, self._qt_frame = False, None
@@ -194,6 +199,22 @@ class ShipEffects:
                 self._gear_tick = now
                 eng.trigger("gear", 0.22)
             self._gear, self._gear_moving = gear, moving
+
+        # ---- VTOL: 0 and 1 are the two ends, in between the engines swing ----
+        vtol = props.get("sc.raw.e3.m42")
+        if vtol is not None:
+            moving = 0.01 < vtol < 0.99
+            was = self._vtol is not None and 0.01 < self._vtol < 0.99
+            if moving and not was:
+                self._vtol_left = now
+            if self._vtol is None or vtol != self._vtol:
+                self._vtol_changed = now
+            if was and not moving:
+                eng.trigger("vtol", 1.0)                         # locked
+            whir = (moving and now - self._vtol_changed <= VTOL_STILL
+                    and now - self._vtol_left < VTOL_MAX)
+            eng.set_level("vtol", 1.0 if whir else 0.0)
+            self._vtol = vtol
 
         # ---- discrete events ----
         if props.get("sc.impact.count"):
