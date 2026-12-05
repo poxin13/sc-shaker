@@ -259,7 +259,7 @@ four tabs; the last one you used is remembered.
   Landing gear, Seats and flight mode), with the **Mix** sliders under it.
   *On foot and EVA* (Your weapons, Footsteps, Jump landings, Suit thrusters,
   Heartbeat). Each row has a slider, **On/Off** and **Test**; point at the
-  effect's name to see what you will feel. On a 1920 x 1080 screen at 100% display scaling it fits
+  **?** after the effect's name to see what you will feel. On a 1920 x 1080 screen at 100% display scaling it fits
   without scrolling.
 - **Shaker setup**: **Sound card** (the output, **Send to** both channels, left
   or right, and **Look for sound cards again**) and **Tune to your seat** (see

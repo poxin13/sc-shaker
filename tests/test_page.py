@@ -377,6 +377,18 @@ def test_effects_columns_and_options():
     assert "makeMovable" not in PAGE
 
 
+def test_effect_names_have_a_question_mark_with_an_instant_tip():
+    fader = PAGE[PAGE.index("function fader("):PAGE.index("const paint = (v)")]
+    # each effect's name is followed by a ? mark; the slider already reads the hint out
+    assert 'className: "help"' in fader and 'setAttribute("aria-hidden", "true")' in fader
+    # hovering the ? shows the hint at once: a CSS rule, no delay, no slow browser tooltip
+    rules = re.findall(r"([^{}]*\.help:hover[^{}]*)\{([^}]*)\}", PAGE)
+    assert any("> .tip" in sel and "display: block" in body for sel, body in rules)
+    tip = re.search(r"\n\s*\.tip \{([^}]*)\}", PAGE).group(1)
+    assert "transition" not in tip and "delay" not in tip
+    assert 'title: hint || ""' not in PAGE
+
+
 def test_columns_in_order_with_mix_under_ship_systems():
     at = [PAGE.index(f'id="{i}"') for i in ("col-weapons", "col-flight", "col-systems", "mix", "col-foot")]
     assert at == sorted(at)

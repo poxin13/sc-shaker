@@ -133,12 +133,17 @@
     text-decoration: underline; text-underline-offset: 3px; }
   .link:hover { border: 0; }
   .link:active { background: none; }
-  /* a hint: the name's tooltip on hover, and shown here while its control has keyboard focus */
+  /* a hint: shown here while its control has keyboard focus, and at once while an effect's ? is hovered */
   .tip { display: none; position: absolute; top: 100%; left: 0; z-index: 2; width: max-content; max-width: 32ch;
     margin-top: 4px; padding: 6px 9px; background: var(--well); border: 1px solid var(--rule); border-radius: 4px;
     color: var(--ink); font-size: 13px; font-weight: 400; line-height: 1.35; }
   .opt:has(> :focus-visible, > .seg :focus-visible) > .tip,
-  .row:has(> .fader :focus-visible, > .tail :focus-visible) > .label > .tip { display: block; }
+  .row:has(> .fader :focus-visible, > .tail :focus-visible) > .label > .tip,
+  .label:has(> .help:hover) > .tip { display: block; }
+  /* plain inline text, not a block of its own, so the space before it can keep it with the name's last word */
+  .help { padding: 1px 4px; border: 1px solid var(--rule); border-radius: 50%; color: var(--dim);
+    font-size: 11px; font-weight: 700; cursor: help; vertical-align: 1px; }
+  .help:hover { color: var(--ink); border-color: var(--dim); }
 
   .row {
     display: grid; align-items: center; column-gap: 16px;
@@ -624,10 +629,10 @@ setInterval(() => {
 // ---------- faders ----------
 // Each fader knows how to read its value out of the settings and how to write
 // it back. A fader the user is holding is not overwritten by incoming state.
-// A compact row (the Effects tab) does not show its hint as a line: the hint is
-// the name's tooltip and the slider's description, shown on keyboard focus,
-// and an option can sit under the name. A row can carry one more control at
-// its end (`extra`), and a slider name of its own (`aria`).
+// A compact row (the Effects tab) does not show its hint as a line: a ? after
+// the name shows it the moment the ? is hovered, the slider reads it out and
+// shows it on keyboard focus, and an option can sit under the name. A row can
+// carry one more control at its end (`extra`), and a slider name of its own (`aria`).
 const faders = [];
 function fader({ parent, id, label, aria = label, hint, min = 0, max = 100, step = 1, unit = "%", read, write,
                  toggle, test, compact = false, under = null, extra = null }) {
@@ -637,8 +642,13 @@ function fader({ parent, id, label, aria = label, hint, min = 0, max = 100, step
   const meter = el("i");
   let name;
   if (compact) {
-    name = el("div", { className: "label" },
-      el("label", { className: "name", htmlFor: "f-" + id, title: hint || "" }, label), under || "");
+    name = el("div", { className: "label" }, el("label", { className: "name", htmlFor: "f-" + id }, label));
+    if (hint) {
+      const help = el("span", { className: "help" }, "?");
+      help.setAttribute("aria-hidden", "true");   // the slider reads the hint out already
+      name.append(" ", help);                 // kept on the same line as the name's last word
+    }
+    if (under) name.append(under);
     if (hint) {
       name.append(el("span", { className: "tip", id: "tip-" + id }, hint));
       input.setAttribute("aria-describedby", "tip-" + id);
