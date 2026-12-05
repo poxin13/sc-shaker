@@ -72,6 +72,55 @@ EFFECTS: dict[str, dict[str, Any]] = {
                           "It also plays while you are seated."},
 }
 
+# Live A/B switches for the feel of the shaker. Off is the current behaviour (A),
+# on is the alternative (B). The page shows these labels and hints.
+FEEL: dict[str, dict[str, str]] = {
+    "hit_rumble": {"label": "Hit rumble",
+                   "hint": "B: a burst of hits builds one rumble instead of a stream of thuds."},
+    "size_pitch": {"label": "Bigger feels deeper",
+                   "hint": "B: hits, explosions and impacts are pitched by how hard they are."},
+    "g_drop": {"label": "G-force drops the tone",
+               "hint": "B: pulling G slides the whole rumble down."},
+    "steady_maneuver": {"label": "Steady maneuvering",
+                        "hint": "B: a plain tone for turning, without the flutter."},
+    "rough_thrust": {"label": "Rough thrust",
+                     "hint": "B: thrust gets an engine-like roughness."},
+    "cut_through": {"label": "Incoming hits cut through",
+                    "hint": "B: your own gun kicks step back while you are being hit."},
+    "calm_fire": {"label": "Calmer sustained fire",
+                  "hint": "B: a long burst settles to a lighter, even patter."},
+    "fewer_at_once": {"label": "Fewer things at once",
+                      "hint": "B: only the most important hums play, at most the number you set; "
+                              "drag the rows in each section to set what matters most."},
+    "steady_ducking": {"label": "Steady ducking",
+                       "hint": "B: hits dip the hums without pumping, and your own guns barely dip them."},
+}
+
+# Most important first, per section. Used by the "fewer at once" switch.
+DEFAULT_ORDER: dict[str, list[str]] = {
+    "ship": ["shipgun", "missile", "explosion", "impact", "hit_taken", "gforce", "maneuver",
+             "thrust", "vtol", "turret", "quantum", "wormhole", "speed", "idle", "power",
+             "gear", "ship"],
+    "foot": [k for k, v in EFFECTS.items() if v["group"] == "foot"],
+}
+
+
+def effect_order(settings: dict[str, Any], group: str) -> list[str]:
+    """The saved priority order of a section, complete and without strangers.
+
+    Unknown ids and repeats are dropped; ids the saved list lacks follow in the
+    default order. An unknown section gives an empty list.
+    """
+    saved = (settings.get("order") or {}).get(group)
+    members = {k for k, v in EFFECTS.items() if v["group"] == group}
+    out: list[str] = []
+    for k in saved if isinstance(saved, list) else []:
+        if isinstance(k, str) and k in members and k not in out:
+            out.append(k)
+    out += [k for k in DEFAULT_ORDER.get(group, []) if k not in out]
+    return out
+
+
 DEFAULTS: dict[str, Any] = {
     "device": None,          # output device name; None until the user picks one
     "channels": "both",      # both | left | right
@@ -88,6 +137,9 @@ DEFAULTS: dict[str, Any] = {
     "heartbeat_min_bpm": 96.0,
     "tone_level": 0.60,      # strength of the tuning tone and sweep, before master
     "tone_pulsed": False,    # tuning tone as a train of thumps instead of steady
+    "feel_b": {k: False for k in FEEL},   # live A/B switches: off is A, on is B
+    "hum_cap": 3,            # most continuous effects at once, with "fewer_at_once" on
+    "order": copy.deepcopy(DEFAULT_ORDER),
     "effects": {k: {"gain": v["gain"], "on": v.get("on", True)} for k, v in EFFECTS.items()},
     # What counts as "full strength" for each telemetry signal. These are
     # estimates from a handful of recordings; edit shaker.json to change them.
@@ -171,6 +223,22 @@ class Settings:
                 else:
                     hi = lo + 5.0
             d["band_low"], d["band_high"] = lo, hi
+
+            feel = patch.get("feel_b")
+            if isinstance(feel, dict):
+                for name, val in feel.items():
+                    if name in d["feel_b"]:
+                        d["feel_b"][name] = bool(val)
+
+            if "hum_cap" in patch:
+                cap = _clamp(patch["hum_cap"], 1, 6, d["hum_cap"])
+                d["hum_cap"] = int(round(cap))
+
+            order = patch.get("order")
+            if isinstance(order, dict):
+                for group, ids in order.items():
+                    if group in DEFAULT_ORDER and isinstance(ids, list):
+                        d["order"][group] = effect_order({"order": {group: ids}}, group)
 
             effects = patch.get("effects")
             if isinstance(effects, dict):
