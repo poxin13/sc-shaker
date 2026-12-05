@@ -13,7 +13,7 @@ name: build
 # push, a tag or a pull request. It builds upstream's sc-api server and SimHub
 # plugin; the job that would publish them as a GitHub release is switched off
 # (see `release` below), because an sc-api bundle must never become an SC
-# Shaker release. SC Shaker's releases are made by hand.
+# Shaker release. SC Shaker's releases come from release.yml.
 on:
   workflow_dispatch:
 

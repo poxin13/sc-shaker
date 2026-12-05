@@ -252,17 +252,25 @@ the data folder.
 
 ## Making a release
 
-Releases are made by hand, as drafts the owner looks over and publishes. The
-GitHub Actions workflow never publishes anything.
+Pushing a version tag drafts the release; the owner looks it over and
+publishes it. Nothing is public until **Publish** is pressed.
 
-1. `__version__` in `shaker/__init__.py` is the new version, and the tag is
-   `v` plus exactly that (`v0.2.0` for `0.2.0`). The installer refuses a
-   release whose code says another version.
-2. Push the tag, then create the draft release for it with
-   `installer/install.ps1` and `installer/Install-SC-Shaker.bat` attached
-   (`gh release create v0.2.0 --draft installer/install.ps1 installer/Install-SC-Shaker.bat`).
+1. Set `__version__` in `shaker/__init__.py` to the new version and write the
+   release notes in `docs/releases/<version>.md` (for example
+   `docs/releases/0.2.1.md`). Commit and push.
+2. Tag the commit `v` plus exactly that version (`v0.2.1` for `0.2.1`) and
+   push the tag: `git tag -a v0.2.1 -m "SC Shaker 0.2.1"`, then
+   `git push origin v0.2.1`.
+3. The `release` workflow (`.github/workflows/release.yml`) then runs the
+   fast tests on Windows, refuses a tag that differs from `__version__`, and
+   creates a draft release named "SC Shaker <version>" with
+   `installer/install.ps1` and `installer/Install-SC-Shaker.bat` attached and
+   the notes file as its text (GitHub's generated notes if there is none).
    GitHub adds the source zip that the installer and **Update now** download.
-3. If `shaker/requirements.txt` raises the minimum version of a package the
+   Watch it under the repository's Actions tab; running the workflow by hand
+   there does a dry run (tests only).
+4. Review the draft on the Releases page and press **Publish release**.
+5. If `shaker/requirements.txt` raises the minimum version of a package the
    app already has loaded while it runs, the release notes must say to run the
    installer again, not **Update now**: the running app holds those files open,
    and the installer closes it before installing.
