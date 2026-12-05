@@ -25,12 +25,17 @@ Feel:
 Clarity (added for the muddiness concern):
 6. **Incoming hits cut through**: while a hit taken, explosion or impact is sounding, your own gun kicks step back.
 7. **Calmer sustained fire**: the first shots of a burst punch; a long burst settles to a lighter, evenly spaced patter.
-8. **Fewer things at once**: when more than two continuous effects are playing, only the two strongest keep playing.
+8. **Fewer things at once**: when more continuous effects are playing than you allow (3 by default), the ones that
+   matter most keep playing, judged by your order and by how strongly each is playing.
+
+Also, outside the A/B box: **updates in one place** (the check, the result and the
+Update now button together at the top of the page).
 
 ## Non-goals
 
 No release and no push. No new D-BOX signals or new faders. No per-effect
-frequency controls.
+frequency controls. No priority rules for the short thuds (switches 6 and 7
+cover those).
 
 ## Anti-goals
 
@@ -54,7 +59,19 @@ frequency controls.
   users build roughly 12 Hz pulses for ABS). SC Shaker's 7 Hz maneuvering
   flutter is closer to the ABS idea; switch 4 tests the steady alternative.
 - SimHub's own advice: no more than about three continuous effects per shaker.
-  Switch 8 tests two.
+  SimHub itself has no priority system (only routing to separate shakers, a
+  per-effect minimum and a mute button); its users report effects fighting.
+- The owner's 7.5-minute Hornet session (2026-12-05) replayed with the owner's
+  settings: three or more ship hums played together 62% of the time, four
+  (G-force, maneuvering, speed hum and thrust) 33%, five (with a hit rumble)
+  0.2%. With a cap of 3, "order only" always silenced the speed hum (its level
+  then: median 0.58). "Order times strength" with a weight of 0.75 per place
+  also silenced mostly the speed hum (134 s), but let a strong speed hum beat a
+  faint maneuvering or G-force (levels around 0.13–0.25) for about 19 s; at
+  0.85 it silenced G-force for 61 s, too often; at 0.6 it behaved like order
+  only. The fourth hum comes and goes about every two seconds in a dogfight,
+  so a silenced hum must glide out and back, not switch; a 1.5x margin for
+  hums already playing cut the back-and-forth by about 40%.
 
 ## Approaches
 
@@ -101,10 +118,34 @@ the next audio block or event, like the faders.
    0.5 s without a shot; kicks are at least 0.08 s apart (at most about 12 a
    second, few enough to stay separate pulses). Applies to ship guns and
    hand-held weapons.
-8. **Fewer things at once** (engine): when more than two continuous effects
-   are above 0.1, only the two with the highest current loudness keep playing;
-   the others glide down with the normal level smoothing and come back when
-   there is room.
+8. **Fewer things at once** (engine): the hums compete only when more of them
+   are above 0.1 than the cap allows (a setting, 1 to 6, default 3). Each
+   competing hum scores `level x 0.75^place`, where `place` is its position
+   among that section's hums in the owner's order (0 = most important), and a
+   hum already playing scores 1.5x (so places don't flip back and forth). The
+   top scores keep playing; the others glide out over about 0.4 s and glide
+   back the same way when there is room. The hit rumble counts as a hum, at
+   the Hits taken row's place. `level` is how hard the game drives the
+   effect, not the fader, so turning a fader down doesn't change priority.
+
+### Priority order
+
+The order is the order of the rows in each section of the control page (In a
+ship; On foot and EVA; a Ground vehicle section later), so each scenario has
+its own. Rows are reordered by dragging, or with ▲▼ buttons for a tablet, and
+the order is saved in shaker.json per section. Only the hums' relative order
+matters; thuds stay where the owner puts them. The new default order of the
+ship section puts the informative hums first: Hits taken (its rumble),
+G-force, Maneuvering, Thrust, VTOL, Turret turning, Quantum travel, Wormhole,
+Speed hum, Engine idle; the thuds keep today's order around them. On foot the
+only hum is EVA thrusters, so the cap never bites there today.
+
+### Updates in one place
+
+Today **Check now** is in the App section at the bottom while **Update now**
+appears in the setup box at the top. Both move into one line at the top: the
+version, **Check now**, the result, and **Update now** when there is one. The
+daily-check switch stays in the App section.
 
 ### Testing
 
@@ -115,6 +156,9 @@ the next audio block or event, like the faders.
   where it should be steady).
 - Clips used: `b_hits` (rumble, cut-through), `g_burst` (calm fire), `a_turn`
   (G-force, fewer things at once).
+- Priority: a test that a saved order changes which hum is silenced, that a
+  strong low hum beats a faint high one, that the 1.5x margin holds a place,
+  and that a silenced hum glides rather than steps.
 
 ### Trying it
 
@@ -128,5 +172,6 @@ flipping switches around 3:20, the busiest stretch.
 ## Left to the builder
 
 Exact smoothing and glide constants within the values above; how the rumble
-level is wired to the Hits taken fader; the page layout of the box; how the
-switches are exposed to the engine and the telemetry.
+level is wired to the Hits taken fader; the page layout of the box and of the
+update line; the drag interaction details; how the switches and the order
+are exposed to the engine and the telemetry.
