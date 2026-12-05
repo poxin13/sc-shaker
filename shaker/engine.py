@@ -468,10 +468,13 @@ class Engine:
             except (TypeError, ValueError):
                 cap = DEFAULT_HUM_CAP
             # Each section keeps up to `cap` hums of its own; a hum being tried
-            # (engine.test) is left out, so it always plays.
+            # (engine.test) is left out, so it always plays. A switched-off hum
+            # takes no place (like a muted thud, it counts for nothing); one
+            # merely turned down keeps its priority.
             sections: dict[str, list[str]] = {}
             for k in LEVELS:
-                if self._level[k] > HUM_THRESH and now >= self._test_until[k]:
+                if (self._level[k] > HUM_THRESH and now >= self._test_until[k]
+                        and self._gain(k) > 0.0):
                     sections.setdefault(EFFECTS[_FADER.get(k, k)]["group"], []).append(k)
             kept_now: set[str] = set()
             competing: set[str] = set()
@@ -537,8 +540,11 @@ class Engine:
         cont = np.zeros(n)
         if weight or any(a or b for a, b in self._part.values()):
             f = band(self._bed_hz)
-            if self._rough != 0.0:
-                f = min(max(f + ROUGH_DEPTH * self._level["thrust"] * self._rough, lo), hi)
+            if self._rough != 0.0 and self._gain("thrust") > 0.0:
+                # Only as rough as thrust is audible: nothing while it is
+                # switched off or stepped aside by the cap.
+                depth = ROUGH_DEPTH * self._level["thrust"] * cap_gain["thrust"]
+                f = min(max(f + depth * self._rough, lo), hi)
             phase = self._bed.phases(f, n, sr)
             fund, second = np.sin(phase), np.sin(2.0 * phase)
             # Nothing outside the band is ever sent to the shaker (the page

@@ -1,11 +1,14 @@
 """The A/B feel switches in the engine: bigger hits feel deeper, steady maneuvering."""
 from __future__ import annotations
 
+import copy
+
 import numpy as np
 import pytest
 
 from shaker import engine
 from shaker.engine import DUCK_LIGHT
+from shaker.settings import DEFAULTS
 from test_engine_levels import SR, N, owner_settings, run, envelope, swing
 
 
@@ -287,3 +290,35 @@ def test_a_hum_under_test_always_plays(clock):
     e.test("speed")
     run(clock, e, FOUR, 1.0)
     assert e._cap_gain["speed"] == 1.0
+
+
+@pytest.mark.parametrize("hum, row", [("idle", "idle"), ("rumble", "hit_taken")])
+def test_a_switched_off_hum_takes_no_place(clock, hum, row):
+    # Engine idle starts switched off, yet its level is 1.0 whenever the ship
+    # is powered; the hit rumble is silent with Hits taken off.
+    s = copy.deepcopy(DEFAULTS); s["feel_b"] = {"fewer_at_once": True}; s["hum_cap"] = 3
+    s["effects"][row]["on"] = False
+    e = engine.Engine(s, SR)
+    run(clock, e, {"thrust": 0.8, "maneuver": 0.8, "speed": 0.58, hum: 1.0}, 1.0)
+    assert e._cap_gain["speed"] > 0.95
+
+
+def test_a_hum_turned_down_keeps_its_place(clock):
+    s = copy.deepcopy(DEFAULTS); s["feel_b"] = {"fewer_at_once": True}; s["hum_cap"] = 3
+    s["effects"]["idle"].update(on=True, gain=0.01)
+    e = engine.Engine(s, SR)
+    run(clock, e, {"thrust": 0.8, "maneuver": 0.8, "speed": 0.58, "idle": 1.0}, 1.0)
+    assert e._cap_gain["idle"] > 0.95 and e._cap_gain["speed"] < 0.05   # 0.075 beats 0.058
+
+
+@pytest.mark.parametrize("how, settled", [("switched off", 50), ("stepped aside", 100)])
+def test_rough_thrust_follows_audible_thrust(clock, how, settled):
+    s = owner_settings(); s["feel_b"] = {"rough_thrust": True}
+    if how == "switched off":
+        s["effects"]["thrust"]["on"] = False
+    else:                                   # maneuver 0.8 x 0.75^2 beats thrust 1.0 x 0.75^3
+        s["feel_b"]["fewer_at_once"] = True; s["hum_cap"] = 1
+    e = engine.Engine(s, SR); freqs = []
+    for _ in range(200):
+        run(clock, e, {"maneuver": 0.8, "thrust": 1.0}, N / SR); freqs.append(e._bed.freq)
+    assert np.std(freqs[settled:]) < 0.01
