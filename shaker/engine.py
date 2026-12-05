@@ -32,7 +32,7 @@ from typing import Any
 
 import numpy as np
 
-from .settings import EFFECTS
+from .settings import EFFECTS, effect_order
 
 TWO_PI = 2.0 * math.pi
 ATTACK = 0.002          # s; softens the very first samples of a hit
@@ -86,6 +86,16 @@ HITS: dict[str, list[tuple[float, float, float, float, float, float]]] = {
 # not an effect of its own, it plays under the hits-taken fader.
 _FADER = {"rumble": "hit_taken"}
 LEVELS = tuple(k for k, v in EFFECTS.items() if v["kind"] == "level") + ("rumble",)
+
+# Switch fewer_at_once: at most settings["hum_cap"] hums play together. A hum
+# competes once its level is above HUM_THRESH; its score is the level, less for
+# each place the owner ranks it down (PLACE_WEIGHT per place), more for one
+# already kept (KEEP_MARGIN). The rest glide out over CAP_GLIDE seconds.
+HUM_THRESH = 0.1
+PLACE_WEIGHT = 0.75
+KEEP_MARGIN = 1.5
+CAP_GLIDE = 0.4
+DEFAULT_HUM_CAP = 3
 
 # The pitch each continuous effect pulls the shared tone towards, written around
 # NOMINAL_CENTRE: (Hz at level 0, Hz more at level 1).
@@ -195,6 +205,8 @@ class Engine:
         self._test_until = {k: 0.0 for k in LEVELS}
         self._level = {k: 0.0 for k in LEVELS}
         self._amp = {k: 0.0 for k in LEVELS}      # level x gain, last block
+        self._cap_gain = {k: 1.0 for k in LEVELS}  # fewer_at_once: 1 plays, 0 stepped aside
+        self._kept: set[str] = set()              # the hums holding a place under the cap
 
         # The one tone they all play on (see _synth), and how each one sounds.
         self._bed = _Osc()
@@ -446,7 +458,45 @@ class Engine:
             if level < 1e-4 and target == 0.0:
                 level = 0.0
             self._level[k] = level
+        # Switch fewer_at_once: with more hums than the cap, only the strongest
+        # (by the owner's order) keep playing; the others glide out, and back.
+        cap_gain = self._cap_gain
+        if self._b("fewer_at_once"):
+            try:
+                cap = int(s.get("hum_cap", DEFAULT_HUM_CAP))
+            except (TypeError, ValueError):
+                cap = DEFAULT_HUM_CAP
+            live = [k for k in LEVELS if self._level[k] > HUM_THRESH]
+            if len(live) > cap:
+                place: dict[str, int] = {}
+                for group in {EFFECTS[_FADER.get(k, k)]["group"] for k in LEVELS}:
+                    hums = [("rumble" if m == "hit_taken" else m)
+                            for m in effect_order(s, group)
+                            if m == "hit_taken" or m in LEVELS]
+                    place.update((m, i) for i, m in enumerate(hums))
+                kept = self._kept
+                live.sort(key=lambda k: self._level[k] * PLACE_WEIGHT ** place[k]
+                          * (KEEP_MARGIN if k in kept else 1.0), reverse=True)
+                self._kept = set(live[:cap])
+                competing = set(live)
+            else:
+                self._kept = set(live)
+                competing = ()
+            step = block / CAP_GLIDE
+            for k in LEVELS:
+                goal = 0.0 if k in competing and k not in self._kept else 1.0
+                cap_gain[k] += max(-step, min(step, goal - cap_gain[k]))
+        elif self._kept or any(g != 1.0 for g in cap_gain.values()):
+            self._kept = set()
+            step = block / CAP_GLIDE
+            for k in LEVELS:
+                cap_gain[k] += max(-step, min(step, 1.0 - cap_gain[k]))
+        capped = any(g != 1.0 for g in cap_gain.values())
+        for k in LEVELS:
+            level = self._level[k]
             amp = self._amp[k] = level * self._gain(k)
+            if capped:
+                amp = self._amp[k] = amp * cap_gain[k]
             if amp:
                 if g_drop and k == "gforce":
                     # Switch g_drop: G-force pulls the whole tone down, firmly.

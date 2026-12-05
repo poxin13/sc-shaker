@@ -220,3 +220,56 @@ def test_rumble_plays_under_the_hits_taken_fader(clock):
     assert np.abs(run(clock, e, {"rumble": 0.8}, 1.0)).max() > 0.05
     s["effects"]["hit_taken"]["on"] = False
     assert np.abs(run(clock, engine.Engine(s, SR), {"rumble": 0.8}, 1.0)[SR // 2:]).max() < 1e-4
+
+
+FOUR = {"gforce": 0.8, "maneuver": 0.8, "thrust": 0.8, "speed": 0.8}
+
+
+def _capped(clock, levels, order=None, cap=3, seconds=1.0):
+    s = owner_settings(); s["feel_b"] = {"fewer_at_once": True}; s["hum_cap"] = cap
+    if order: s["order"] = {"ship": order}
+    e = engine.Engine(s, SR)
+    run(clock, e, levels, seconds)
+    return e
+
+
+def test_speed_steps_aside_by_default(clock):
+    e = _capped(clock, FOUR)
+    assert e._cap_gain["speed"] < 0.05
+    assert all(e._cap_gain[k] > 0.95 for k in ("gforce", "maneuver", "thrust"))
+
+
+def test_your_order_decides(clock):
+    e = _capped(clock, FOUR, order=["speed", "thrust", "maneuver", "gforce"])
+    assert e._cap_gain["gforce"] < 0.05 and e._cap_gain["speed"] > 0.95
+
+
+def test_a_strong_low_hum_beats_a_faint_high_one(clock):
+    e = _capped(clock, {"gforce": 0.8, "maneuver": 0.15, "thrust": 0.8, "speed": 1.0})
+    assert e._cap_gain["maneuver"] < 0.05 and e._cap_gain["speed"] > 0.95
+
+
+def test_cap_setting(clock):
+    e = _capped(clock, FOUR, cap=2)
+    assert sum(e._cap_gain[k] > 0.95 for k in FOUR) == 2
+
+
+def test_a_silenced_hum_glides(clock):
+    s = owner_settings(); s["feel_b"] = {"fewer_at_once": True}
+    e = engine.Engine(s, SR)
+    a = run(clock, e, {"gforce": 0.8, "maneuver": 0.8, "thrust": 0.8}, 0.5)
+    b = run(clock, e, FOUR, 0.02)
+    assert e._cap_gain["speed"] > 0.9            # not yet gone after 20 ms
+    c = run(clock, e, FOUR, 0.5)
+    assert e._cap_gain["speed"] < 0.05
+    assert np.max(np.abs(np.diff(np.concatenate([a, b, c])))) < 0.05
+
+
+def test_the_margin_holds_a_place(clock):
+    s = owner_settings(); s["feel_b"] = {"fewer_at_once": True}
+    e = engine.Engine(s, SR)
+    run(clock, e, {"gforce": 0.8, "maneuver": 0.15, "thrust": 0.8, "speed": 1.0}, 1.0)
+    run(clock, e, {"gforce": 0.8, "maneuver": 0.2, "thrust": 0.8, "speed": 1.0}, 1.0)
+    assert e._cap_gain["maneuver"] < 0.05       # 0.2 x 0.5625 < 0.100 x 1.5
+    run(clock, e, {"gforce": 0.8, "maneuver": 0.3, "thrust": 0.8, "speed": 1.0}, 1.0)
+    assert e._cap_gain["maneuver"] > 0.95
