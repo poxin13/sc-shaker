@@ -23,6 +23,7 @@ import scapi.server as scserver
 from scapi.mapping import EVENT_NAMES, map_event
 
 from . import audio as audio_mod
+from . import connector as connector_mod
 from . import engine as engine_mod
 from . import settings as settings_mod
 from . import telemetry as telemetry_mod
@@ -61,6 +62,7 @@ class App:
         self._grpc: grpc.Server | None = None
         self.game_port: int | None = None
         self.game_error: str | None = None
+        self.setup_job = connector_mod.SetupJob()
 
         self._lock = threading.Lock()
         self._recording: pathlib.Path | None = None
@@ -137,6 +139,15 @@ class App:
         server.start()
         self._grpc, self.game_port, self.game_error = server, port, None
         log.info("waiting for Star Citizen on %s", addr)
+        return True
+
+    def connector_setup(self) -> bool:
+        """Start the one-prompt connector setup. False if already running or
+        the game server is not listening yet (no port to point the game at)."""
+        if self.setup_job.state()["running"] or self.game_port is None:
+            return False
+        self.setup_job.start(self.game_port, self.root / "certs",
+                             self.root / "connector-result.json")
         return True
 
     def start(self) -> None:

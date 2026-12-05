@@ -13,7 +13,9 @@ Endpoints:
     POST /api/sweep        {"on": bool}          play the frequency sweep
     POST /api/tone         {"hz": number|null}   play or move the tuning tone, or stop
     POST /api/rescan                              re-read the sound cards
-    POST /api/reload                              load effect code and settings
+    POST /api/connector/setup                     patch the D-BOX connector, behind
+                                                  one Windows prompt (starts a job)
+    POST /api/reload                            load effect code and settings
                                                   again, keeping the game link
 
 It binds to loopback unless told otherwise. A page on some other site could
@@ -153,6 +155,12 @@ def make_handler(app: App, loopback_only: bool):
             if path == "/api/rescan":
                 app.audio.rescan()
                 return self._json({"ok": True})
+            if path == "/api/connector/setup":
+                if app.connector_setup():
+                    return self._json({"ok": True})
+                running = app.setup_job.state()["running"]
+                return self._json({"ok": False, "error": "already running" if running
+                                   else "the game server is not listening"})
             if path == "/api/reload":
                 error = app.reload()
                 return self._json({"ok": error is None, "error": error})
