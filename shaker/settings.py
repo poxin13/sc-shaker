@@ -59,6 +59,7 @@ DEFAULTS: dict[str, Any] = {
     "channels": "both",      # both | left | right
     "master": 0.70,
     "muted": False,
+    "check_updates": True,   # look for a newer release once a day
     # The band, the centre and the fader positions above were tuned by feel on
     # a Dayton BST-1 under a seat. Another shaker will want its own; the sweep
     # on the control page finds them.
@@ -127,6 +128,8 @@ class Settings:
                 d["master"] = _clamp(patch["master"], 0.0, 1.0, d["master"])
             if "muted" in patch:
                 d["muted"] = bool(patch["muted"])
+            if "check_updates" in patch:
+                d["check_updates"] = bool(patch["check_updates"])
             if "ducking" in patch:
                 d["ducking"] = _clamp(patch["ducking"], 0.0, 1.0, d["ducking"])
             if "heartbeat_min_bpm" in patch:

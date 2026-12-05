@@ -148,6 +148,12 @@
     padding: 8px; background: var(--well); color: var(--dim); border: 1px solid var(--rule);
     border-radius: 4px; font: 12px/1.4 ui-monospace, Consolas, monospace; }
   #report-text[hidden] { display: none; }
+  .update-line { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin-top: 12px;
+    padding-top: 12px; border-top: 1px solid var(--rule); }
+  .update-line[hidden] { display: none; }
+  .update-line p { margin: 0; }
+  .update-line a { color: var(--amber); }
+  .update-line .why { flex-basis: 100%; color: var(--dim); font-size: 14px; }
 
   /* ---- tuning: the band strip, with the tone slider lined up under it ---- */
   /* 6px is half the slider thumb: the strip and the tick labels are inset by
@@ -226,6 +232,7 @@
 
   <div class="checks" id="checks" hidden>
     <div id="check-items"></div>
+    <div class="update-line" id="update-line" hidden></div>
     <div class="report-bar">
       <button id="copy-report">Copy report</button>
       <span class="note-line" id="report-note" role="status"></span>
@@ -312,6 +319,16 @@
   <section>
     <h2>Received from the game</h2>
     <p class="seen" id="seen">Nothing yet.</p>
+  </section>
+
+  <section>
+    <h2>App</h2>
+    <p class="lede" id="app-version">SC Shaker</p>
+    <div class="bar">
+      <button id="updates-toggle" aria-pressed="true">Check for updates daily: On</button>
+      <button id="updates-now">Check now</button>
+      <span class="note-line" id="updates-note" role="status"></span>
+    </div>
   </section>
 </main>
 
@@ -767,6 +784,7 @@ async function poll() {
   }
   paintChannels(settings.channels);
   paintMute(settings.muted);
+  if (Date.now() - updatesHeld > 900) paintUpdates(settings.check_updates !== false);
   if (!devicesLoaded) { devicesLoaded = true; loadDevices(settings.device); }
   else if (Date.now() - deviceHeld > 1500 && deviceSel.value !== (settings.device || "")) {
     loadDevices(settings.device);
@@ -821,9 +839,10 @@ poll();
 
 // ---------- setup checklist ----------
 const checksEl = $("#checks");
+const DBOX_DOWNLOAD_URL = "https://www.d-box.com/hubfs/Software-Downloads/HSC_Releases/HSC_1.4.0_setup.exe";
 const FIXES = {
-  open_dbox: { label: "Get D-BOX HaptiSync Center", run: () =>
-    window.open("https://www.d-box.com/en/software-downloads", "_blank", "noopener") },
+  open_dbox: { label: "Download D-BOX HaptiSync Center 1.4.0", run: () =>
+    window.open(DBOX_DOWNLOAD_URL, "_blank", "noopener") },
   setup_connector: { label: "Set up connector", run: () => post("/api/connector/setup").then(pollChecks) },
   choose_device: { label: "Choose a sound card", run: () =>
     $("#device").scrollIntoView({ behavior: "smooth", block: "center" }) },
@@ -853,8 +872,69 @@ function paintChecks(data) {
   if (waiting) kids.push(el("p", { className: "note-line" }, "Waiting for you to accept the Windows prompt…"));
   else if (message) kids.push(el("p", { className: "note-line" }, message));
   $("#check-items").replaceChildren(...kids);
+  paintUpdate(data.update);
   checksEl.hidden = false;
 }
+let updating = false;
+function paintUpdate(u) {
+  const line = $("#update-line");
+  if (!u) { line.hidden = true; return; }
+  $("#app-version").textContent = "SC Shaker version " + u.current + ".";
+  if (u.applying || updating) {
+    line.replaceChildren(el("p", {}, "Updating… SC Shaker will restart in a moment."));
+    line.hidden = false;
+    return;
+  }
+  if (!u.available) { line.hidden = true; return; }
+  const btn = el("button", { disabled: !u.can_apply }, "Update now");
+  btn.onclick = applyUpdate;
+  line.replaceChildren(
+    el("p", {}, el("b", {}, "Version " + u.available.version + " is available"), " — ",
+      el("a", { href: u.available.notes_url, target: "_blank", rel: "noopener" }, "Release notes")),
+    btn);
+  if (u.reason && !u.can_apply) line.append(el("p", { className: "why" }, u.reason));
+  if (u.error) line.append(el("p", { className: "why" }, "The last update failed: " + u.error));
+  line.hidden = false;
+}
+async function applyUpdate() {
+  updating = true;
+  try {
+    const r = await post("/api/update/apply");
+    const body = await r.json();
+    if (!body.ok) throw new Error(body.error || r.status);
+  } catch (e) {
+    updating = false;
+    $("#update-line").append(el("p", { className: "why" }, "Could not update: " + e.message));
+    return;
+  }
+  setTimeout(() => location.reload(), 15000);      // the new copy serves the page again
+}
+const updatesBtn = $("#updates-toggle");
+function paintUpdates(on) {
+  updatesBtn.setAttribute("aria-pressed", String(on));
+  updatesBtn.textContent = "Check for updates daily: " + (on ? "On" : "Off");
+}
+let updatesHeld = 0;
+updatesBtn.onclick = () => {
+  const on = updatesBtn.getAttribute("aria-pressed") !== "true";
+  updatesHeld = Date.now();
+  paintUpdates(on);
+  change({ check_updates: on });
+};
+$("#updates-now").onclick = async () => {
+  const note = $("#updates-note");
+  note.textContent = "Checking…";
+  try {
+    const r = await post("/api/update/check");
+    if (!r.ok) throw new Error(r.status);
+    const u = await r.json();
+    note.textContent = u.available ? "Version " + u.available.version + " is available."
+      : "You have the latest version, or GitHub could not be reached.";
+    pollChecks();
+  } catch (e) {
+    note.textContent = "This copy of the app cannot check for updates. Restart it and try again.";
+  }
+};
 const ISSUE_URL = "https://github.com/poxin13/sc-shaker/issues/new?template=bug_report.md";
 async function copyReport() {
   const note = $("#report-note"), box = $("#report-text");

@@ -16,7 +16,9 @@ import pathlib
 import threading
 import time
 from concurrent import futures
-from typing import Any
+from typing import Any, Callable
+
+from . import __version__
 
 import grpc
 
@@ -31,7 +33,8 @@ from . import gamecheck as gamecheck_mod
 from . import report as report_mod
 from . import settings as settings_mod
 from . import telemetry as telemetry_mod
-from .home import data_dir
+from . import updates as updates_mod
+from .home import data_dir, install_kind
 
 # In dependency order: each imports names from the ones before it.
 RELOADABLE = (settings_mod, engine_mod, telemetry_mod, audio_mod)
@@ -69,6 +72,12 @@ class App:
         self.setup_job = connector_mod.SetupJob()
         self.game_watch = gamecheck_mod.GameWatch()
         self.started_wall = time.time()
+        self.updates = updates_mod.UpdateChecker(self.root, __version__)
+        self._update_state: dict[str, Any] = {"applying": False, "error": None}
+        self._update_stop = threading.Event()
+        # Set by whatever keeps the process alive (tray, console loop) so that
+        # request_quit can end it; see request_quit().
+        self.quit_callback: Callable[[], None] | None = None
         # Test-only: look at a fake connector tree. Setup itself never uses it.
         self._livemotion = pathlib.Path(
             os.environ.get("SC_SHAKER_LIVEMOTION") or connector_mod.LIVEMOTION)
@@ -177,7 +186,68 @@ class App:
             game_running=watch["running"], app_started=self.started_wall,
             last_dbox=watch["last_dbox"], last_event=last_event, channel=channel))
         return {"checks": items, "ok": all(c["state"] != "fail" for c in items),
-                "setup": self.setup_job.state()}
+                "setup": self.setup_job.state(), "update": self.update_info()}
+
+    # -- updates -------------------------------------------------------------
+
+    def update_info(self) -> dict[str, Any]:
+        """The newer release, if any, and whether it can be installed now."""
+        kind = install_kind()
+        reason = None
+        if kind != "installer":
+            reason = "Running from a git clone: update with git pull." if kind == "git"                 else "This copy was not installed by the installer, so it cannot update itself."
+        elif self.service._clients > 0:
+            reason = "Close Star Citizen first, then update."
+        elif self._update_state["applying"]:
+            reason = "Updating."
+        found = self.updates.available
+        return {
+            "current": __version__,
+            "available": {"version": found.version, "notes_url": found.notes_url}
+            if found else None,
+            "install": kind, "can_apply": reason is None, "reason": reason,
+            "applying": self._update_state["applying"],
+            "error": self._update_state["error"],
+        }
+
+    def start_update(self) -> str | None:
+        """Install the available release in the background, then quit so the
+        launcher can start it. Returns why not, or None if it was started."""
+        found = self.updates.available
+        info = self.update_info()
+        if found is None:
+            return "no update is available"
+        if not info["can_apply"]:
+            return info["reason"]
+        self._update_state.update(applying=True, error=None)
+        threading.Thread(target=self._apply_update, args=(found,),
+                         name="shaker-update", daemon=True).start()
+        return None
+
+    def _apply_update(self, release: updates_mod.Release) -> None:
+        try:
+            updates_mod.apply_update(release, self.root.parent)
+        except Exception as e:
+            log.exception("update to %s failed", release.version)
+            self._update_state.update(applying=False, error=f"{type(e).__name__}: {e}")
+            return
+        log.info("updated to %s; restarting", release.version)
+        self.request_quit()
+
+    def _watch_updates(self) -> None:
+        while not self._update_stop.is_set():
+            try:
+                self.updates.maybe_check(bool(self.settings.data.get("check_updates", True)))
+            except Exception:
+                log.exception("update check failed")
+            self._update_stop.wait(6 * 3600.0)
+
+    def request_quit(self) -> None:
+        """Stop the app and end the process's main loop (tray or console)."""
+        self.stop()
+        callback = self.quit_callback
+        if callback is not None:
+            callback()
 
     def report(self) -> str:
         """A scrubbed Markdown report for a bug report."""
@@ -185,8 +255,11 @@ class App:
 
     def start(self) -> None:
         self.audio.start()
+        threading.Thread(target=self._watch_updates, name="shaker-updates",
+                         daemon=True).start()
 
     def stop(self) -> None:
+        self._update_stop.set()
         self.stop_replay()
         self.record(False)
         if self._grpc is not None:

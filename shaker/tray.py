@@ -113,6 +113,7 @@ def run_tray(app: App, url: str, on_quit: Callable[[], None]) -> bool:
         pystray.MenuItem("Quit SC Shaker", quit_app),
     )
     icon = pystray.Icon("sc-shaker", icons[GREY], "SC Shaker", menu)
+    app.quit_callback = lambda: quit_app(icon)
 
     def watch() -> None:
         shown = None
@@ -140,6 +141,7 @@ def run_tray(app: App, url: str, on_quit: Callable[[], None]) -> bool:
     try:
         icon.run(setup=setup)
     except Exception:
+        app.quit_callback = None
         return False
     on_quit()
     return True

@@ -12,7 +12,7 @@ import json
 import logging
 import logging.handlers
 import sys
-import time
+import threading
 import urllib.request
 import webbrowser
 
@@ -112,9 +112,11 @@ def main(argv: list[str] | None = None) -> int:
             return 0
         log.warning("no tray icon available; running until Ctrl+C")
 
+    leave = threading.Event()
+    app.quit_callback = leave.set
     try:
-        while True:
-            time.sleep(1.0)
+        while not leave.wait(1.0):
+            pass
     except KeyboardInterrupt:
         log.info("stopping")
     finally:

@@ -17,6 +17,8 @@ Endpoints:
     POST /api/rescan                              re-read the sound cards
     POST /api/connector/setup                     patch the D-BOX connector, behind
                                                   one Windows prompt (starts a job)
+    POST /api/update/check                      look for a newer release now
+    POST /api/update/apply                      install it and restart
     POST /api/reload                            load effect code and settings
                                                   again, keeping the game link
 
@@ -167,6 +169,12 @@ def make_handler(app: App, loopback_only: bool):
                 running = app.setup_job.state()["running"]
                 return self._json({"ok": False, "error": "already running" if running
                                    else "the game server is not listening"})
+            if path == "/api/update/check":
+                app.updates.check_now()
+                return self._json(app.update_info())
+            if path == "/api/update/apply":
+                error = app.start_update()
+                return self._json({"ok": error is None, "error": error})
             if path == "/api/reload":
                 error = app.reload()
                 return self._json({"ok": error is None, "error": error})
