@@ -150,7 +150,9 @@ the next audio block or event, like the faders.
      Heartbeat.
    The push follows each thud's loudness while it rings (a long boom keeps
    the dip as long as it is felt, a gun kick only briefly), holds for 0.15 s
-   past the latest thud, then releases over 0.15 s. A burst gives one steady
+   past the latest thud (0.45 s inside a burst, when another thud came within
+   the previous 0.6 s, so hits two to four a second still give one steady dip),
+   then releases over 0.15 s. A burst gives one steady
    dip instead of a dip per thud, and the hums are back about 0.3 s after
    the last thud stops ringing. And when a crash ends the flight (the ship's
    data stops right after a collision), the ship hums stop with the impact
