@@ -82,7 +82,36 @@
   .tabs button:active { background: none; }
   .tabs button[aria-selected=true] { color: var(--ink); background: var(--panel); border-color: var(--rule); }
   .tabpanel { max-width: 880px; }
+  .tabpanel.wide { max-width: none; }
   .tabpanel > :first-child { margin-top: 0; }
+
+  /* ---- the Effects tab: four columns of panels, two on a narrower window, then one ---- */
+  .cols { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; align-items: start; margin-top: 16px; }
+  .col { display: grid; gap: 16px; min-width: 0; }
+  .panel { margin: 0; padding: 12px 14px 6px; background: var(--panel); border: 1px solid var(--rule); border-radius: 6px; }
+  .panel h2 { margin: 0; font-size: 20px; }
+  .panel .lede { margin: 0 0 6px; font-size: 14px; }
+  .panel .row:last-child { border-bottom: 0; }
+  @media (max-width: 1679px) { .cols { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (max-width: 899px) { .cols { grid-template-columns: minmax(0, 1fr); } }
+  /* the options line under a panel's heading, and an option under a row's name */
+  .opts { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; padding: 2px 0 8px; font-size: 14px; color: var(--dim); }
+  .opt { position: relative; display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
+  .label .opt { display: flex; gap: 4px 5px; margin-top: 3px; font-size: 13px; color: var(--dim); }
+  .seg.small button { padding: 0 7px; font-size: 13px; line-height: 1.5; }
+  .opt select { padding: 0 4px; font-size: 13px; }
+  .num { width: 4.2em; padding: 0 4px; font: inherit; color: var(--ink); background: var(--well);
+    border: 1px solid var(--rule); border-radius: 4px; }
+  .link { padding: 0; background: none; border: 0; color: var(--amber); font-size: 14px;
+    text-decoration: underline; text-underline-offset: 3px; }
+  .link:hover { border: 0; }
+  .link:active { background: none; }
+  /* a hint: the name's tooltip on hover, and shown here while its control has keyboard focus */
+  .tip { display: none; position: absolute; top: 100%; left: 0; z-index: 2; width: max-content; max-width: 32ch;
+    margin-top: 4px; padding: 6px 9px; background: var(--well); border: 1px solid var(--rule); border-radius: 4px;
+    color: var(--ink); font-size: 13px; font-weight: 400; line-height: 1.35; }
+  .opt:has(> :focus-visible, > .seg :focus-visible) > .tip,
+  .row:has(> .fader :focus-visible, > .tail :focus-visible) > .label > .tip { display: block; }
 
   .row {
     display: grid; align-items: center; column-gap: 16px;
@@ -96,6 +125,17 @@
   .row .unit { color: var(--dim); font-size: 13px; }
   .row .tail { display: flex; gap: 8px; justify-content: flex-end; min-width: 132px; }
   .row.off .name, .row.off output { color: var(--dim); }
+  /* compact rows, on the Effects tab: name, slider, value, On/Off and Test on one line */
+  .row.compact {
+    position: relative; grid-template-columns: 158px minmax(48px, 1fr) 1.9em 84px;
+    column-gap: 8px; padding: 4px 0;
+  }
+  .row.compact .name { font-size: 15px; line-height: 1.3; }
+  .row.compact .fader { padding: 4px 0 7px; }
+  .row.compact .fader input { display: block; }
+  .row.compact .tail { min-width: 0; gap: 4px; }
+  .row.compact .tail button { padding: 1px 7px; font-size: 13px; }
+  .row.compact .onoff { min-width: 3.1em; }
 
   /* ---- faders ---- */
   .fader { position: relative; padding: 6px 0 9px; }
@@ -187,12 +227,19 @@
   .update-line .note-line:empty { display: none; }
   .update-line .why { flex-basis: 100%; font-size: 14px; }
 
-  /* ---- row order: handle and move buttons ---- */
-  .mover { display: inline-flex; align-items: center; gap: 4px; margin-right: 4px; }
-  .mover button { padding: 2px 7px; font-size: 12px; line-height: 1.3; }
-  .handle { cursor: grab; color: var(--dim); user-select: none; padding: 2px 6px; font-size: 14px; line-height: 1.3; letter-spacing: 0; }
+  /* ---- Which ones win: the ship hums in order, with a handle and move buttons ---- */
+  .prio { margin: 0 0 8px; padding: 8px 12px; background: var(--well); border: 1px solid var(--rule); border-radius: 4px; }
+  .prio[hidden] { display: none; }
+  .prio p { margin: 0 0 6px; color: var(--dim); font-size: 13.5px; line-height: 1.35; }
+  .prio ol { margin: 0; padding: 0; list-style: none; counter-reset: prio; }
+  .prio li { counter-increment: prio; display: flex; align-items: center; gap: 6px; padding: 2px 0; font-size: 14px; }
+  .prio li::before { content: counter(prio); min-width: 1.4em; color: var(--dim); text-align: right; }
+  .prio li .pname { flex: 1 1 auto; }
+  .prio li.dragging { opacity: 0.45; }
+  .mover { display: inline-flex; align-items: center; gap: 4px; }
+  .mover button { padding: 0 7px; font-size: 12px; line-height: 1.6; }
+  .handle { cursor: grab; color: var(--dim); user-select: none; padding: 0 4px; font-size: 14px; letter-spacing: 0; }
   .handle:active { cursor: grabbing; }
-  .row.dragging { opacity: 0.45; }
 
   /* ---- tuning: the band strip, with the tone slider lined up under it ---- */
   /* 6px is half the slider thumb: the strip and the tick labels are inset by
@@ -258,6 +305,8 @@
     .row { grid-template-columns: 1fr 3.2em; row-gap: 2px; }
     .row .label { grid-column: 1 / -1; }
     .row .tail { grid-column: 1 / -1; justify-content: flex-start; padding-top: 4px; }
+    .row.compact { grid-template-columns: minmax(0, 1fr) 1.9em auto; }
+    .row.compact .tail { grid-column: auto; padding-top: 0; }
   }
 </style>
 </head>
@@ -283,23 +332,56 @@
     <button role="tab" id="tab-app" aria-controls="panel-app" aria-selected="false" tabindex="-1">App</button>
   </div>
 
-  <div class="tabpanel" role="tabpanel" id="panel-effects" aria-labelledby="tab-effects">
+  <div class="tabpanel wide" role="tabpanel" id="panel-effects" aria-labelledby="tab-effects">
     <div class="trace" id="trace">
       <canvas id="scope" aria-label="Live trace of the signal sent to the shaker"></canvas>
-      <p class="note">Signal to the shaker, last second</p>
+      <p class="note">Live signal to the shaker</p>
       <p class="limit">Limiting. Lower the master or an effect.</p>
     </div>
 
-    <section>
-      <h2>In a ship</h2>
-      <p class="lede">Each fader sets how strongly that effect reaches the shaker. The green line under a fader shows the effect firing.</p>
-      <div id="effects-ship"></div>
-    </section>
-
-    <section>
-      <h2>On foot and EVA</h2>
-      <div id="effects-foot"></div>
-    </section>
+    <div class="cols">
+      <div class="col" id="col-weapons">
+        <section class="panel">
+          <h2>Weapons and hits</h2>
+          <p class="lede">In a ship.</p>
+          <div class="opts" id="opts-weapons"></div>
+          <div id="rows-weapons"></div>
+        </section>
+      </div>
+      <div class="col" id="col-flight">
+        <section class="panel">
+          <h2>Flight</h2>
+          <p class="lede">In a ship. These are steady hums.</p>
+          <div class="opts" id="opts-flight">
+            <button type="button" class="link" id="win-toggle" aria-expanded="false" aria-controls="priority">Which ones win</button>
+          </div>
+          <div class="prio" id="priority" hidden>
+            <p>When more hums play than you allow, the ones higher in this list win, unless a lower one is much stronger. Drag to reorder, or use the arrows.</p>
+            <ol id="prio-list" aria-label="Ship hums, most important first"></ol>
+          </div>
+          <div id="rows-flight"></div>
+        </section>
+      </div>
+      <div class="col" id="col-systems">
+        <section class="panel">
+          <h2>Ship systems</h2>
+          <p class="lede">In a ship.</p>
+          <div id="rows-systems"></div>
+        </section>
+        <section class="panel" id="mix">
+          <h2>Mix</h2>
+          <p class="lede">How everything plays together.</p>
+          <div id="rows-mix"></div>
+        </section>
+      </div>
+      <div class="col" id="col-foot">
+        <section class="panel">
+          <h2>On foot and EVA</h2>
+          <p class="lede">Your own weapons, steps and suit thrusters.</p>
+          <div id="rows-foot"></div>
+        </section>
+      </div>
+    </div>
   </div>
 
   <div class="tabpanel" role="tabpanel" id="panel-setup" aria-labelledby="tab-setup" hidden>
@@ -313,7 +395,6 @@
         </div>
         <button id="rescan">Rescan sound cards</button>
       </div>
-      <div id="master-rows"></div>
     </section>
 
     <section>
@@ -459,22 +540,37 @@ setInterval(() => {
 // ---------- faders ----------
 // Each fader knows how to read its value out of the settings and how to write
 // it back. A fader the user is holding is not overwritten by incoming state.
+// A compact row (the Effects tab) does not show its hint as a line: the hint is
+// the name's tooltip and the slider's description, shown on keyboard focus,
+// and an option can sit under the name.
 const faders = [];
-function fader({ parent, id, label, hint, min = 0, max = 100, step = 1, unit = "%", read, write, toggle, test }) {
+function fader({ parent, id, label, hint, min = 0, max = 100, step = 1, unit = "%", read, write, toggle, test,
+                 compact = false, under = null }) {
   const input = el("input", { type: "range", min, max, step, id: "f-" + id });
   input.setAttribute("aria-label", label);
   const out = el("output");
   const meter = el("i");
-  const row = el("div", { className: "row" },
-    el("label", { className: "label name", htmlFor: "f-" + id }, label,
-      hint ? el("span", { className: "hint" }, hint) : ""),
+  let name;
+  if (compact) {
+    name = el("div", { className: "label" },
+      el("label", { className: "name", htmlFor: "f-" + id, title: hint || "" }, label), under || "");
+    if (hint) {
+      name.append(el("span", { className: "tip", id: "tip-" + id }, hint));
+      input.setAttribute("aria-describedby", "tip-" + id);
+    }
+  } else {
+    name = el("label", { className: "label name", htmlFor: "f-" + id }, label,
+      hint ? el("span", { className: "hint" }, hint) : "");
+  }
+  const row = el("div", { className: compact ? "row compact" : "row" },
+    name,
     el("div", { className: "fader" }, input, test ? el("div", { className: "meter" }, meter) : ""),
-    el("div", {}, out, el("span", { className: "unit" }, " " + unit)),
+    el("div", {}, out, compact ? "" : el("span", { className: "unit" }, " " + unit)),
   );
   const tail = el("div", { className: "tail" });
   let onBtn = null;
   if (toggle) {
-    onBtn = el("button", {}, "On");
+    onBtn = el("button", { className: "onoff" }, "On");
     onBtn.addEventListener("click", () => {
       const on = onBtn.getAttribute("aria-pressed") !== "true";
       paintToggle(on);
@@ -519,80 +615,6 @@ function fader({ parent, id, label, hint, min = 0, max = 100, step = 1, unit = "
   return row;
 }
 
-// ---------- row order ----------
-// Effect rows can be moved inside their own section, by the buttons or by
-// dragging the handle. The full list of ids goes to the app after each move.
-let orderHeld = 0;
-let dragging = null;
-const rowsOf = (group) => [...$("#effects-" + group).children];
-function commitOrder(group) {
-  orderHeld = Date.now();
-  change({ order: { [group]: rowsOf(group).map((r) => r.dataset.id) } });
-}
-function moveRow(row, dir) {
-  const next = dir < 0 ? row.previousElementSibling : row.nextElementSibling;
-  if (!next) return false;                 // first row up, last row down: nothing
-  if (dir < 0) next.before(row); else next.after(row);
-  return true;
-}
-function makeMovable(row, group, id, label) {
-  row.dataset.id = id;
-  row.dataset.group = group;
-  const handle = el("span", { className: "handle", draggable: true, title: "Drag to move " + label }, "⋮⋮");
-  handle.setAttribute("aria-hidden", "true");
-  const mk = (text, name, dir) => {
-    const b = el("button", { type: "button" }, text);
-    b.setAttribute("aria-label", "Move " + label + " " + name);
-    b.addEventListener("click", () => {
-      if (moveRow(row, dir)) { commitOrder(group); b.focus(); }
-    });
-    return b;
-  };
-  const mover = el("span", { className: "mover" }, handle, mk("▲", "up", -1), mk("▼", "down", 1));
-  row.querySelector(".tail").prepend(mover);
-
-  handle.addEventListener("dragstart", (e) => {
-    dragging = row;
-    row.classList.add("dragging");
-    e.dataTransfer.effectAllowed = "move";
-    e.dataTransfer.setData("text/plain", id);
-    if (e.dataTransfer.setDragImage) e.dataTransfer.setDragImage(row, 12, 12);
-  });
-  handle.addEventListener("dragend", () => {
-    row.classList.remove("dragging");
-    if (dragging === row) { dragging = null; commitOrder(group); }
-  });
-  row.addEventListener("dragover", (e) => {
-    if (!dragging || dragging === row || dragging.dataset.group !== group) return;
-    e.preventDefault();                    // this row accepts the drop
-    e.dataTransfer.dropEffect = "move";
-    const box = row.getBoundingClientRect();
-    if (e.clientY < box.top + box.height / 2) row.before(dragging); else row.after(dragging);
-  });
-  row.addEventListener("drop", (e) => { if (dragging) e.preventDefault(); });
-}
-function syncOrder(settings) {
-  if (dragging || Date.now() - orderHeld <= 900) return;
-  const order = settings.order || {};
-  for (const group of ["ship", "foot"]) {
-    const want = order[group];
-    if (!Array.isArray(want)) continue;
-    const rows = rowsOf(group);
-    const byId = new Map(rows.map((r) => [r.dataset.id, r]));
-    const seq = [];
-    for (const id of want) if (byId.has(id)) { seq.push(byId.get(id)); byId.delete(id); }
-    seq.push(...rows.filter((r) => byId.has(r.dataset.id)));   // a row the order lacks goes last
-    if (seq.every((r, i) => r === rows[i])) continue;           // already right: leave focus alone
-    $("#effects-" + group).append(...seq);
-  }
-}
-
-fader({
-  parent: $("#master-rows"), id: "master", label: "Master",
-  hint: "Overall strength of everything.",
-  read: (s) => s.master * 100, write: (v) => change({ master: v / 100 }),
-});
-
 fader({
   parent: $("#tone-rows"), id: "tone_level", label: "Tone level",
   hint: "How strongly the tone and the sweep play. Start low.",
@@ -616,21 +638,190 @@ fader({
   hint: "Lower it if effects turn buzzy or you can hear them.",
   read: (s) => s.band_high, write: (v) => change({ band_high: v }),
 });
+
+// ---------- options, beside the sliders they change ----------
+// Like a fader, an option the user has just changed is not overwritten by
+// incoming state for 900 ms.
+const options = [];
+// A two-way switch for a true/false setting: the first name is off, the second on.
+function choice(key, names, label = "") {
+  let held = 0;
+  const btns = names.map((text) => el("button", { type: "button" }, text));
+  const paint = (on) => btns.forEach((b, i) => b.setAttribute("aria-pressed", String((i === 1) === on)));
+  btns.forEach((b, i) => b.addEventListener("click", () => {
+    held = Date.now();
+    paint(i === 1);
+    change({ [key]: i === 1 });
+  }));
+  const seg = el("span", { className: "seg small" }, ...btns);
+  seg.setAttribute("role", "group");
+  if (label) seg.setAttribute("aria-label", label);
+  options.push({ sync(s) { if (Date.now() - held > 900) paint(!!s[key]); } });
+  return seg;
+}
+// An option with a name and a hint, the way a row has them: the hint is the
+// name's tooltip and the control's description, shown on keyboard focus.
+function hinted(key, name, hint, control, after = "") {
+  const label = control.id
+    ? el("label", { htmlFor: control.id, title: hint }, name)
+    : el("span", { id: "name-" + key, title: hint }, name);
+  if (!control.id) control.setAttribute("aria-labelledby", label.id);
+  const tip = el("span", { className: "tip", id: "tip-" + key }, hint);
+  for (const c of control.matches("select") ? [control] : control.querySelectorAll("button")) {
+    c.setAttribute("aria-describedby", tip.id);
+  }
+  return el("span", { className: "opt" }, label, control, after, tip);
+}
+
+$("#opts-weapons").append(
+  hinted("size_pitch", "Bigger hits feel deeper",
+    "Hits, explosions and collisions sound deeper the harder they are.", choice("size_pitch", ["Off", "On"])),
+  hinted("cut_through", "Incoming hits cut through",
+    "Your gun kicks step back while you are being hit.", choice("cut_through", ["Off", "On"])));
+
+const capSel = el("select", { id: "hum-cap" },
+  ...[0, 1, 2, 3, 4, 5, 6].map((n) => el("option", { value: String(n) }, n ? String(n) : "Off")));
+let capHeld = 0;
+capSel.addEventListener("change", () => {
+  capHeld = Date.now();
+  change({ hum_cap: +capSel.value });
+});
+options.push({ sync(s) { if (Date.now() - capHeld > 900) capSel.value = String(s.hum_cap || 0); } });
+$("#opts-flight").prepend(hinted("hum_cap", "Keep at most",
+  "Only the most important steady hums play when many would at once.", capSel, " hums at once"));
+
+// The heartbeat threshold, typed in. Not overwritten while it is being typed in.
+const bpmIn = el("input", { type: "number", id: "heartbeat-bpm", className: "num", min: 0, max: 200, step: 1 });
+bpmIn.setAttribute("aria-label", "Starts at, beats per minute");
+let bpmHeld = 0;
+bpmIn.addEventListener("input", () => {
+  const v = bpmIn.valueAsNumber;
+  if (!Number.isFinite(v)) return;          // half typed or cleared: wait for a number
+  bpmHeld = Date.now();
+  change({ heartbeat_min_bpm: Math.min(200, Math.max(0, Math.round(v))) });
+});
+options.push({
+  sync(s) {
+    if (Date.now() - bpmHeld > 900 && document.activeElement !== bpmIn) {
+      bpmIn.value = String(Math.round(s.heartbeat_min_bpm));
+    }
+  },
+});
+
+// The option that goes under an effect's name.
+const UNDER = {
+  gforce: hinted("g_drop", "Drops the tone", "Pulling G slides the whole rumble down.",
+    choice("g_drop", ["Off", "On"])),
+  maneuver: el("span", { className: "opt" }, choice("steady_maneuver", ["Flutter", "Steady"], "Turning sound")),
+  thrust: el("span", { className: "opt" }, choice("rough_thrust", ["Smooth", "Rough"], "Thrust sound")),
+  heartbeat: el("span", { className: "opt" }, el("label", { htmlFor: "heartbeat-bpm" }, "Starts at"), bpmIn, "bpm"),
+};
+
+// ---------- Mix ----------
+const mixRows = $("#rows-mix");
 fader({
-  parent: tuning, id: "ducking", label: "Ducking",
-  hint: "How far a shot or impact pushes the continuous rumble down so the hit stands out.",
+  parent: mixRows, id: "master", label: "Overall strength", compact: true,
+  hint: "How strongly everything reaches the shaker.",
+  read: (s) => s.master * 100, write: (v) => change({ master: v / 100 }),
+});
+fader({
+  parent: mixRows, id: "ducking", label: "Hits push the hum down", compact: true,
+  hint: "How far a hit, an explosion or a collision pushes the steady hums down so it stands out.",
   read: (s) => s.ducking * 100, write: (v) => change({ ducking: v / 100 }),
 });
 fader({
-  parent: tuning, id: "heartbeat_min_bpm", label: "Heartbeat starts at", unit: "bpm", min: 0, max: 160,
-  hint: "The heartbeat stays silent below this pulse. Zero plays it always.",
-  read: (s) => s.heartbeat_min_bpm, write: (v) => change({ heartbeat_min_bpm: v }),
+  parent: mixRows, id: "gun_ducking", label: "Your guns push the hum down", compact: true,
+  hint: "How far your own guns push the steady hums down. 0 leaves them alone.",
+  read: (s) => s.gun_ducking * 100, write: (v) => change({ gun_ducking: v / 100 }),
 });
 
+// ---------- Which ones win: the order of the ship hums ----------
+// The ship hums in the saved order of the ship section. A move, by the buttons
+// or by dragging the handle, saves the whole section: the hums in their new
+// order, then every other ship effect in the order it had.
+const prioList = $("#prio-list");
+let shipHums = [];                        // the ship hums' ids, from /api/meta
+let orderHeld = 0;
+let dragging = null;
+function humsIn(saved, hums) {
+  const list = Array.isArray(saved) ? saved : [];
+  const out = list.filter((id, i) => hums.includes(id) && list.indexOf(id) === i);
+  return out.concat(hums.filter((id) => !out.includes(id)));
+}
+function withHumOrder(saved, humOrder) {
+  return humOrder.concat((Array.isArray(saved) ? saved : []).filter((id) => !humOrder.includes(id)));
+}
+function commitPrio() {
+  orderHeld = Date.now();
+  const saved = state && state.settings.order ? state.settings.order.ship : [];
+  change({ order: { ship: withHumOrder(saved, [...prioList.children].map((li) => li.dataset.id)) } });
+}
+function prioItem(id, label) {
+  const li = el("li");
+  li.dataset.id = id;
+  const handle = el("span", { className: "handle", draggable: true, title: "Drag to move " + label }, "⋮⋮");
+  handle.setAttribute("aria-hidden", "true");
+  const mk = (text, word, dir) => {
+    const b = el("button", { type: "button" }, text);
+    b.setAttribute("aria-label", "Move " + label + " " + word);
+    b.addEventListener("click", () => {
+      const next = dir < 0 ? li.previousElementSibling : li.nextElementSibling;
+      if (!next) return;                   // first up, last down: nothing
+      if (dir < 0) next.before(li); else next.after(li);
+      commitPrio();
+      b.focus();
+    });
+    return b;
+  };
+  li.append(handle, el("span", { className: "pname" }, label),
+    el("span", { className: "mover" }, mk("▲", "up", -1), mk("▼", "down", 1)));
+
+  handle.addEventListener("dragstart", (e) => {
+    dragging = li;
+    li.classList.add("dragging");
+    e.dataTransfer.effectAllowed = "move";
+    e.dataTransfer.setData("text/plain", id);
+    if (e.dataTransfer.setDragImage) e.dataTransfer.setDragImage(li, 12, 12);
+  });
+  handle.addEventListener("dragend", () => {
+    li.classList.remove("dragging");
+    if (dragging === li) { dragging = null; commitPrio(); }
+  });
+  li.addEventListener("dragover", (e) => {
+    if (!dragging || dragging === li) return;
+    e.preventDefault();                    // this item accepts the drop
+    e.dataTransfer.dropEffect = "move";
+    const box = li.getBoundingClientRect();
+    if (e.clientY < box.top + box.height / 2) li.before(dragging); else li.after(dragging);
+  });
+  li.addEventListener("drop", (e) => { if (dragging) e.preventDefault(); });
+  return li;
+}
+function syncPrio(settings) {
+  if (dragging || Date.now() - orderHeld <= 900) return;
+  const want = humsIn((settings.order || {}).ship, shipHums);
+  const items = [...prioList.children];
+  if (want.every((id, i) => items[i] && items[i].dataset.id === id)) return;   // already right: leave focus alone
+  const byId = new Map(items.map((li) => [li.dataset.id, li]));
+  prioList.append(...want.map((id) => byId.get(id)));
+}
+const winBtn = $("#win-toggle");
+winBtn.addEventListener("click", () => {
+  const open = winBtn.getAttribute("aria-expanded") !== "true";
+  winBtn.setAttribute("aria-expanded", String(open));
+  $("#priority").hidden = !open;
+});
+
+// ---------- the effects, from the app ----------
+// Each goes in its panel's column. Flight puts the rows with an option first,
+// as the design lays them out; the other columns keep the app's order.
+const ROW_ORDER = ["gforce", "maneuver", "thrust", "speed", "vtol", "quantum", "wormhole"];
+const rank = (fx) => { const i = ROW_ORDER.indexOf(fx.id); return i < 0 ? ROW_ORDER.length : i; };
 fetch("/api/meta").then((r) => r.json()).then((meta) => {
-  for (const fx of meta) {
-    const row = fader({
-      parent: $("#effects-" + fx.group), id: fx.id, label: fx.label, hint: fx.hint, test: true,
+  for (const fx of meta.slice().sort((a, b) => rank(a) - rank(b))) {
+    fader({
+      parent: $("#rows-" + fx.panel), id: fx.id, label: fx.label, hint: fx.hint, test: true,
+      compact: true, under: UNDER[fx.id],
       read: (s) => s.effects[fx.id].gain * 100,
       write: (v) => change({ effects: { [fx.id]: { gain: v / 100 } } }),
       toggle: {
@@ -638,9 +829,11 @@ fetch("/api/meta").then((r) => r.json()).then((meta) => {
         write: (on) => change({ effects: { [fx.id]: { on } } }),
       },
     });
-    makeMovable(row, fx.group, fx.id, fx.label);
   }
-  if (state) syncOrder(state.settings);
+  const hums = meta.filter((fx) => fx.kind === "level" && fx.group === "ship");
+  shipHums = hums.map((fx) => fx.id);
+  prioList.replaceChildren(...hums.map((fx) => prioItem(fx.id, fx.label)));
+  if (state) syncPrio(state.settings);
 });
 
 // ---------- output controls ----------
@@ -948,7 +1141,8 @@ async function poll() {
       f.meter.style.width = Math.min(100, activity[f.id] * 100) + "%";
     }
   }
-  syncOrder(settings);
+  for (const o of options) o.sync(settings);
+  syncPrio(settings);
   paintChannels(settings.channels);
   paintMute(settings.muted);
   if (Date.now() - updatesHeld > 900) paintUpdates(settings.check_updates !== false);

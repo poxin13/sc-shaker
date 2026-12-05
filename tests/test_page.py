@@ -118,6 +118,53 @@ def test_reorder_controls():
     assert "draggable" in PAGE and "Move " in PAGE
 
 
+def test_effects_columns_and_options():
+    for i in ("col-weapons", "col-flight", "col-systems", "col-foot", "mix", "hum-cap", "priority"):
+        assert f'id="{i}"' in PAGE or f'id: "{i}"' in PAGE
+    for text in ("Bigger hits feel deeper", "Incoming hits cut through", "Drops the tone", "Flutter",
+                 "Steady", "Smooth", "Rough", "Keep at most", "hums at once", "Which ones win",
+                 "Overall strength", "Hits push the hum down", "Your guns push the hum down", "Starts at"):
+        assert text in PAGE
+    for key in ("size_pitch", "cut_through", "g_drop", "steady_maneuver", "rough_thrust", "heartbeat_min_bpm"):
+        assert key in PAGE
+    assert "makeMovable" not in PAGE
+
+
+def test_columns_in_order_with_mix_under_ship_systems():
+    at = [PAGE.index(f'id="{i}"') for i in ("col-weapons", "col-flight", "col-systems", "mix", "col-foot")]
+    assert at == sorted(at)
+    assert PAGE.index('id="col-flight"') < PAGE.index('id="priority"') < PAGE.index('id="col-systems"')
+
+
+def test_moved_settings_have_one_control_each():
+    # Master, Ducking and the heartbeat threshold live on the Effects tab now, under their new names.
+    for gone in ('"Master"', '"Ducking"', "Heartbeat starts at", "master-rows", "In a ship<"):
+        assert gone not in PAGE
+    for key in ("master", "ducking", "gun_ducking", "heartbeat_min_bpm"):
+        assert len(re.findall(rf"change\(\{{ {key}: ", PAGE)) == 1, key
+
+
+def test_hums_in():
+    got = run_node(lift("humsIn") + """
+console.log(JSON.stringify([
+  humsIn(["shipgun", "thrust", "gforce", "bogus"], ["gforce", "thrust", "speed"]),
+  humsIn(undefined, ["gforce", "thrust"]),
+  humsIn(["thrust", "thrust"], ["gforce", "thrust"]),
+]));
+""")
+    assert got == [["thrust", "gforce", "speed"], ["gforce", "thrust"], ["thrust", "gforce"]]
+
+
+def test_with_hum_order():
+    got = run_node(lift("withHumOrder") + """
+console.log(JSON.stringify([
+  withHumOrder(["shipgun", "thrust", "gforce", "power"], ["gforce", "thrust"]),
+  withHumOrder(undefined, ["gforce", "thrust"]),
+]));
+""")
+    assert got == [["gforce", "thrust", "shipgun", "power"], ["gforce", "thrust"]]
+
+
 def test_page_script_parses():
     node = shutil.which("node")
     if not node:
