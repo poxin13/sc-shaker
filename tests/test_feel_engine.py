@@ -5,6 +5,7 @@ import numpy as np
 import pytest
 
 from shaker import engine
+from shaker.engine import DUCK_LIGHT
 from test_engine_levels import SR, N, owner_settings, run, envelope, swing
 
 
@@ -64,7 +65,6 @@ def test_g_drop_lowers_the_tone(clock):
         e = engine.Engine(s, SR); run(clock, e, {"thrust": 0.5, "gforce": 1.0}, 1.0)
         return e._bed.freq, s["band_low"]
     a, _ = bed(False); b, low = bed(True)
-    print("g_drop bed Hz: off", a, "on", b)
     assert b < a - 2.0 and b >= low
 
 
@@ -74,7 +74,6 @@ def test_rough_thrust_wanders_inside_the_band(clock):
     for _ in range(300):
         run(clock, e, {"thrust": 1.0}, N / SR); freqs.append(e._bed.freq)
     f = np.array(freqs[50:])
-    print("rough std/min/max", f.std(), f.min(), f.max())
     assert f.std() > 0.3 and f.min() >= s["band_low"] and f.max() <= s["band_high"]
 
 
@@ -101,6 +100,96 @@ def test_nothing_above_the_band_with_rough_thrust(clock):
     assert spec[freqs > s["band_high"] + 1.0].sum() < 0.005 * spec.sum()
 
 
+def test_rough_thrust_stays_inside_a_tight_band(clock):
+    s = owner_settings(); s["feel_b"] = {"rough_thrust": True}; s["band_high"] = 34.0
+    e = engine.Engine(s, SR); freqs = []; xs = []
+    for _ in range(300):
+        xs.append(run(clock, e, {"thrust": 1.0}, N / SR)); freqs.append(e._bed.freq)
+    assert max(freqs) <= s["band_high"]
+    x = np.concatenate(xs)[SR:]
+    # Hann-windowed (a bare FFT leaks from a tone this close to the edge). The
+    # wander's own skirt still puts ~0.8% within 1 Hz above the edge, so look
+    # from 2 Hz up, where the measured share is ~0.2%.
+    spec = np.abs(np.fft.rfft(x * np.hanning(len(x)))) ** 2
+    f = np.fft.rfftfreq(len(x), 1.0 / SR)
+    assert spec[f > s["band_high"] + 2.0].sum() < 0.005 * spec.sum()
+
+
+def test_rough_thrust_is_exactly_off_again_after_a_flip(clock):
+    s = owner_settings(); e = engine.Engine(s, SR)
+    s["feel_b"] = {"rough_thrust": True}
+    run(clock, e, {"thrust": 1.0}, 1.0)
+    s["feel_b"] = {}
+    run(clock, e, {"thrust": 1.0}, 3.0)
+    assert e._rough == 0.0
+
+
 def test_feel_b_that_is_not_a_dict_means_off(clock):
     s = owner_settings(); s["feel_b"] = None
     assert engine.Engine(s, SR)._b("g_drop") is False
+
+
+def _ducks(clock, s, schedule, seconds, levels={"thrust": 1.0}):
+    """Run, triggering (t, effect, strength) from `schedule`; return e._duck per block."""
+    e = engine.Engine(s, SR); out, t, i = [], 0.0, 0
+    sched = sorted(schedule)
+    while t < seconds:
+        while i < len(sched) and sched[i][0] <= t:
+            e.trigger(sched[i][1], sched[i][2]); i += 1
+        run(clock, e, levels, N / SR); out.append(e._duck); t += N / SR
+    return np.array(out)
+
+
+def test_gun_burst_dips_lightly_and_steadily(clock):
+    s = owner_settings(); s["feel_b"] = {"steady_ducking": True}
+    d = _ducks(clock, s, [(0.5 + 0.1 * k, "shipgun", 0.75) for k in range(20)], 3.0)
+    burst = d[int(0.7 * SR / N):int(2.4 * SR / N)]
+    assert burst.min() >= 1 - DUCK_LIGHT * s["ducking"] - 0.02
+    assert np.percentile(burst, 95) - np.percentile(burst, 5) < 0.05
+
+
+def test_hit_burst_does_not_pump(clock):
+    sched = [(0.5 + 0.25 * k, "hit_taken", 1.0) for k in range(8)]
+    a = _ducks(clock, owner_settings(), sched, 3.0)
+    s = owner_settings(); s["feel_b"] = {"steady_ducking": True}
+    b = _ducks(clock, s, sched, 3.0)
+    seg = slice(int(0.8 * SR / N), int(2.2 * SR / N))
+    assert np.ptp(a[seg]) > 0.2 and np.ptp(b[seg]) < 0.05
+
+
+def test_hums_return_after_the_last_hit(clock):
+    s = owner_settings(); s["feel_b"] = {"steady_ducking": True}
+    d = _ducks(clock, s, [(0.5, "hit_taken", 1.0)], 2.0)
+    assert d[int(1.2 * SR / N)] > 0.98                  # isolated: short hold
+
+
+def test_hums_return_after_a_burst(clock):
+    s = owner_settings(); s["feel_b"] = {"steady_ducking": True}
+    d = _ducks(clock, s, [(0.5 + 0.25 * k, "hit_taken", 1.0) for k in range(8)], 4.0)
+    assert d[int(3.5 * SR / N)] > 0.98                  # last hit at 2.25 s
+
+
+def test_a_boom_holds_the_dip_while_it_rings(clock):
+    s = owner_settings(); s["feel_b"] = {"steady_ducking": True}
+    d = _ducks(clock, s, [(0.5, "explosion", 1.0)], 2.0)
+    assert (d[int(0.55 * SR / N):int(0.9 * SR / N)] < 0.9).all()
+
+
+def test_guns_step_back_under_incoming_hits(clock):
+    def gun_amp(sched):
+        s = owner_settings(); s["feel_b"] = {"cut_through": True}
+        e = engine.Engine(s, SR)
+        for t, eff, st in sched:
+            e.trigger(eff, st)
+        e.render(N)
+        return max(v.amp for v in e._voices if v.effect == "shipgun")
+    alone = gun_amp([(0, "shipgun", 0.75)])
+    under = gun_amp([(0, "hit_taken", 1.0), (0, "shipgun", 0.75)])
+    assert under == pytest.approx(0.3 * alone)
+
+
+def test_ducking_switches_off_match_the_old_numbers(clock):
+    sched = [(0.5 + 0.25 * k, "hit_taken", 1.0) for k in range(4)]
+    a = _ducks(clock, owner_settings(), sched, 2.0)
+    s = owner_settings(); s["feel_b"] = {"steady_ducking": False, "cut_through": False}
+    assert np.array_equal(a, _ducks(clock, s, sched, 2.0))

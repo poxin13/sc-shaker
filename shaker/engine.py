@@ -107,6 +107,17 @@ ROUGH_STEP = 0.125      # s; how often rough thrust picks a new pitch to wander 
 ROUGH_DEPTH = 2.0       # Hz; how far at full thrust (feel switch rough_thrust)
 G_DROP_PITCH = (32.0, -12.0)   # feel switch g_drop: G-force pulls the tone down
 G_DROP_WEIGHT = 3.0
+# Feel switch steady_ducking: the rumble dips for the whole burst, not hit by hit.
+DUCK_FULL = ("explosion", "impact", "hit_taken", "landing")   # these duck at full weight
+DUCK_LIGHT = 0.3        # every other one-shot ducks at this share of its level
+DUCK_HOLD = 0.15        # s; the dip holds this long after a peak
+DUCK_HOLD_BURST = 0.45  # s; ... and this long inside a burst of thuds
+BURST_WINDOW = 0.6      # s; a thud this soon after another is part of a burst
+DUCK_RELEASE_B = 0.15   # s; how quickly the rumble returns once the hold is over
+# Feel switch cut_through: guns step back while these ring out.
+IMPORTANT = ("hit_taken", "explosion", "impact")
+CUT_THROUGH_GUNS = ("shipgun", "weapon")
+CUT_THROUGH_SCALE = 0.3
 
 
 class _Voice:
@@ -196,6 +207,10 @@ class Engine:
 
         self._duck_env = 0.0
         self._duck = 1.0
+        self._duck_hold_until = 0.0
+        self._burst_until = 0.0                   # a voice made before this is in a burst
+        self._last_thud_at = -1e9
+        self._important_until = 0.0
         self._master = 0.0
         self._limit = 1.0
 
@@ -363,8 +378,19 @@ class Engine:
 
         # ---- hits ----
         size_pitch = self._b("size_pitch")
+        thud = False
         while self._pending:
             effect, key, strength = self._pending.popleft()
+            if now - self._last_thud_at <= BURST_WINDOW:
+                self._burst_until = now + BURST_WINDOW
+            self._last_thud_at = now
+            thud = True
+            if effect in IMPORTANT:
+                span = max(0.15, 3.0 * max(v[4] for v in HITS[key]))
+                self._important_until = max(self._important_until, now + span)
+            elif (effect in CUT_THROUGH_GUNS and now < self._important_until
+                  and self._b("cut_through")):
+                strength *= CUT_THROUGH_SCALE
             # Switch size_pitch: a bigger hit sounds deeper, a small one higher.
             deeper = 1.15 - 0.30 * strength if size_pitch and effect in PITCHED_BY_SIZE else 1.0
             for delay, f0, f1, glide, decay, amp in HITS[key]:
@@ -373,6 +399,7 @@ class Engine:
                                            amp * strength, -int(delay * sr)))
         hits = np.zeros(n)
         peaks = {k: 0.0 for k in EFFECTS}
+        duck_in = 0.0
         if self._voices:
             buses: dict[str, np.ndarray] = {}
             alive = []
@@ -389,6 +416,8 @@ class Engine:
                     bus *= g
                     hits += bus
                     peaks[effect] = float(np.max(np.abs(bus)))
+                    duck_in = max(duck_in, peaks[effect]
+                                  * (1.0 if effect in DUCK_FULL else DUCK_LIGHT))
 
         # ---- continuous levels ----
         # They all play on one shared tone, a fundamental and its 2nd harmonic,
@@ -439,6 +468,8 @@ class Engine:
         else:
             self._rough_target = 0.0
         self._rough += (self._rough_target - self._rough) * min(1.0, block / ROUGH_STEP)
+        if self._rough_target == 0.0 and abs(self._rough) < 1e-6:
+            self._rough = 0.0                   # exactly off again, so A is exact
         cont = np.zeros(n)
         if weight or any(a or b for a, b in self._part.values()):
             f = band(self._bed_hz)
@@ -490,8 +521,20 @@ class Engine:
                 peaks[k] = max(peaks[k], float(np.max(np.abs(sig))))
 
         # ---- duck the rumble under hits ----
-        hit_peak = float(np.max(np.abs(hits))) if self._voices or hits.any() else 0.0
-        self._duck_env = max(hit_peak, self._duck_env * math.exp(-block / DUCK_RELEASE))
+        if self._b("steady_ducking"):
+            # Switch steady_ducking: follow each effect's own level (guns count
+            # lightly), hold a peak a moment, and let go slowly, never faster
+            # than a ringing boom fades.
+            if duck_in >= self._duck_env or thud:     # a new thud always renews the hold
+                self._duck_env = max(duck_in, self._duck_env)
+                self._duck_hold_until = now + (
+                    DUCK_HOLD_BURST if now < self._burst_until else DUCK_HOLD)
+            elif now >= self._duck_hold_until:
+                self._duck_env = max(duck_in,
+                                     self._duck_env * math.exp(-block / DUCK_RELEASE_B))
+        else:
+            hit_peak = float(np.max(np.abs(hits))) if self._voices or hits.any() else 0.0
+            self._duck_env = max(hit_peak, self._duck_env * math.exp(-block / DUCK_RELEASE))
         duck = 1.0 - float(s["ducking"]) * min(1.0, self._duck_env / 0.4)
         mix = cont * _ramp(self._duck, duck, n) + hits
         self._duck = duck
