@@ -39,3 +39,6 @@ simhub/profile-backups/
 # --- sc-shaker: the user's own settings -----------------------------
 shaker.json
 shaker.tmp
+
+# --- local working notes for planned work (never committed) ---------
+.superpowers/
