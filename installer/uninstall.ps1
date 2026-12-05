@@ -33,6 +33,9 @@ param(
 $LiveMotion = 'C:\ProgramData\D-BOX\Gaming\LiveMotion'
 $BackupSuffix = '.sc-api-backup'        # what tools\patch_connector.py keeps D-BOX's files as
 $UninstallKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\SCShaker'
+$RestoreTimeout = 120                   # seconds, as the app's own connector setup waits
+# Everything SC Shaker keeps in its install folder (as in install.ps1).
+$OwnNames = 'data', 'downloads', 'python', 'python.partial', 'app', 'launch.pyw', 'uninstall.ps1', 'shaker.ico'
 
 function Say([string]$Text) { Write-Host $Text }
 
@@ -101,8 +104,31 @@ function Resolve-Home([string]$Path) {
     if (-not $Path) { $Path = $PSScriptRoot }
     if (-not $Path) { $Path = $env:SC_SHAKER_HOME }
     if (-not $Path) { $Path = Join-Path $env:LOCALAPPDATA 'SC Shaker' }
-    $full = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Path)
-    return [System.IO.Path]::GetFullPath($full).TrimEnd('\')
+    $full = [System.IO.Path]::GetFullPath($ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Path))
+    if ($full.Length -gt [System.IO.Path]::GetPathRoot($full).Length) { $full = $full.TrimEnd('\') }
+    return $full                            # a drive root keeps its backslash (C:\, not C:)
+}
+
+# The same rule as the installer's: never a drive, the user folder or one above
+# it, or a folder holding anything but SC Shaker's own names.
+function Assert-DedicatedHome([string]$HomeDir) {
+    if ($HomeDir.TrimEnd('\') -eq [System.IO.Path]::GetPathRoot($HomeDir).TrimEnd('\')) {
+        Fail "$HomeDir is a whole drive, not an SC Shaker install, so nothing was removed."
+    }
+    $userFolder = [System.Environment]::GetFolderPath('UserProfile')
+    if ($userFolder) {
+        $userFolder = [System.IO.Path]::GetFullPath($userFolder).TrimEnd('\')
+        if ($userFolder -eq $HomeDir -or $userFolder.StartsWith($HomeDir + '\', [System.StringComparison]::OrdinalIgnoreCase)) {
+            Fail "$HomeDir is your user folder or holds it, not an SC Shaker install, so nothing was removed."
+        }
+    }
+    if (-not (Test-Path -LiteralPath $HomeDir -PathType Container)) {
+        Fail "There is no folder $HomeDir, so nothing was removed."
+    }
+    $foreign = @(Get-ChildItem -LiteralPath $HomeDir -Force | Where-Object { $OwnNames -notcontains $_.Name } | ForEach-Object { $_.Name })
+    if ($foreign.Count) {
+        Fail "$HomeDir also holds things that are not SC Shaker's ($(($foreign | Select-Object -First 3) -join ', ')), so nothing was removed. Move them elsewhere first."
+    }
 }
 
 # Only ever remove things from a folder the installer made: it has the
@@ -138,6 +164,7 @@ function Stop-RunningShaker {
             return
         }
     }
+    Fail 'SC Shaker did not close, so nothing was removed. Quit it from its icon in the notification area.'
 }
 
 # True if SC Shaker changed D-BOX's connector (it kept D-BOX's own files beside it).
@@ -168,8 +195,7 @@ function Restore-Connector([string]$HomeDir) {
     }
     if (-not ((Test-Path -LiteralPath $python -PathType Leaf) -and $appDir -and
               (Test-Path -LiteralPath (Join-Path $appDir 'shaker\connector.py') -PathType Leaf))) {
-        Say 'Warning: SC Shaker''s files are incomplete, so D-BOX''s connector could not be put back.'
-        return
+        Fail 'SC Shaker''s files are incomplete, so D-BOX''s connector cannot be put back and nothing was removed. Run the installer once to repair them.'
     }
     Say 'Putting D-BOX''s connector back as it was. Windows asks for permission: choose Yes.'
     $result = Join-Path ([System.IO.Path]::GetTempPath()) ('sc-shaker-restore-' + [guid]::NewGuid().ToString('N') + '.json')
@@ -185,20 +211,28 @@ function Restore-Connector([string]$HomeDir) {
     } catch {
         Fail "Windows did not allow it ($(Get-Reason $_.Exception)), so nothing was removed. Run the uninstaller again and choose Yes."
     }
-    $process.WaitForExit()
+    Complete-Restore $process $result
+}
+
+# Wait for the elevated restore and read its result file. Anything but a
+# reported success stops the uninstall before anything is removed.
+function Complete-Restore($Process, [string]$Result) {
+    if (-not $Process.WaitForExit($RestoreTimeout * 1000)) {
+        Fail "Putting D-BOX's connector back took more than $RestoreTimeout seconds, so nothing was removed."
+    }
     try {
         $answer = [System.IO.File]::ReadAllText($result) | ConvertFrom-Json
         Remove-Item -LiteralPath $result -Force -ErrorAction SilentlyContinue
     } catch {
         $answer = $null
     }
-    if ($answer -and $answer.ok) {
-        Say "  $($answer.message)"
-    } elseif ($answer) {
-        Say "Warning: D-BOX's connector could not be put back: $($answer.message)"
-    } else {
-        Say 'Warning: putting D-BOX''s connector back stopped without saying how it went.'
+    if (-not $answer) {
+        Fail 'Putting D-BOX''s connector back stopped without a result, so nothing was removed.'
     }
+    if (-not $answer.ok) {
+        Fail "D-BOX's connector could not be put back ($($answer.message)), so nothing was removed."
+    }
+    Say "  $($answer.message)"
 }
 
 # A shortcut is ours if it starts something in this install folder.
@@ -239,18 +273,22 @@ function Remove-Shortcuts([string]$HomeDir) {
 }
 
 # The launcher goes near the end, so a retry after a failure here still finds
-# the folder recognisable as an install.
+# the folder recognisable as an install (and the shortcuts and the Apps &
+# features entry, removed after this, still offer the retry).
 function Remove-Files([string]$HomeDir, [bool]$Keep) {
     Say "Removing SC Shaker's files from $HomeDir..."
     foreach ($name in 'python', 'python.partial', 'downloads', 'shaker.ico', 'app', 'launch.pyw') {
         Remove-Tree (Join-Path $HomeDir $name)
     }
-    $data = Join-Path $HomeDir 'data'
     if (-not $Keep) {
         Say 'Removing your settings and recordings...'
-        Remove-Tree $data
+        Remove-Tree (Join-Path $HomeDir 'data')
     }
-    Remove-Tree (Join-Path $HomeDir 'uninstall.ps1')        # this script, last
+}
+
+# The uninstaller itself goes last, then the folder if nothing is left in it.
+function Remove-Self([string]$HomeDir) {
+    Remove-Tree (Join-Path $HomeDir 'uninstall.ps1')
     if (-not (Get-ChildItem -LiteralPath $HomeDir -Force)) {
         try {
             Remove-Item -LiteralPath $HomeDir -Force -ErrorAction Stop
@@ -264,16 +302,19 @@ function Uninstall-SCShaker {
     $ErrorActionPreference = 'Stop'
     Say 'SC Shaker uninstaller'
     $homeDir = Resolve-Home $InstallHome
+    Assert-DedicatedHome $homeDir
     Assert-Install $homeDir
     $keep = Get-KeepData $homeDir
     # Out of the install folder, so Windows lets it be removed.
     $away = [System.IO.Path]::GetTempPath()
     Set-Location -LiteralPath $away
     [System.Environment]::CurrentDirectory = $away
+    # Anything that fails up to here leaves everything in place.
     Stop-RunningShaker
     Restore-Connector $homeDir
-    Remove-Shortcuts $homeDir
     Remove-Files $homeDir $keep
+    Remove-Shortcuts $homeDir
+    Remove-Self $homeDir
     Say ''
     Say 'SC Shaker is uninstalled.'
     $data = Join-Path $homeDir 'data'

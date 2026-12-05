@@ -16,7 +16,8 @@ entry; check for D-BOX; start SC Shaker.
 
 .PARAMETER Home
 Where to install. Default: %SC_SHAKER_HOME% if set, else
-%LOCALAPPDATA%\SC Shaker.
+%LOCALAPPDATA%\SC Shaker. It must be a folder of SC Shaker's own: new, empty,
+or holding only SC Shaker's files (never a drive or the user folder).
 
 .PARAMETER Source
 A local zip or folder holding SC Shaker's code, used instead of the latest
@@ -49,6 +50,9 @@ $PythonUrl = 'https://api.nuget.org/v3-flatcontainer/python/3.13.17/python.3.13.
 $PythonSha256 = 'dce409744b088f94c6e37ba41f8100c384c27e029e843237364c602d30d475e5'
 $DboxDownload = 'https://www.d-box.com/hubfs/Software-Downloads/HSC_Releases/HSC_1.4.0_setup.exe'
 $Utf8NoBom = New-Object System.Text.UTF8Encoding $false
+# Everything SC Shaker keeps in its install folder. A folder holding anything
+# else is not SC Shaker's alone, and nothing in it may be replaced or removed.
+$OwnNames = 'data', 'downloads', 'python', 'python.partial', 'app', 'launch.pyw', 'uninstall.ps1', 'shaker.ico'
 
 # -- messages and failures ----------------------------------------------------
 
@@ -90,12 +94,18 @@ function Remove-Tree([string]$Path) {
     }
 }
 
-function Move-Folder([string]$From, [string]$To) {
-    Remove-Tree $To
-    try {
-        [System.IO.Directory]::Move($From, $To)
-    } catch {
-        Fail "Could not rename $From to $To ($(Get-Reason $_.Exception))."
+# Rename a folder, retrying for a few seconds like Remove-Tree.
+function Rename-Folder([string]$From, [string]$To) {
+    for ($try = 1; ; $try++) {
+        try {
+            [System.IO.Directory]::Move($From, $To)
+            return
+        } catch {
+            if ($try -ge 10) {
+                Fail "Could not rename $From to $To ($(Get-Reason $_.Exception)). Quit SC Shaker (its icon in the notification area, then Quit) and close anything using its files."
+            }
+            Start-Sleep -Milliseconds 500
+        }
     }
 }
 
@@ -251,8 +261,31 @@ function Resolve-Home([string]$Path) {
         if (-not $local) { $local = [System.Environment]::GetFolderPath('LocalApplicationData') }
         $Path = Join-Path $local 'SC Shaker'
     }
-    $full = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Path)
-    return [System.IO.Path]::GetFullPath($full).TrimEnd('\')
+    $full = [System.IO.Path]::GetFullPath($ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Path))
+    if ($full.Length -gt [System.IO.Path]::GetPathRoot($full).Length) { $full = $full.TrimEnd('\') }
+    return $full                            # a drive root keeps its backslash (C:\, not C:)
+}
+
+# Refuse a home that is not a folder of SC Shaker's own: a drive, the user
+# folder or one above it, or a folder already holding other things. (A folder
+# holding only data\, as a git clone leaves it, is fine.)
+function Assert-DedicatedHome([string]$HomeDir) {
+    if ($HomeDir.TrimEnd('\') -eq [System.IO.Path]::GetPathRoot($HomeDir).TrimEnd('\')) {
+        Fail "$HomeDir is a whole drive; SC Shaker needs a folder of its own."
+    }
+    $userFolder = [System.Environment]::GetFolderPath('UserProfile')
+    if ($userFolder) {
+        $userFolder = [System.IO.Path]::GetFullPath($userFolder).TrimEnd('\')
+        if ($userFolder -eq $HomeDir -or $userFolder.StartsWith($HomeDir + '\', [System.StringComparison]::OrdinalIgnoreCase)) {
+            Fail "$HomeDir is your user folder or holds it; SC Shaker needs a folder of its own."
+        }
+    }
+    if (Test-Path -LiteralPath $HomeDir -PathType Leaf) { Fail "$HomeDir is a file; SC Shaker needs a folder of its own." }
+    if (-not (Test-Path -LiteralPath $HomeDir)) { return }
+    $foreign = @(Get-ChildItem -LiteralPath $HomeDir -Force | Where-Object { $OwnNames -notcontains $_.Name } | ForEach-Object { $_.Name })
+    if ($foreign.Count) {
+        Fail "$HomeDir already holds things that are not SC Shaker's ($(($foreign | Select-Object -First 3) -join ', ')); install into an empty or new folder."
+    }
 }
 
 function Get-VersionFromInit([string]$Text, [string]$Where) {
@@ -352,7 +385,10 @@ function Get-ZipSource([string]$Path, [bool]$Downloaded, [string]$Version) {
 function Stop-RunningShaker {
     if (-not (Test-ShakerRunning)) { return }
     $state = Invoke-Shaker 'GET' '/api/state'
-    if ($state -and $state.connected) {
+    if (-not ($state -and $state.game -and $state.game.PSObject.Properties['connected'])) {
+        Fail 'SC Shaker is running but did not say whether Star Citizen is connected to it. Quit SC Shaker from its icon in the notification area.'
+    }
+    if ($state.game.connected) {
         Fail 'Star Citizen is connected to SC Shaker right now. Close the game first.'
     }
     Say 'Closing the running SC Shaker so its files can be replaced...'
@@ -428,7 +464,8 @@ function Install-Python([string]$HomeDir) {
         if ($_.Exception.Data['ScShaker']) { throw }
         Fail "Could not unpack Python ($(Get-Reason $_.Exception))."
     }
-    Move-Folder $partial $dir
+    Remove-Tree $dir
+    Rename-Folder $partial $dir
     if ((Get-PythonVersion $exe) -ne $PythonVersion) { Fail "The private Python at $exe does not start." }
     if (-not $PythonPackage) { Remove-Item -LiteralPath $package -Force }
     return $exe
@@ -474,16 +511,49 @@ function Install-App([string]$HomeDir, $Src, [string]$Python) {
     if (Test-Path -LiteralPath $currentFile -PathType Leaf) {
         $previous = ([System.IO.File]::ReadAllText($currentFile)).Trim()
     }
-    Move-Folder $partial $final
-    [System.IO.File]::Copy((Join-Path $final 'installer\launch.pyw'), (Join-Path $HomeDir 'launch.pyw'), $true)
-    [System.IO.File]::Copy((Join-Path $final 'installer\uninstall.ps1'), (Join-Path $HomeDir 'uninstall.ps1'), $true)
-    [System.IO.File]::Copy((Join-Path $final 'shaker\static\shaker.ico'), (Join-Path $HomeDir 'shaker.ico'), $true)
-    Write-TextFile $currentFile $version
+    # A folder of the same version (a repair) is set aside, not deleted, and
+    # put back if anything below fails, so the current version always works.
+    $aside = "$final.old"
+    $setAside = $false
+    $placed = $false
+    try {
+        Remove-Tree $aside
+        if (Test-Path -LiteralPath $final) {
+            Rename-Folder $final $aside
+            $setAside = $true
+        }
+        Rename-Folder $partial $final
+        $placed = $true
+        [System.IO.File]::Copy((Join-Path $final 'installer\launch.pyw'), (Join-Path $HomeDir 'launch.pyw'), $true)
+        [System.IO.File]::Copy((Join-Path $final 'installer\uninstall.ps1'), (Join-Path $HomeDir 'uninstall.ps1'), $true)
+        [System.IO.File]::Copy((Join-Path $final 'shaker\static\shaker.ico'), (Join-Path $HomeDir 'shaker.ico'), $true)
+        Write-TextFile $currentFile $version
+    } catch {
+        $failure = $_
+        Restore-AppFolder $final $aside $partial $setAside $placed
+        throw $failure
+    }
+    Remove-Tree $aside
 
-    # Keep this version and the one before it (for going back); like the
-    # in-app updater, remove older ones and leftovers of broken installs.
+    # On an upgrade keep the version that was current (for going back) and,
+    # like the in-app updater, remove older ones. A repair keeps every version.
+    # Leftovers of broken installs go either way.
     foreach ($old in Get-ChildItem -LiteralPath $app -Directory -Force) {
-        if ($old.Name -ne $version -and $old.Name -ne $previous) { Remove-Tree $old.FullName }
+        if ($old.Name -eq $version) { continue }
+        $leftover = $old.Name -like '*.partial' -or $old.Name -like '*.old'
+        $older = $previous -and $previous -ne $version -and $old.Name -ne $previous
+        if ($leftover -or $older) { Remove-Tree $old.FullName }
+    }
+}
+
+# Undo a half-done switch: the new folder gone, the one this run set aside back
+# in place. Best effort; the failure that led here is what gets reported.
+function Restore-AppFolder([string]$Final, [string]$Aside, [string]$Partial, [bool]$SetAside, [bool]$Placed) {
+    try {
+        if ($Placed) { Remove-Item -LiteralPath $Final -Recurse -Force -ErrorAction Stop }
+        if ($SetAside) { [System.IO.Directory]::Move($Aside, $Final) }
+        if (Test-Path -LiteralPath $Partial) { Remove-Item -LiteralPath $Partial -Recurse -Force -ErrorAction Stop }
+    } catch {
     }
 }
 
@@ -582,6 +652,7 @@ function Install-SCShaker {
     Test-Windows
     $homeDir = Resolve-Home $InstallHome
     Say "Installing into $homeDir"
+    Assert-DedicatedHome $homeDir
     New-Folder $homeDir
     $src = Get-AppSource $homeDir
     Stop-RunningShaker

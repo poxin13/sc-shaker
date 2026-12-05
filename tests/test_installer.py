@@ -139,9 +139,11 @@ def variant(release_zip: Path, where: Path, version: str, requirement: str = "")
 
 
 class FakeShaker:
-    """Answers like a running SC Shaker's control page; records /api/quit."""
+    """Answers like a running SC Shaker's control page; records /api/quit.
 
-    def __init__(self, connected: bool = False):
+    `state=False`: /api/state fails. `closes=False`: it never quits."""
+
+    def __init__(self, connected: bool = False, state: bool = True, closes: bool = True):
         self.quits: list[tuple[str, bytes]] = []
         fake = self
 
@@ -157,8 +159,8 @@ class FakeShaker:
             def do_GET(self):
                 if self.path == "/api/meta":
                     return self._json([{"id": "weapon"}, {"id": "impact"}])
-                if self.path == "/api/state":
-                    return self._json({"connected": connected})
+                if self.path == "/api/state" and state:      # the real shape (App.state)
+                    return self._json({"game": {"connected": connected, "port": 51666}})
                 self.send_error(404)
 
             def do_POST(self):
@@ -167,7 +169,8 @@ class FakeShaker:
                     return self.send_error(404)
                 fake.quits.append((self.headers.get("Content-Type"), body))
                 self._json({"ok": True})
-                threading.Thread(target=fake.server.shutdown, daemon=True).start()
+                if closes:
+                    threading.Thread(target=fake.server.shutdown, daemon=True).start()
 
             def log_message(self, *args):
                 pass
@@ -184,6 +187,14 @@ class FakeShaker:
     def __exit__(self, *exc):
         self.server.shutdown()
         self.server.server_close()
+
+
+def install_with_app(home: Path, source: Path, app: FakeShaker, *extra):
+    """install.ps1 with the fake app on its UI port and no usable Python package,
+    so a run that gets past the running app stops at the Python step."""
+    return powershell(INSTALL_PS1, "-Home", home, "-Source", source, "-NoShortcuts",
+                      "-NoStart", "-UiPort", app.port,
+                      "-PythonPackage", home.parent / "no-such.nupkg", *extra)
 
 
 def local_open(url: str, data: bytes | None = None, timeout: float = 3.0) -> bytes:
@@ -276,15 +287,76 @@ def test_scripts_are_plain_ascii():
 def test_install_will_not_close_the_app_while_the_game_is_connected(tmp_path, release_zip):
     home = tmp_path / HOME_NAME
     with FakeShaker(connected=True) as app:
-        result = powershell(INSTALL_PS1, "-Home", home, "-Source", release_zip,
-                            "-NoShortcuts", "-NoStart", "-UiPort", app.port,
-                            "-PythonPackage", tmp_path / "no-such.nupkg")
+        result = install_with_app(home, release_zip, app)
     assert result.returncode == 1, result.out
     assert "Star Citizen is connected to SC Shaker" in result.last
     assert result.last.endswith(RETRY)
     assert app.quits == []
     assert not (home / "python").exists()
     assert not (home / "app" / "current.txt").exists()
+
+
+def test_install_will_not_close_the_app_when_it_cannot_tell(tmp_path, release_zip):
+    with FakeShaker(state=False) as app:
+        result = install_with_app(tmp_path / HOME_NAME, release_zip, app)
+    assert result.returncode == 1, result.out
+    assert "did not say whether Star Citizen is connected" in result.last
+    assert app.quits == []
+
+
+def test_install_closes_the_running_app_first(tmp_path, release_zip):
+    with FakeShaker(connected=False) as app:
+        result = install_with_app(tmp_path / HOME_NAME, release_zip, app)
+    assert app.quits == [("application/json", b"{}")]
+    assert result.returncode == 1, result.out          # then on to the Python step
+    assert "There is no Python package" in result.last
+
+
+def test_install_refuses_a_python_package_with_the_wrong_sha256(tmp_path, release_zip):
+    home = tmp_path / HOME_NAME
+    fake = tmp_path / "python.3.13.17.nupkg"
+    with zipfile.ZipFile(fake, "w") as z:
+        z.writestr("tools/python.exe", b"not python")
+    result = install(home, release_zip, "-PythonPackage", fake)
+    assert result.returncode == 1, result.out
+    assert "SHA-256" in result.last and result.last.endswith(RETRY)
+    assert not (home / "python").exists()
+    assert not (home / "python.partial").exists()
+    assert fake.is_file()                              # someone else's file: kept
+
+
+def user_folder() -> Path:
+    return Path(os.environ["USERPROFILE"])
+
+
+@pytest.mark.parametrize("which, says", [
+    ("drive", "is a whole drive"),
+    ("profile", "is your user folder or holds it"),
+    ("above profile", "is your user folder or holds it"),
+    ("foreign", "already holds things that are not SC Shaker's (notes.txt)"),
+])
+def test_install_refuses_a_home_that_is_not_its_own(tmp_path, broken_zip, which, says):
+    # The broken zip is a second guard: past the home check it would stop anyway.
+    foreign = tmp_path / "Games"
+    foreign.mkdir()
+    (foreign / "notes.txt").write_text("mine", encoding="utf8")
+    home = {"drive": Path(tmp_path.anchor), "profile": user_folder(),
+            "above profile": user_folder().parent, "foreign": foreign}[which]
+    result = install(home, broken_zip, "-PythonPackage", tmp_path / "no-such.nupkg")
+    assert result.returncode == 1, result.out
+    assert says in result.last and result.last.endswith(RETRY)
+    assert names(foreign) == ["notes.txt"]
+
+
+def test_install_accepts_a_folder_holding_only_data(tmp_path, broken_zip):
+    home = tmp_path / HOME_NAME                     # what a git clone's migration leaves
+    (home / "data").mkdir(parents=True)
+    (home / "data" / "shaker.json").write_text("{}", encoding="utf8")
+    result = install(home, broken_zip, "-PythonPackage", tmp_path / "no-such.nupkg")
+    assert result.returncode == 1, result.out
+    assert "damaged or incomplete" in result.last   # past the home check
+    assert names(home) == ["data"]
+    assert (home / "data" / "shaker.json").read_text(encoding="utf8") == "{}"
 
 
 def test_install_reports_a_broken_zip_in_one_line(tmp_path, broken_zip):
@@ -313,6 +385,61 @@ def test_uninstall_refuses_a_folder_that_is_not_an_install(tmp_path):
     assert result.returncode == 1, result.out
     assert "does not look like an SC Shaker install" in result.out
     assert names(folder) == ["launch.pyw", "uninstall.ps1"]
+
+
+@pytest.mark.parametrize("which, says", [
+    ("drive", "is a whole drive"),
+    ("profile", "is your user folder or holds it"),
+    ("foreign", "also holds things that are not SC Shaker's (notes.txt)"),
+])
+def test_uninstall_refuses_a_home_that_is_not_its_own(tmp_path, which, says):
+    home = fake_install(tmp_path)
+    (home / "notes.txt").write_text("mine", encoding="utf8")
+    before = names(home)
+    target = {"drive": Path(tmp_path.anchor), "profile": user_folder(), "foreign": home}[which]
+    result = uninstall(home / "uninstall.ps1", "-Home", target, "-RemoveData")
+    assert result.returncode == 1, result.out
+    assert says in result.last and "nothing was removed" in result.last
+    assert names(home) == before
+
+
+def test_uninstall_removes_nothing_when_the_app_does_not_close(tmp_path):
+    home = fake_install(tmp_path)
+    before = names(home)
+    with FakeShaker(closes=False) as app:
+        result = uninstall(home / "uninstall.ps1", "-RemoveData", port=app.port)
+    assert len(app.quits) == 1
+    assert result.returncode == 1, result.out
+    assert "did not close, so nothing was removed" in result.last
+    assert names(home) == before
+
+
+def test_a_failed_connector_restore_stops_the_uninstall(tmp_path):
+    """Complete-Restore on a fake process (never an elevated one)."""
+    (tmp_path / "ok.json").write_text('{"ok": true, "message": "Connector restored."}')
+    (tmp_path / "bad.json").write_text('{"ok": false, "message": "access denied"}')
+    out = tmp_path / "outcomes.json"
+    result = dot_source(
+        tmp_path,
+        ". $env:T_UNINSTALL @u;"
+        "function New-FakeProcess([bool]$Ends) { $p = New-Object PSObject;"
+        "  $p | Add-Member -MemberType NoteProperty -Name Ends -Value $Ends;"
+        "  $p | Add-Member -MemberType ScriptMethod -Name WaitForExit -Value { param($ms) $this.Ends };"
+        "  return $p };"
+        "$outcomes = [ordered]@{};"
+        "foreach ($case in @(@('ok', $true), @('bad', $true), @('missing', $true), @('slow', $false))) {"
+        "  $file = Join-Path $env:T_DIR ($case[0] + '.json');"
+        "  try { Complete-Restore (New-FakeProcess $case[1]) $file *> $null; $outcomes[$case[0]] = 'went on' }"
+        "  catch { $outcomes[$case[0]] = $_.Exception.Message } };"
+        "[IO.File]::WriteAllText($env:T_OUT, ($outcomes | ConvertTo-Json), [Text.Encoding]::UTF8)",
+        dir=tmp_path, out=out)
+    assert result.returncode == 0, result.out
+    outcomes = json.loads(out.read_text(encoding="utf-8-sig"))
+    assert outcomes["ok"] == "went on"
+    assert outcomes["bad"] == ("D-BOX's connector could not be put back (access denied), "
+                               "so nothing was removed.")
+    assert "without a result, so nothing was removed" in outcomes["missing"]
+    assert "took more than 120 seconds, so nothing was removed" in outcomes["slow"]
 
 
 def test_shortcuts_start_the_launcher_and_the_uninstaller(tmp_path):
@@ -435,6 +562,7 @@ def test_install_again_repairs_without_downloading_python(installed, release_zip
     (home / "data" / "keep.txt").write_text("mine", encoding="utf8")
     stale = home / "app" / f"{VERSION}.partial"
     (stale / "junk").mkdir(parents=True)
+    (home / "app" / "0.0.9" / "shaker").mkdir(parents=True)          # the version before
     (home / "app" / VERSION / "shaker" / "__init__.py").unlink()     # damaged install
     unpacked = tmp_path / "unpacked"                 # a folder with GitHub's top folder
     with zipfile.ZipFile(release_zip) as z:
@@ -450,7 +578,23 @@ def test_install_again_repairs_without_downloading_python(installed, release_zip
     assert not stale.exists()
     assert (home / "app" / VERSION / "shaker" / "__init__.py").is_file()
     assert (home / "app" / "current.txt").read_text(encoding="utf8") == VERSION
+    assert set(names(home / "app")) == {VERSION, "0.0.9", "current.txt"}    # previous kept
     assert "D-BOX HaptiSync Center is not installed" in result.out
+
+
+@pytest.mark.slow
+def test_repair_that_cannot_swap_folders_keeps_the_current_version(installed, release_zip):
+    home = installed.home
+    current = home / "app" / VERSION
+    with open(current / "shaker" / "__init__.py", "rb"):     # holds the folder in place
+        result = install(home, release_zip)
+    assert result.returncode == 1, result.out
+    assert "Could not rename" in result.last and result.last.endswith(RETRY)
+    assert (home / "app" / "current.txt").read_text(encoding="utf8") == VERSION
+    assert (current / "shaker" / "__init__.py").is_file()
+    assert (current / "shaker" / "requirements.txt").is_file()
+    assert not (home / "app" / f"{VERSION}.partial").exists()
+    assert not (home / "app" / f"{VERSION}.old").exists()
 
 
 @pytest.mark.slow
