@@ -123,8 +123,8 @@ class App:
                 bound = server.add_insecure_port(addr)
             else:
                 if not cert.exists() or not key.exists():
-                    self.game_error = ("No certificate yet. Run "
-                                       "“sh scripts/make_cert.sh” once, then restart.")
+                    self.game_error = ("No certificate: the app could not create "
+                                       f"one in {cert.parent}")
                     return False
                 bound = server.add_secure_port(
                     addr, scserver.build_credentials(cert, key))

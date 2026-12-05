@@ -2,3 +2,6 @@ numpy>=2.0
 sounddevice>=0.5
 pystray>=0.19
 pillow>=10
+grpcio>=1.60
+protobuf>=4.25
+cryptography>=42

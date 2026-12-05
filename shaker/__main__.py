@@ -18,6 +18,7 @@ import webbrowser
 
 from . import __version__
 from .app import App
+from .cert import ensure_cert
 from .home import CODE_ROOT, data_dir, migrate_legacy
 from .web import serve
 
@@ -80,6 +81,12 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     first_run = not (root / "shaker.json").exists()
+    if not args.plaintext:
+        try:
+            if ensure_cert(root / "certs"):
+                log.info("created the TLS certificate in %s", root / "certs")
+        except OSError as e:
+            log.error("could not create the TLS certificate: %s", e)
     app = App(root)
     if not app.start_game_server(args.port, plaintext=args.plaintext):
         log.error("%s", app.game_error)   # the page shows this too; keep running
