@@ -13,7 +13,7 @@ replays of real sessions at the desk.
 
 ## Goals
 
-Eight independent A/B switches, all starting on A:
+Nine independent A/B switches, all starting on A:
 
 Feel:
 1. **Hit rumble**: a burst of hits becomes one building rumble instead of a stream of thuds.
@@ -27,6 +27,8 @@ Clarity (added for the muddiness concern):
 7. **Calmer sustained fire**: the first shots of a burst punch; a long burst settles to a lighter, evenly spaced patter.
 8. **Fewer things at once**: when more continuous effects are playing than you allow (3 by default), the ones that
    matter most keep playing, judged by your order and by how strongly each is playing.
+9. **Steady ducking**: hits push the hums down without pumping, and the hums come straight back;
+   your own guns barely push them at all.
 
 Also, outside the A/B box: **updates in one place** (the check, the result and the
 Update now button together at the top of the page).
@@ -72,6 +74,13 @@ cover those).
   only. The fourth hum comes and goes about every two seconds in a dogfight,
   so a silenced hum must glide out and back, not switch; a 1.5x margin for
   hums already playing cut the back-and-forth by about 40%.
+- The same session through the real engine showed what today's ducking does
+  (the owner's ducking is 0.65). Hits taken alone pushed the hums down to
+  about 54% two to four times a second: pulses. Firing the ship's own guns
+  (128 s of the session) held every hum, G-force and maneuvering included,
+  down to about 35%, swinging between about 35% and 73% within each second.
+  In other words, shooting removes most of the flight feel, and a stream of
+  hits pumps it.
 
 ## Approaches
 
@@ -128,6 +137,22 @@ the next audio block or event, like the faders.
    the Hits taken row's place. `level` is how hard the game drives the
    effect, not the fader, so turning a fader down doesn't change priority.
 
+9. **Steady ducking** (engine): how far a thud pushes the hums depends on
+   what it is: explosions, impacts and hits taken push by the full Ducking
+   setting; ship guns and hand-held weapons by 30% of it. The push holds for
+   0.15 s after the latest thud, then releases over 0.15 s, so a burst gives
+   one steady dip instead of a dip per thud, and the hums are back to full
+   about 0.3 s after the last one. (Today: every thud pushes by the full
+   amount and releases over 0.18 s at once, which is what pumps.)
+
+### How thuds and hums hand over
+
+Thuds never take a hum's place: the cap in switch 8 counts hums only, so a
+missile hit during a hard turn does not silence G-force. The only way a thud
+moves a hum is ducking, which switch 9 makes steady and quick to recover.
+When a hum does lose its place to another hum, it glides out and back over
+about 0.4 s, never steps.
+
 ### Priority order
 
 The order is the order of the rows in each section of the control page (In a
@@ -159,6 +184,9 @@ daily-check switch stays in the App section.
 - Priority: a test that a saved order changes which hum is silenced, that a
   strong low hum beats a faint high one, that the 1.5x margin holds a place,
   and that a silenced hum glides rather than steps.
+- Ducking: a burst of thuds 0.1 s apart gives one steady dip (no swing above
+  a small ripple), gun kicks dip the hums by at most 30% of the setting, and
+  the hums are back within 0.35 s of the last thud.
 
 ### Trying it
 
