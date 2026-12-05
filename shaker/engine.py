@@ -87,10 +87,11 @@ HITS: dict[str, list[tuple[float, float, float, float, float, float]]] = {
 _FADER = {"rumble": "hit_taken"}
 LEVELS = tuple(k for k, v in EFFECTS.items() if v["kind"] == "level") + ("rumble",)
 
-# Switch fewer_at_once: at most settings["hum_cap"] hums play together. A hum
-# competes once its level is above HUM_THRESH; its score is the level, less for
-# each place the owner ranks it down (PLACE_WEIGHT per place), more for one
-# already kept (KEEP_MARGIN). The rest glide out over CAP_GLIDE seconds.
+# Switch fewer_at_once: at most settings["hum_cap"] hums of each section play
+# together (a hum under test always plays). A hum competes once its level is
+# above HUM_THRESH; its score is the level, less for each place the owner
+# ranks it down (PLACE_WEIGHT per place), more for one already kept
+# (KEEP_MARGIN). The rest glide out over CAP_GLIDE seconds.
 HUM_THRESH = 0.1
 PLACE_WEIGHT = 0.75
 KEEP_MARGIN = 1.5

@@ -100,6 +100,14 @@ class ShipEffects:
             # ends the flight still gets its thump.
             if self._over <= SPIKE_FRAMES and self._sudden:
                 self.jolted(now)
+                fb = self.s.get("feel_b")
+                if isinstance(fb, dict) and fb.get("steady_ducking"):
+                    # Switch steady_ducking: a crash that ends the flight
+                    # leaves nothing to hum.
+                    for k in ("thrust", "speed", "maneuver", "gforce", "idle", "quantum",
+                              "wormhole", "vtol", "turret", "rumble"):
+                        eng.set_level(k, 0.0)
+                    self._rumble_end = -1e9
             self._release_boom(now)
             self._over = 0
 

@@ -138,7 +138,8 @@ DEFAULTS: dict[str, Any] = {
     "tone_level": 0.60,      # strength of the tuning tone and sweep, before master
     "tone_pulsed": False,    # tuning tone as a train of thumps instead of steady
     "feel_b": {k: False for k in FEEL},   # live A/B switches: off is A, on is B
-    "hum_cap": 3,            # most continuous effects at once, with "fewer_at_once" on
+    "hum_cap": 3,            # most continuous effects per section with "fewer_at_once" on
+                             # (a hum under test always plays)
     "order": copy.deepcopy(DEFAULT_ORDER),
     "effects": {k: {"gain": v["gain"], "on": v.get("on", True)} for k, v in EFFECTS.items()},
     # What counts as "full strength" for each telemetry signal. These are
