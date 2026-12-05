@@ -19,6 +19,8 @@ Endpoints:
                                                   one Windows prompt (starts a job)
     POST /api/update/check                      look for a newer release now
     POST /api/update/apply                      install it and restart
+    POST /api/startup {"on": bool}              start with Windows, or not
+    POST /api/quit                              stop the app and end the process
     POST /api/reload                            load effect code and settings
                                                   again, keeping the game link
 
@@ -36,6 +38,7 @@ import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any
 
+from . import startup as startup_mod
 from .app import App
 
 log = logging.getLogger("shaker.web")
@@ -175,6 +178,20 @@ def make_handler(app: App, loopback_only: bool):
             if path == "/api/update/apply":
                 error = app.start_update()
                 return self._json({"ok": error is None, "error": error})
+            if path == "/api/startup":
+                try:
+                    startup_mod.set_enabled(bool(body.get("on")))
+                except Exception as e:
+                    log.exception("could not change start with Windows")
+                    return self._json({"ok": False, "error": f"{type(e).__name__}: {e}",
+                                       "startup": startup_mod.is_enabled()})
+                return self._json({"ok": True, "startup": startup_mod.is_enabled()})
+            if path == "/api/quit":
+                # Reply first; the timer then ends the app, which closes this server.
+                timer = threading.Timer(0.3, app.request_quit)
+                timer.daemon = True
+                timer.start()
+                return self._json({"ok": True})
             if path == "/api/reload":
                 error = app.reload()
                 return self._json({"ok": error is None, "error": error})

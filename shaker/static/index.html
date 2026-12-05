@@ -329,6 +329,13 @@
       <button id="updates-now">Check now</button>
       <span class="note-line" id="updates-note" role="status"></span>
     </div>
+    <div class="bar">
+      <button id="startup-toggle" aria-pressed="false" hidden>Start SC Shaker with Windows: Off</button>
+      <button id="export-settings">Export settings</button>
+      <button id="import-settings">Import settings</button>
+      <input type="file" id="import-file" accept=".json,application/json" hidden>
+      <span class="note-line" id="settings-note" role="status"></span>
+    </div>
   </section>
 </main>
 
@@ -873,6 +880,7 @@ function paintChecks(data) {
   else if (message) kids.push(el("p", { className: "note-line" }, message));
   $("#check-items").replaceChildren(...kids);
   paintUpdate(data.update);
+  paintStartup(data.startup);
   checksEl.hidden = false;
 }
 let updating = false;
@@ -933,6 +941,71 @@ $("#updates-now").onclick = async () => {
     pollChecks();
   } catch (e) {
     note.textContent = "This copy of the app cannot check for updates. Restart it and try again.";
+  }
+};
+const startupBtn = $("#startup-toggle");
+let startupHeld = 0;
+function paintStartupButton(on) {
+  startupBtn.setAttribute("aria-pressed", String(on));
+  startupBtn.textContent = "Start SC Shaker with Windows: " + (on ? "On" : "Off");
+}
+function paintStartup(on) {
+  if (on === undefined) { startupBtn.hidden = true; return; }      // an older app
+  startupBtn.hidden = false;
+  if (Date.now() - startupHeld > 2500) paintStartupButton(on);
+}
+startupBtn.onclick = async () => {
+  const on = startupBtn.getAttribute("aria-pressed") !== "true";
+  paintStartupButton(on);
+  startupHeld = Date.now();
+  const note = $("#settings-note");
+  note.textContent = "";
+  try {
+    const r = await post("/api/startup", { on });
+    const body = await r.json();
+    if (!r.ok || !body.ok) throw new Error(body.error || r.status);
+  } catch (e) {
+    startupHeld = 0;
+    note.textContent = "Could not change that: " + e.message;
+    pollChecks();
+  }
+};
+$("#export-settings").onclick = () => {
+  if (!state) return;
+  const blob = new Blob([JSON.stringify(state.settings, null, 2) + "\n"], { type: "application/json" });
+  const link = el("a", { href: URL.createObjectURL(blob), download: "shaker.json" });
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+  $("#settings-note").textContent = "Saved shaker.json to your Downloads folder.";
+};
+$("#import-settings").onclick = () => $("#import-file").click();
+$("#import-file").onchange = async (ev) => {
+  const file = ev.target.files[0];
+  ev.target.value = "";                 // the same file can be chosen again
+  if (!file) return;
+  const note = $("#settings-note");
+  const bad = "That file is not a SC Shaker settings file";
+  let data;
+  try {
+    data = JSON.parse(await file.text());
+  } catch (e) {
+    note.textContent = bad;
+    return;
+  }
+  const known = state ? Object.keys(state.settings) : [];
+  if (!data || typeof data !== "object" || Array.isArray(data)
+      || !Object.keys(data).some((k) => known.includes(k))) {
+    note.textContent = bad;
+    return;
+  }
+  try {
+    const r = await post("/api/settings", data);
+    if (!r.ok) throw new Error(r.status);
+    note.textContent = "Settings imported";
+  } catch (e) {
+    note.textContent = "Could not import: the app did not accept the file.";
   }
 };
 const ISSUE_URL = "https://github.com/poxin13/sc-shaker/issues/new?template=bug_report.md";

@@ -32,6 +32,7 @@ from . import engine as engine_mod
 from . import gamecheck as gamecheck_mod
 from . import report as report_mod
 from . import settings as settings_mod
+from . import startup as startup_mod
 from . import telemetry as telemetry_mod
 from . import updates as updates_mod
 from .home import data_dir, install_kind
@@ -186,7 +187,8 @@ class App:
             game_running=watch["running"], app_started=self.started_wall,
             last_dbox=watch["last_dbox"], last_event=last_event, channel=channel))
         return {"checks": items, "ok": all(c["state"] != "fail" for c in items),
-                "setup": self.setup_job.state(), "update": self.update_info()}
+                "setup": self.setup_job.state(), "update": self.update_info(),
+                "startup": startup_mod.is_enabled()}
 
     # -- updates -------------------------------------------------------------
 
