@@ -141,6 +141,13 @@
   .check b { font-weight: 600; }
   .check p { margin: 2px 0 0; color: var(--dim); font-size: 14px; max-width: 62ch; }
   .checks .note-line { margin: 10px 0 0; min-height: 0; }
+  .report-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 12px; }
+  .report-bar .note-line { margin: 0; min-height: 0; }
+  .report-bar a { color: var(--amber); }
+  #report-text { display: block; width: 100%; box-sizing: border-box; height: 12em; margin-top: 10px;
+    padding: 8px; background: var(--well); color: var(--dim); border: 1px solid var(--rule);
+    border-radius: 4px; font: 12px/1.4 ui-monospace, Consolas, monospace; }
+  #report-text[hidden] { display: none; }
 
   /* ---- tuning: the band strip, with the tone slider lined up under it ---- */
   /* 6px is half the slider thumb: the strip and the tick labels are inset by
@@ -217,7 +224,14 @@
     <button id="mute" class="danger" aria-pressed="false">Mute</button>
   </header>
 
-  <div class="checks" id="checks" hidden></div>
+  <div class="checks" id="checks" hidden>
+    <div id="check-items"></div>
+    <div class="report-bar">
+      <button id="copy-report">Copy report</button>
+      <span class="note-line" id="report-note" role="status"></span>
+    </div>
+    <textarea id="report-text" readonly hidden aria-label="Report to paste into a bug report"></textarea>
+  </div>
 
   <div class="trace" id="trace">
     <canvas id="scope" aria-label="Live trace of the signal sent to the shaker"></canvas>
@@ -838,9 +852,40 @@ function paintChecks(data) {
   }
   if (waiting) kids.push(el("p", { className: "note-line" }, "Waiting for you to accept the Windows prompt…"));
   else if (message) kids.push(el("p", { className: "note-line" }, message));
-  checksEl.replaceChildren(...kids);
+  $("#check-items").replaceChildren(...kids);
   checksEl.hidden = false;
 }
+const ISSUE_URL = "https://github.com/poxin13/sc-shaker/issues/new?template=bug_report.md";
+async function copyReport() {
+  const note = $("#report-note"), box = $("#report-text");
+  note.replaceChildren("Collecting…");
+  let text;
+  try {
+    const r = await fetch("/api/report", { cache: "no-store" });
+    if (r.status === 404) {
+      note.replaceChildren("This copy of the app is older than the report. Restart SC Shaker, then try again.");
+      return;
+    }
+    if (!r.ok) throw new Error(r.status);
+    text = (await r.json()).text;
+  } catch (e) {
+    note.replaceChildren("Could not build the report.");
+    return;
+  }
+  box.value = text;
+  box.hidden = false;
+  let copied = false;
+  try {
+    await navigator.clipboard.writeText(text);
+    copied = true;
+  } catch (e) {
+    box.select();
+    try { copied = document.execCommand("copy"); } catch (e2) { copied = false; }
+  }
+  const link = el("a", { href: ISSUE_URL, target: "_blank", rel: "noopener" }, "new GitHub issue");
+  note.replaceChildren(copied ? "Copied. Paste it into a " : "Select the text below, copy it and paste it into a ", link, ".");
+}
+$("#copy-report").onclick = copyReport;
 async function pollChecks() {
   try {
     const r = await fetch("/api/checks", { cache: "no-store" });

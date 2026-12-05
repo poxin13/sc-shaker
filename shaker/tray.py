@@ -11,6 +11,7 @@ console, exactly as before.
 from __future__ import annotations
 
 import logging
+import subprocess
 import threading
 import webbrowser
 from typing import Any, Callable
@@ -81,6 +82,21 @@ def run_tray(app: App, url: str, on_quit: Callable[[], None]) -> bool:
         except Exception:
             pass
 
+    def copy_report(icon: Any, _item: Any = None) -> None:
+        try:
+            # clip.exe reads UTF-16 when it starts with a byte-order mark;
+            # CREATE_NO_WINDOW stops a console flashing under pythonw.
+            subprocess.run(["clip"], input=app.report().encode("utf-16"),
+                           creationflags=0x08000000, check=True)
+            message = "Report copied. Paste it into your GitHub issue."
+        except Exception:
+            log.exception("could not copy the report")
+            message = "Could not copy the report. Use the button on the control page."
+        try:
+            icon.notify(message, "SC Shaker")
+        except Exception:
+            pass
+
     def quit_app(icon: Any, _item: Any = None) -> None:
         stop.set()
         icon.stop()
@@ -88,6 +104,7 @@ def run_tray(app: App, url: str, on_quit: Callable[[], None]) -> bool:
     menu = pystray.Menu(
         pystray.MenuItem("Open control page", open_page, default=True),
         pystray.MenuItem(game_line, None, enabled=False),
+        pystray.MenuItem("Copy report for a bug report", copy_report),
         pystray.Menu.SEPARATOR,
         pystray.MenuItem("Mute", toggle_mute,
                          checked=lambda _item: bool(app.settings.data["muted"])),

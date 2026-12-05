@@ -28,6 +28,7 @@ from . import checks as checks_mod
 from . import connector as connector_mod
 from . import engine as engine_mod
 from . import gamecheck as gamecheck_mod
+from . import report as report_mod
 from . import settings as settings_mod
 from . import telemetry as telemetry_mod
 from .home import data_dir
@@ -177,6 +178,10 @@ class App:
             last_dbox=watch["last_dbox"], last_event=last_event, channel=channel))
         return {"checks": items, "ok": all(c["state"] != "fail" for c in items),
                 "setup": self.setup_job.state()}
+
+    def report(self) -> str:
+        """A scrubbed Markdown report for a bug report."""
+        return report_mod.build_report(report_mod.collect_facts(self))
 
     def start(self) -> None:
         self.audio.start()
