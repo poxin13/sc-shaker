@@ -11,7 +11,7 @@ import os
 
 import pytest
 
-from tests.rig import CLIPS_DIR, CLIP_NAMES, replay
+from rig import CLIPS_DIR, CLIP_NAMES, replay
 
 BASELINE_PATH = CLIPS_DIR / "baseline.json"
 

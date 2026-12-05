@@ -21,7 +21,7 @@ def test_eva_then_seat_then_stand_does_not_land(rig):
     rig.send(actor(off_ground=1, vz=-5.0, mode=2, zero_g=1))
     for _ in range(10):
         rig.send(ship_frame())
-        rig.send(actor(off_ground=0, vz=0.0))
+        rig.send(actor(off_ground=0, vz=-5.0))       # a touchdown, but seated
     rig.wait(2.0)
     rig.send(actor(off_ground=0))
     assert rig.engine.fired("landing") == []

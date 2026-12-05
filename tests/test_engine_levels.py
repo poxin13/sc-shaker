@@ -171,6 +171,23 @@ def test_no_click_on_level_jump(clock, jumping, steady):
     assert np.max(np.abs(np.diff(x))) < 0.05
 
 
+def test_a_level_fades_when_its_telemetry_stops(clock):
+    """The turret's events stop when you leave the seat, and nothing sets its
+    level back to zero: it fades by itself once it is STALE_AFTER old, while a
+    level that is refreshed every block keeps playing."""
+    def rms(x):
+        return float(np.sqrt(np.mean(x ** 2)))
+
+    kept = run(clock, engine.Engine(owner_settings(), SR), {"turret": 1.0}, 1.5)
+    assert rms(kept[-int(0.2 * SR):]) > 0.1
+
+    once = engine.Engine(owner_settings(), SR)
+    once.set_level("turret", 1.0)
+    x = run(clock, once, {}, 1.5)                   # stale after 0.35 s, then the fade
+    assert rms(x[int(0.15 * SR):int(0.3 * SR)]) > 0.1
+    assert not x[-int(0.2 * SR):].any()
+
+
 def test_each_meter_shows_its_own_effect(clock):
     e = engine.Engine(owner_settings(), SR)
     run(clock, e, {"speed": 0.8, "thrust": 0.8}, 1.0)
