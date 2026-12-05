@@ -273,3 +273,17 @@ def test_the_margin_holds_a_place(clock):
     assert e._cap_gain["maneuver"] < 0.05       # 0.2 x 0.5625 < 0.100 x 1.5
     run(clock, e, {"gforce": 0.8, "maneuver": 0.3, "thrust": 0.8, "speed": 1.0}, 1.0)
     assert e._cap_gain["maneuver"] > 0.95
+
+
+def test_each_section_keeps_its_own_hums(clock):
+    e = _capped(clock, dict(FOUR, eva=0.8))
+    assert e._cap_gain["eva"] == 1.0
+    assert sum(e._cap_gain[k] < 0.05 for k in FOUR) == 1
+
+
+def test_a_hum_under_test_always_plays(clock):
+    s = owner_settings(); s["feel_b"] = {"fewer_at_once": True}
+    e = engine.Engine(s, SR)
+    e.test("speed")
+    run(clock, e, FOUR, 1.0)
+    assert e._cap_gain["speed"] == 1.0

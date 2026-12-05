@@ -466,22 +466,28 @@ class Engine:
                 cap = int(s.get("hum_cap", DEFAULT_HUM_CAP))
             except (TypeError, ValueError):
                 cap = DEFAULT_HUM_CAP
-            live = [k for k in LEVELS if self._level[k] > HUM_THRESH]
-            if len(live) > cap:
-                place: dict[str, int] = {}
-                for group in {EFFECTS[_FADER.get(k, k)]["group"] for k in LEVELS}:
-                    hums = [("rumble" if m == "hit_taken" else m)
-                            for m in effect_order(s, group)
-                            if m == "hit_taken" or m in LEVELS]
-                    place.update((m, i) for i, m in enumerate(hums))
-                kept = self._kept
-                live.sort(key=lambda k: self._level[k] * PLACE_WEIGHT ** place[k]
-                          * (KEEP_MARGIN if k in kept else 1.0), reverse=True)
-                self._kept = set(live[:cap])
-                competing = set(live)
-            else:
-                self._kept = set(live)
-                competing = ()
+            # Each section keeps up to `cap` hums of its own; a hum being tried
+            # (engine.test) is left out, so it always plays.
+            sections: dict[str, list[str]] = {}
+            for k in LEVELS:
+                if self._level[k] > HUM_THRESH and now >= self._test_until[k]:
+                    sections.setdefault(EFFECTS[_FADER.get(k, k)]["group"], []).append(k)
+            kept_now: set[str] = set()
+            competing: set[str] = set()
+            for group, live in sections.items():
+                if len(live) > cap:
+                    place = {("rumble" if m == "hit_taken" else m): i
+                             for i, m in enumerate(
+                                 m for m in effect_order(s, group)
+                                 if m == "hit_taken" or m in LEVELS)}
+                    live.sort(key=lambda k: (-self._level[k] * PLACE_WEIGHT ** place[k]
+                                             * (KEEP_MARGIN if k in self._kept else 1.0),
+                                             place[k]))
+                    kept_now.update(live[:cap])
+                    competing.update(live)
+                else:
+                    kept_now.update(live)
+            self._kept = kept_now
             step = block / CAP_GLIDE
             for k in LEVELS:
                 goal = 0.0 if k in competing and k not in self._kept else 1.0
