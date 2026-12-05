@@ -99,6 +99,21 @@ def test_a_crash_that_ends_the_flight_stops_the_hums(rig):
     assert rig.engine.level_at("thrust", rig.t) == 0.0 and rig.engine.level_at("speed", rig.t) == 0.0
 
 
+def test_a_crash_that_ends_the_flight_stops_every_ship_hum(rig, monkeypatch):
+    # The list comes from the engine's levels, so a new ship hum stops too.
+    monkeypatch.setitem(engine.EFFECTS, "rover", {"kind": "level", "gain": 0.3, "group": "ship",
+                                                  "label": "Rover"})
+    monkeypatch.setattr(engine, "LEVELS", engine.LEVELS + ("rover",))
+    _on(rig, "steady_ducking")
+    for _ in range(10):
+        rig.send(ship_frame(demand=50.0, speed=200.0))
+    rig.send(ship_frame(demand=50.0, actual=5000.0, speed=200.0))
+    rig.send({"sc.actor.heart_rate": 70.0}, dt=0.1)
+    stopped = {k for k, calls in rig.engine.levels.items() if calls[-1] == (rig.t, 0.0)}
+    assert stopped == {"thrust", "speed", "maneuver", "gforce", "idle", "quantum", "wormhole",
+                       "vtol", "turret", "rumble", "rover"}       # not EVA thrusters
+
+
 def test_a_crash_leaves_the_hums_alone_with_the_switch_off(rig):
     for _ in range(10):
         rig.send(ship_frame(demand=50.0, speed=200.0))

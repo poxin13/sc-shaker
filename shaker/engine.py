@@ -87,6 +87,18 @@ HITS: dict[str, list[tuple[float, float, float, float, float, float]]] = {
 _FADER = {"rumble": "hit_taken"}
 LEVELS = tuple(k for k, v in EFFECTS.items() if v["kind"] == "level") + ("rumble",)
 
+
+def section_of(level: str) -> str:
+    """The section (EFFECTS group) a continuous level sits in; the hit rumble
+    sits with Hits taken."""
+    return EFFECTS[_FADER.get(level, level)]["group"]
+
+
+def hums(section: str) -> tuple[str, ...]:
+    """The continuous levels of a section, in LEVELS order (the ship's include
+    the hit rumble)."""
+    return tuple(k for k in LEVELS if section_of(k) == section)
+
 # Switch fewer_at_once: at most settings["hum_cap"] hums of each section play
 # together (a hum under test always plays). A hum competes once its level is
 # above HUM_THRESH; its score is the level, less for each place the owner
@@ -486,7 +498,7 @@ class Engine:
             for k in LEVELS:
                 if (self._level[k] > HUM_THRESH and now >= self._test_until[k]
                         and self._gain(k) > 0.0):
-                    sections.setdefault(EFFECTS[_FADER.get(k, k)]["group"], []).append(k)
+                    sections.setdefault(section_of(k), []).append(k)
             kept_now: set[str] = set()
             competing: set[str] = set()
             for group, live in sections.items():
@@ -495,9 +507,11 @@ class Engine:
                              for i, m in enumerate(
                                  m for m in effect_order(s, group)
                                  if m == "hit_taken" or m in LEVELS)}
-                    live.sort(key=lambda k: (-self._level[k] * PLACE_WEIGHT ** place[k]
-                                             * (KEEP_MARGIN if k in self._kept else 1.0),
-                                             place[k]))
+                    last = len(place)           # a hum the order lacks ranks last
+                    live.sort(key=lambda k: (
+                        -self._level[k] * PLACE_WEIGHT ** place.get(k, last)
+                        * (KEEP_MARGIN if k in self._kept else 1.0),
+                        place.get(k, last)))
                     kept_now.update(live[:cap])
                     competing.update(live)
                 else:

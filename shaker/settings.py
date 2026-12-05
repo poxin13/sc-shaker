@@ -109,7 +109,9 @@ def effect_order(settings: dict[str, Any], group: str) -> list[str]:
     """The saved priority order of a section, complete and without strangers.
 
     Unknown ids and repeats are dropped; ids the saved list lacks follow in the
-    default order. An unknown section gives an empty list.
+    default order, and any the default order lacks too (a new effect, or a
+    section without one) come last, in EFFECTS order. A section with no
+    effects gives an empty list.
     """
     saved = (settings.get("order") or {}).get(group)
     members = {k for k, v in EFFECTS.items() if v["group"] == group}
@@ -118,6 +120,7 @@ def effect_order(settings: dict[str, Any], group: str) -> list[str]:
         if isinstance(k, str) and k in members and k not in out:
             out.append(k)
     out += [k for k in DEFAULT_ORDER.get(group, []) if k not in out]
+    out += [k for k in EFFECTS if k in members and k not in out]
     return out
 
 

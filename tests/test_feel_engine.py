@@ -321,6 +321,33 @@ def test_a_hum_under_test_always_plays(clock):
     assert e._cap_gain["speed"] == 1.0
 
 
+def _new_hums(monkeypatch, group, names=("rover", "rover_tyres")):
+    """Two new level effects in `group`, with no DEFAULT_ORDER entry."""
+    for k in names:
+        monkeypatch.setitem(engine.EFFECTS, k, {"kind": "level", "gain": 0.3, "group": group,
+                                                "label": k})
+        monkeypatch.setitem(engine.LEVEL_PITCH, k, (30.0, 6.0))
+    monkeypatch.setattr(engine, "LEVELS", engine.LEVELS + names)
+    s = owner_settings(); s["feel_b"] = {"fewer_at_once": True}; s["hum_cap"] = 1
+    for k in names:
+        s["effects"][k] = {"gain": 0.5, "on": True}
+    return s
+
+
+@pytest.mark.parametrize("group, kept", [("ship", 1), ("ground", 2)])
+def test_a_hum_without_a_default_place_is_capped(clock, monkeypatch, group, kept):
+    e = engine.Engine(_new_hums(monkeypatch, group), SR)
+    x = run(clock, e, {"thrust": 0.8, "rover": 0.8, "rover_tyres": 0.8}, 1.0)
+    assert np.abs(x).max() > 0.05
+    assert sum(e._cap_gain[k] > 0.95 for k in ("thrust", "rover", "rover_tyres")) == kept
+
+
+def test_a_hum_missing_from_the_order_does_not_stop_the_sound(clock, monkeypatch):
+    monkeypatch.setattr(engine, "effect_order", lambda s, group: [])
+    e = _capped(clock, FOUR)                 # four hums, a cap of 3, and no places at all
+    assert sum(e._cap_gain[k] > 0.95 for k in FOUR) == 3
+
+
 @pytest.mark.parametrize("hum, row", [("idle", "idle"), ("rumble", "hit_taken")])
 def test_a_switched_off_hum_takes_no_place(clock, hum, row):
     # Engine idle starts switched off, yet its level is 1.0 whenever the ship

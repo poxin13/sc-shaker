@@ -7,7 +7,7 @@ import collections
 import math
 from typing import Any
 
-from .engine import Engine
+from .engine import Engine, hums
 from .signals import VECTOR_ENDS, mag, num, unit
 
 JOLT_GAP = 0.6           # s; one thump per collision, however long it scrapes
@@ -104,8 +104,7 @@ class ShipEffects:
                 if isinstance(fb, dict) and fb.get("steady_ducking"):
                     # Switch steady_ducking: a crash that ends the flight
                     # leaves nothing to hum.
-                    for k in ("thrust", "speed", "maneuver", "gforce", "idle", "quantum",
-                              "wormhole", "vtol", "turret", "rumble"):
+                    for k in hums("ship"):
                         eng.set_level(k, 0.0)
                     self._rumble_end = -1e9
             self._release_boom(now)

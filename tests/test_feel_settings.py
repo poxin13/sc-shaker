@@ -43,6 +43,18 @@ def test_effect_order_without_saved_order():
     assert effect_order({}, "moon") == []
 
 
+@pytest.mark.parametrize("group", ["ship", "ground"])
+def test_an_effect_without_a_default_place_comes_last(monkeypatch, group):
+    # A new level effect, in a section that exists or in one still to come.
+    monkeypatch.setitem(EFFECTS, "rover", {"kind": "level", "gain": 0.3, "group": group,
+                                           "label": "Rover"})
+    for saved in ({}, {"order": {group: ["rover"]}}):
+        order = effect_order(saved, group)
+        assert "rover" in order and len(order) == len(set(order))
+        assert set(order) == {k for k, v in EFFECTS.items() if v["group"] == group}
+    assert effect_order({}, group) == DEFAULT_ORDER.get(group, []) + ["rover"]
+
+
 def test_old_file_gets_the_new_keys(tmp_path):
     p = tmp_path / "shaker.json"
     p.write_text('{"master": 0.5}', encoding="utf8")
