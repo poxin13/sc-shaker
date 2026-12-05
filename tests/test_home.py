@@ -88,3 +88,36 @@ def test_migrate_survives_failed_move(tmp_path, monkeypatch):
     assert len(failed) == 1 and failed[0].startswith("shaker.log: ")
     assert (code / "shaker.log").read_text() == "held open"
     assert not (data / "shaker.log").exists()       # partial copy removed
+
+
+def test_migrate_directory_keeps_every_file_when_one_is_locked(tmp_path, monkeypatch):
+    import os
+    from pathlib import Path
+
+    code, data = tmp_path / "code", tmp_path / "data"
+    (code / "captures").mkdir(parents=True)
+    data.mkdir()
+    (code / "captures" / "free.jsonl").write_text("free")
+    (code / "captures" / "locked.jsonl").write_text("locked")
+
+    def no_rename(*a, **kw):                 # as across drives: force the copy path
+        raise OSError("cross-device")
+
+    real_unlink = Path.unlink
+
+    def unlink(self, *a, **kw):
+        if self.name == "locked.jsonl":
+            raise PermissionError("in use")
+        return real_unlink(self, *a, **kw)
+
+    monkeypatch.setattr(os, "replace", no_rename)
+    monkeypatch.setattr(Path, "unlink", unlink)
+    failed: list[str] = []
+    moved = migrate_legacy(code, data, failed)
+
+    assert moved == []
+    assert (data / "captures" / "free.jsonl").read_text() == "free"
+    assert (data / "captures" / "locked.jsonl").read_text() == "locked"
+    assert not (code / "captures" / "free.jsonl").exists()
+    assert (code / "captures" / "locked.jsonl").exists()
+    assert len(failed) == 1 and "locked.jsonl" in failed[0]

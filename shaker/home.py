@@ -42,14 +42,48 @@ def install_kind(code_root: Path = CODE_ROOT) -> str:
     return "folder"
 
 
+def _move_dir(src: Path, dst: Path) -> list[str]:
+    """Move a folder without ever deleting the only complete copy.
+
+    Renames when it can. Otherwise copies the tree, then removes source files
+    one at a time; a file that cannot be removed stays in `src`. Returns
+    "path: error" for each file left behind.
+    """
+    try:
+        os.replace(src, dst)
+        return []
+    except OSError:
+        pass
+    shutil.copytree(src, dst)
+    left: list[str] = []
+    for f in sorted(p for p in src.rglob("*") if p.is_file() or p.is_symlink()):
+        try:
+            f.unlink()
+        except OSError as e:
+            left.append(f"{f.relative_to(src.parent).as_posix()}: {e}")
+    for d in sorted((p for p in src.rglob("*") if p.is_dir()), reverse=True):
+        try:
+            d.rmdir()
+        except OSError:
+            pass
+    if not left:
+        try:
+            src.rmdir()
+        except OSError:
+            pass
+    return left
+
+
 def migrate_legacy(code_root: Path, data: Path,
                    failed: list[str] | None = None) -> list[str]:
     """Move settings, certificate, recordings and log from the code folder.
 
-    Does nothing when the data folder already has settings. Returns the names
-    moved. A move that fails (a file held open by an older copy still running)
-    is skipped, its partial copy removed so the next start retries, and
-    "name: error" is appended to `failed` if given.
+    Does nothing when the data folder already has settings, so once
+    data/shaker.json exists nothing is moved again. Returns the names moved.
+    Anything that cannot be moved (a file held open by an older copy still
+    running) stays in the code folder, and "name: error" is appended to
+    `failed` if given. Nothing is ever deleted unless a copy of it exists in
+    the data folder.
     """
     if (data / "shaker.json").exists():
         return []
@@ -59,14 +93,18 @@ def migrate_legacy(code_root: Path, data: Path,
         if not src.exists() or dst.exists():
             continue
         try:
-            shutil.move(str(src), str(dst))
+            if src.is_dir():
+                left = _move_dir(src, dst)
+                if left:
+                    if failed is not None:
+                        failed.extend(left)
+                    continue
+            else:
+                shutil.move(str(src), str(dst))
             moved.append(name)
         except OSError as e:
-            if src.exists() and dst.exists():
-                if dst.is_dir():
-                    shutil.rmtree(dst, ignore_errors=True)
-                else:
-                    dst.unlink(missing_ok=True)
+            if not src.is_dir() and src.exists() and dst.exists():
+                dst.unlink(missing_ok=True)      # partial copy of a file
             if failed is not None:
                 failed.append(f"{name}: {e}")
     return moved
