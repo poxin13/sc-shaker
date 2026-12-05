@@ -213,3 +213,10 @@ def test_a_switched_off_thud_does_not_cut_guns_or_count(clock):
     e.render(N)
     assert e._important_until == 0.0
     assert max(v.amp for v in e._voices if v.effect == "shipgun") == pytest.approx(0.75)
+
+
+def test_rumble_plays_under_the_hits_taken_fader(clock):
+    s = owner_settings(); e = engine.Engine(s, SR)
+    assert np.abs(run(clock, e, {"rumble": 0.8}, 1.0)).max() > 0.05
+    s["effects"]["hit_taken"]["on"] = False
+    assert np.abs(run(clock, engine.Engine(s, SR), {"rumble": 0.8}, 1.0)[SR // 2:]).max() < 1e-4

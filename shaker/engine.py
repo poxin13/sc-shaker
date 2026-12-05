@@ -82,7 +82,10 @@ HITS: dict[str, list[tuple[float, float, float, float, float, float]]] = {
     "quantum.exit": [(0.00, 60.0, 24.0, 0.120, 0.380, 1.00)], # dropping out
 }
 
-LEVELS = tuple(k for k, v in EFFECTS.items() if v["kind"] == "level")
+# "rumble" is an internal level (the hit rumble of the A/B switch hit_rumble):
+# not an effect of its own, it plays under the hits-taken fader.
+_FADER = {"rumble": "hit_taken"}
+LEVELS = tuple(k for k, v in EFFECTS.items() if v["kind"] == "level") + ("rumble",)
 
 # The pitch each continuous effect pulls the shared tone towards, written around
 # NOMINAL_CENTRE: (Hz at level 0, Hz more at level 1).
@@ -97,6 +100,7 @@ LEVEL_PITCH: dict[str, tuple[float, float]] = {
     "turret":   (40.0, 8.0),
     "eva":      (44.0, 6.0),
     "wormhole": (30.0, 8.0),
+    "rumble":   (30.0, 6.0),      # the hit rumble
 }
 PITCHED_BY_SIZE = ("hit_taken", "explosion", "impact")   # feel switch size_pitch
 STEADY_SWELL = math.sqrt(0.55 ** 2 + 0.45 ** 2 / 2)   # RMS of the flutter, so steady is as loud
@@ -318,7 +322,7 @@ class Engine:
         return bool(fb.get(key)) if isinstance(fb, dict) else False
 
     def _gain(self, effect: str) -> float:
-        e = self.s["effects"][effect]
+        e = self.s["effects"][_FADER.get(effect, effect)]
         return float(e["gain"]) if e["on"] else 0.0
 
     def render(self, n: int) -> np.ndarray:
@@ -521,7 +525,8 @@ class Engine:
                 if swell is not None:
                     sig = sig * swell
                 cont += sig
-                peaks[k] = max(peaks[k], float(np.max(np.abs(sig))))
+                m = _FADER.get(k, k)
+                peaks[m] = max(peaks[m], float(np.max(np.abs(sig))))
 
         # ---- duck the rumble under hits ----
         if self._b("steady_ducking"):
