@@ -12,10 +12,6 @@ from shaker import engine
 from shaker.settings import DEFAULTS
 from shaker.telemetry import TelemetrySink
 
-# Switch names of the finished A/B test; settings no longer know them.
-FEEL = ("hit_rumble", "size_pitch", "g_drop", "steady_maneuver", "rough_thrust",
-        "cut_through", "calm_fire", "fewer_at_once", "steady_ducking")
-
 
 def test_a_leftover_hit_rumble_switch_does_nothing(monkeypatch):
     plain = replay("b_hits", monkeypatch)
@@ -51,7 +47,7 @@ def test_a_crash_that_ends_the_flight_stops_every_ship_hum(rig, monkeypatch):
     rig.send({"sc.actor.heart_rate": 70.0}, dt=0.1)
     stopped = {k for k, calls in rig.engine.levels.items() if calls[-1] == (rig.t, 0.0)}
     assert stopped == {"thrust", "speed", "maneuver", "gforce", "idle", "quantum", "wormhole",
-                       "vtol", "turret", "rumble", "rover"}       # not EVA thrusters
+                       "vtol", "turret", "rover"}       # not EVA thrusters
 
 
 def _explosion_grows(rig):
@@ -85,11 +81,11 @@ def test_a_top_up_carries_the_new_total_for_its_pitch(rig, effect, grow):
     assert p0 is None and top > 0.0 and p1 == pytest.approx(first + top)
 
 
-def render_clip(name, monkeypatch, feel_b):
+def render_clip(name, monkeypatch, **options):
     """Replay a clip through the real engine (4800 Hz, 48-sample blocks);
     returns the engine with `_limit_trace`, the limiter gain after each block."""
     settings = copy.deepcopy(DEFAULTS)
-    settings["feel_b"] = feel_b
+    settings.update(options)
     clock = [1000.0]
     monkeypatch.setattr(time, "monotonic", lambda: clock[0])
     e = engine.Engine(settings, 4800)
@@ -112,5 +108,5 @@ def render_clip(name, monkeypatch, feel_b):
 
 def test_busiest_clips_stay_under_the_limiter(monkeypatch):
     for name in ("g_burst", "b_hits"):
-        e = render_clip(name, monkeypatch, feel_b={k: True for k in FEEL})
+        e = render_clip(name, monkeypatch, hum_cap=3, cut_through=True)
         assert min(e._limit_trace) >= 0.98

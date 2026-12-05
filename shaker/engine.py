@@ -32,13 +32,12 @@ from typing import Any
 
 import numpy as np
 
-from .settings import EFFECTS, effect_order
+from .settings import DEFAULTS, EFFECTS, effect_order
 
 TWO_PI = 2.0 * math.pi
 ATTACK = 0.002          # s; softens the very first samples of a hit
 STALE_AFTER = 0.35      # s; a level with no fresh telemetry fades to silence
 LEVEL_TAU = 0.06        # s; smoothing of level changes
-DUCK_RELEASE = 0.18     # s; how quickly the rumble returns after a hit
 CEILING = 0.95          # the limiter holds peaks to this fraction of full scale
 LIMIT_RELEASE = 0.25    # s; how quickly the limiter lets go again
 NOMINAL_CENTRE = 40.0   # Hz; the effect pitches below are written around this
@@ -82,25 +81,22 @@ HITS: dict[str, list[tuple[float, float, float, float, float, float]]] = {
     "quantum.exit": [(0.00, 60.0, 24.0, 0.120, 0.380, 1.00)], # dropping out
 }
 
-# "rumble" is an internal level (the hit rumble of the A/B switch hit_rumble):
-# not an effect of its own, it plays under the hits-taken fader.
-_FADER = {"rumble": "hit_taken"}
-LEVELS = tuple(k for k, v in EFFECTS.items() if v["kind"] == "level") + ("rumble",)
+LEVELS = tuple(k for k, v in EFFECTS.items() if v["kind"] == "level")
 
 
 def section_of(level: str) -> str:
-    """The section (EFFECTS group) a continuous level sits in; the hit rumble
-    sits with Hits taken."""
-    return EFFECTS[_FADER.get(level, level)]["group"]
+    """The section (EFFECTS group) a continuous level sits in."""
+    return EFFECTS[level]["group"]
 
 
 def hums(section: str) -> tuple[str, ...]:
-    """The continuous levels of a section, in LEVELS order (the ship's include
-    the hit rumble)."""
+    """The continuous levels of a section, in LEVELS order."""
     return tuple(k for k in LEVELS if section_of(k) == section)
 
-# Switch fewer_at_once: at most settings["hum_cap"] hums of each section play
-# together (a hum under test always plays). A hum competes once its level is
+
+# The hum cap: with settings["hum_cap"] of 1 or more, at most that many hums of
+# each section play together (0 is off; a hum under test always plays). A hum
+# competes once its level is
 # above HUM_THRESH; its score is the level, less for each place the owner
 # ranks it down (PLACE_WEIGHT per place), more for one already kept
 # (KEEP_MARGIN). The rest glide out over CAP_GLIDE seconds.
@@ -108,7 +104,6 @@ HUM_THRESH = 0.1
 PLACE_WEIGHT = 0.75
 KEEP_MARGIN = 1.5
 CAP_GLIDE = 0.4
-DEFAULT_HUM_CAP = 3
 
 # The pitch each continuous effect pulls the shared tone towards, written around
 # NOMINAL_CENTRE: (Hz at level 0, Hz more at level 1).
@@ -123,26 +118,25 @@ LEVEL_PITCH: dict[str, tuple[float, float]] = {
     "turret":   (40.0, 8.0),
     "eva":      (44.0, 6.0),
     "wormhole": (30.0, 8.0),
-    "rumble":   (30.0, 6.0),      # the hit rumble
 }
-PITCHED_BY_SIZE = ("hit_taken", "explosion", "impact")   # feel switch size_pitch
+PITCHED_BY_SIZE = ("hit_taken", "explosion", "impact")   # option size_pitch
 STEADY_SWELL = math.sqrt(0.55 ** 2 + 0.45 ** 2 / 2)   # RMS of the flutter, so steady is as loud
 TURN_DEPTH_TIME = 0.1   # s; how long the maneuver flutter takes to fade in or out
 HARMONIC_FADE = 0.9     # the shared tone's 2nd harmonic fades out from this x band_high
 QUANTUM_DRIFT_HZ = 0.2  # how slowly the colour of the quantum hum drifts
 ROUGH_STEP = 0.125      # s; how often rough thrust picks a new pitch to wander to
-ROUGH_DEPTH = 2.0       # Hz; how far at full thrust (feel switch rough_thrust)
-G_DROP_PITCH = (32.0, -12.0)   # feel switch g_drop: G-force pulls the tone down
+ROUGH_DEPTH = 2.0       # Hz; how far at full thrust (option rough_thrust)
+G_DROP_PITCH = (32.0, -12.0)   # option g_drop: G-force pulls the tone down
 G_DROP_WEIGHT = 3.0
-# Feel switch steady_ducking: the rumble dips for the whole burst, not hit by hit.
+# The continuous effects dip for the whole burst, not hit by hit.
 DUCK_FULL = ("explosion", "impact", "hit_taken", "landing")   # these duck at full weight
 DUCK_LIGHT = 0.3        # every other one-shot ducks at this share of its level
 GUNS = ("shipgun", "weapon")   # your own guns: they dip by the gun_ducking setting instead
 DUCK_HOLD = 0.15        # s; the dip holds this long after a peak
 DUCK_HOLD_BURST = 0.45  # s; ... and this long inside a burst of thuds
 BURST_WINDOW = 0.6      # s; a thud this soon after another is part of a burst
-DUCK_RELEASE_B = 0.15   # s; how quickly the rumble returns once the hold is over
-# Feel switch cut_through: guns step back while these ring out.
+DUCK_RELEASE = 0.15     # s; how quickly the hums return once the hold is over
+# Option cut_through: guns step back while these ring out.
 IMPORTANT = ("hit_taken", "explosion", "impact")
 CUT_THROUGH_GUNS = GUNS
 CUT_THROUGH_SCALE = 0.3
@@ -219,7 +213,7 @@ class Engine:
         self._test_until = {k: 0.0 for k in LEVELS}
         self._level = {k: 0.0 for k in LEVELS}
         self._amp = {k: 0.0 for k in LEVELS}      # level x gain, last block
-        self._cap_gain = {k: 1.0 for k in LEVELS}  # fewer_at_once: 1 plays, 0 stepped aside
+        self._cap_gain = {k: 1.0 for k in LEVELS}  # hum cap: 1 plays, 0 stepped aside
         self._kept: set[str] = set()              # the hums holding a place under the cap
 
         # The one tone they all play on (see _synth), and how each one sounds.
@@ -227,7 +221,7 @@ class Engine:
         self._bed_hz: float | None = None         # its pitch before band(), gliding
         self._part = {k: (0.0, 0.0) for k in LEVELS}   # fundamental, harmonic; last block
         self._turn_lfo = _Osc()
-        self._turn_depth = 1.0                    # 1 = flutter, 0 = steady (feel switch)
+        self._turn_depth = 1.0                    # 1 = flutter, 0 = steady (option steady_maneuver)
         self._worm_lfo = _Osc()
         self._drift = 0.0                         # phase of the quantum hum's colour
         self._rng = random.Random(7)              # rough thrust; seeded so tests repeat
@@ -278,7 +272,7 @@ class Engine:
         A `variant` picks another sound for the same effect, sharing its fader:
         HITS["power.off"] is the "off" variant of "power".
 
-        `pitch` is the strength the switch size_pitch pitches it by (default:
+        `pitch` is the strength the size_pitch option pitches it by (default:
         `strength`): a top-up of a growing hit passes the new total, so it
         sounds as deep as the hit it adds to.
         """
@@ -350,13 +344,12 @@ class Engine:
 
     # -- audio side ------------------------------------------------------
 
-    def _b(self, key: str) -> bool:
-        """A feel A/B switch; read each block so a flip applies at once."""
-        fb = self.s.get("feel_b")
-        return bool(fb.get(key)) if isinstance(fb, dict) else False
+    def _opt(self, key: str) -> bool:
+        """An option; read each block so a flip applies at once."""
+        return bool(self.s.get(key, DEFAULTS[key]))
 
     def _gain(self, effect: str) -> float:
-        e = self.s["effects"][_FADER.get(effect, effect)]
+        e = self.s["effects"][effect]
         return float(e["gain"]) if e["on"] else 0.0
 
     def render(self, n: int) -> np.ndarray:
@@ -415,12 +408,7 @@ class Engine:
             return min(max(f * shift, lo), hi)
 
         # ---- hits ----
-        # A hit rumble that can be heard counts as a hit still sounding (switch
-        # cut_through): under hit_rumble only the first hit of a burst thuds.
-        if (self._level["rumble"] * self._cap_gain["rumble"] > HUM_THRESH
-                and self._gain("rumble") > 0.0):
-            self._important_until = max(self._important_until, now + 0.15)
-        size_pitch = self._b("size_pitch")
+        size_pitch = self._opt("size_pitch")
         new_thuds: set[str] = set()      # effects that made a sound this block
         while self._pending:
             effect, key, strength, pitch = self._pending.popleft()
@@ -433,9 +421,9 @@ class Engine:
                     span = max(0.15, 3.0 * max(v[4] for v in HITS[key]))
                     self._important_until = max(self._important_until, now + span)
                 elif (effect in CUT_THROUGH_GUNS and now < self._important_until
-                      and self._b("cut_through")):
+                      and self._opt("cut_through")):
                     strength *= CUT_THROUGH_SCALE
-            # Switch size_pitch: a bigger hit sounds deeper, a small one higher.
+            # Option size_pitch: a bigger hit sounds deeper, a small one higher.
             deeper = 1.15 - 0.30 * pitch if size_pitch and effect in PITCHED_BY_SIZE else 1.0
             for delay, f0, f1, glide, decay, amp in HITS[key]:
                 f0, f1 = f0 * deeper, f1 * deeper
@@ -478,7 +466,7 @@ class Engine:
         # average of the pitches the effects ask for, weighted by loudness.
         alpha = 1.0 - math.exp(-block / LEVEL_TAU)
         pull = weight = 0.0
-        g_drop = self._b("g_drop")
+        g_drop = self._opt("g_drop")
         for k in LEVELS:
             if now < self._test_until[k]:
                 target = 0.8
@@ -490,14 +478,14 @@ class Engine:
             if level < 1e-4 and target == 0.0:
                 level = 0.0
             self._level[k] = level
-        # Switch fewer_at_once: with more hums than the cap, only the strongest
-        # (by the owner's order) keep playing; the others glide out, and back.
+        # The hum cap: with more hums than the cap, only the strongest (by the
+        # owner's order) keep playing; the others glide out, and back.
         cap_gain = self._cap_gain
-        if self._b("fewer_at_once"):
-            try:
-                cap = int(s.get("hum_cap", DEFAULT_HUM_CAP))
-            except (TypeError, ValueError):
-                cap = DEFAULT_HUM_CAP
+        try:
+            cap = int(s["hum_cap"])
+        except (KeyError, TypeError, ValueError):
+            cap = 0
+        if cap >= 1:
             # Each section keeps up to `cap` hums of its own; a hum being tried
             # (engine.test) is left out, so it always plays. A switched-off hum
             # takes no place (like a muted thud, it counts for nothing); one
@@ -511,10 +499,8 @@ class Engine:
             competing: set[str] = set()
             for group, live in sections.items():
                 if len(live) > cap:
-                    place = {("rumble" if m == "hit_taken" else m): i
-                             for i, m in enumerate(
-                                 m for m in effect_order(s, group)
-                                 if m == "hit_taken" or m in LEVELS)}
+                    place = {m: i for i, m in enumerate(
+                        m for m in effect_order(s, group) if m in LEVELS)}
                     last = len(place)           # a hum the order lacks ranks last
                     live.sort(key=lambda k: (
                         -self._level[k] * PLACE_WEIGHT ** place.get(k, last)
@@ -542,7 +528,7 @@ class Engine:
                 amp = self._amp[k] = amp * cap_gain[k]
             if amp:
                 if g_drop and k == "gforce":
-                    # Switch g_drop: G-force pulls the whole tone down, firmly.
+                    # Option g_drop: G-force pulls the whole tone down, firmly.
                     low, rise = G_DROP_PITCH
                     w = G_DROP_WEIGHT * amp
                 else:
@@ -554,14 +540,14 @@ class Engine:
             want = pull / weight
             hz = self._bed_hz
             self._bed_hz = want if hz is None else hz + (want - hz) * alpha
-        # Switch steady_maneuver: the flutter glides away (and back) rather than
+        # Option steady_maneuver: the flutter glides away (and back) rather than
         # cutting, so flipping it mid-play does not click.
-        turn_goal = 0.0 if self._b("steady_maneuver") else 1.0
+        turn_goal = 0.0 if self._opt("steady_maneuver") else 1.0
         step = block / TURN_DEPTH_TIME
         self._turn_depth += max(-step, min(step, turn_goal - self._turn_depth))
-        # Switch rough_thrust: the thrust tone wanders a couple of Hz, a new
+        # Option rough_thrust: the thrust tone wanders a couple of Hz, a new
         # random pitch every ROUGH_STEP. Off, it glides back to nothing.
-        if self._b("rough_thrust"):
+        if self._opt("rough_thrust"):
             if now >= self._rough_next:
                 self._rough_target = self._rng.uniform(-1.0, 1.0)
                 self._rough_next = now + ROUGH_STEP
@@ -621,36 +607,29 @@ class Engine:
                 if swell is not None:
                     sig = sig * swell
                 cont += sig
-                m = _FADER.get(k, k)
-                peaks[m] = max(peaks[m], float(np.max(np.abs(sig))))
+                peaks[k] = max(peaks[k], float(np.max(np.abs(sig))))
 
-        # ---- duck the rumble under hits ----
-        if self._b("steady_ducking"):
-            # Switch steady_ducking: follow each effect's own level, hold a peak
-            # a moment, and let go slowly, never faster than a ringing boom
-            # fades. Your own guns keep a dip of their own, as deep as the
-            # gun_ducking setting says; the deeper of the two applies.
-            # A new thud nearly as strong as the dip renews the hold too (its
-            # first-block peak can sit a hair under the last one's).
-            hold = DUCK_HOLD_BURST if now < self._burst_until else DUCK_HOLD
-            fall = math.exp(-block / DUCK_RELEASE_B)
-            if duck_in >= self._duck_env or thud_in >= 0.9 * self._duck_env:
-                self._duck_env = max(duck_in, self._duck_env)
-                self._duck_hold_until = now + hold
-            elif now >= self._duck_hold_until:
-                self._duck_env = max(duck_in, self._duck_env * fall)
-            if gun_in >= self._gun_env or gun_thud >= 0.9 * self._gun_env:
-                self._gun_env = max(gun_in, self._gun_env)
-                self._gun_hold_until = now + hold
-            elif now >= self._gun_hold_until:
-                self._gun_env = max(gun_in, self._gun_env * fall)
-            duck = min(
-                1.0 - float(s["ducking"]) * min(1.0, self._duck_env / 0.4),
-                1.0 - float(s.get("gun_ducking", 0.0)) * min(1.0, self._gun_env / 0.4))
-        else:
-            hit_peak = float(np.max(np.abs(hits))) if self._voices or hits.any() else 0.0
-            self._duck_env = max(hit_peak, self._duck_env * math.exp(-block / DUCK_RELEASE))
-            duck = 1.0 - float(s["ducking"]) * min(1.0, self._duck_env / 0.4)
+        # ---- duck the hums under hits ----
+        # Follow each effect's own level, hold a peak a moment, and let go
+        # slowly, never faster than a ringing boom fades. Your own guns keep a
+        # dip of their own, as deep as the gun_ducking setting says; the deeper
+        # of the two applies. A new thud nearly as strong as the dip renews the
+        # hold too (its first-block peak can sit a hair under the last one's).
+        hold = DUCK_HOLD_BURST if now < self._burst_until else DUCK_HOLD
+        fall = math.exp(-block / DUCK_RELEASE)
+        if duck_in >= self._duck_env or thud_in >= 0.9 * self._duck_env:
+            self._duck_env = max(duck_in, self._duck_env)
+            self._duck_hold_until = now + hold
+        elif now >= self._duck_hold_until:
+            self._duck_env = max(duck_in, self._duck_env * fall)
+        if gun_in >= self._gun_env or gun_thud >= 0.9 * self._gun_env:
+            self._gun_env = max(gun_in, self._gun_env)
+            self._gun_hold_until = now + hold
+        elif now >= self._gun_hold_until:
+            self._gun_env = max(gun_in, self._gun_env * fall)
+        duck = min(
+            1.0 - float(s["ducking"]) * min(1.0, self._duck_env / 0.4),
+            1.0 - float(s.get("gun_ducking", 0.0)) * min(1.0, self._gun_env / 0.4))
         mix = cont * _ramp(self._duck, duck, n) + hits
         self._duck = duck
 

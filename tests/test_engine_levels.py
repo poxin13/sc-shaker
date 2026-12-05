@@ -113,7 +113,8 @@ def test_wormhole_keeps_its_surge(clock):
 
 
 def test_maneuver_keeps_its_flutter(clock):
-    env = envelope(play(clock, {"maneuver": 0.8}))
+    s = owner_settings(); s["steady_maneuver"] = False
+    env = envelope(run(clock, engine.Engine(s, SR), {"maneuver": 0.8}, SECONDS)[SR:])
     assert swing(env) > 0.50
     assert 6.0 <= strongest_rate(env) <= 8.0
 
