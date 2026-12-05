@@ -13,6 +13,7 @@ JOLT_GAP = 0.6           # s; one thump per collision, however long it scrapes
 JOLT_GROW = 0.1          # s; a hit may still build for this long after it starts
 BOOM_GAP = 0.5           # s; the events of one explosion play as one boom
 BOOM_GROW = 0.25         # s; a stronger event this soon adds to the boom
+HIT_GAP = 0.07           # s; hits closer than this play as one thud
 CRASH_LINK = 0.15        # s; an event 8 this soon after a collision is part of it
 SPIKE_FRAMES = 3         # a collision is over within this many frames; a push
                          # that lasts longer is something else
@@ -41,6 +42,7 @@ class ShipEffects:
         self._jolt = 0.0               # strength already played for this hit
         self._last_boom = -1e9
         self._boom = 0.0               # strength already played for this explosion
+        self._last_hit = -1e9
         self._over = 0                 # frames in a row pushed past the thrust
         self._spike = 0.0              # the strongest of them
         self._spike_at = 0.0
@@ -216,6 +218,12 @@ class ShipEffects:
             elif now - self._last_boom < BOOM_GROW and strength > self._boom:
                 eng.trigger("explosion", strength - self._boom)
                 self._boom = strength
+
+        if props.get("sc.hit_taken.count") and now - self._last_hit >= HIT_GAP:
+            self._last_hit = now
+            size = mag(props, "sc.raw.e7.m38")
+            eng.trigger("hit", 1.0 if size is None
+                        else max(0.25, unit(size, ref["hit"])))
 
         if props.get("sc.vehicle.transition.count"):
             eng.trigger("ship", 1.0)

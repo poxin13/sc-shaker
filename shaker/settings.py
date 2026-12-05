@@ -25,6 +25,8 @@ EFFECTS: dict[str, dict[str, Any]] = {
                   "hint": "A deep boom when a missile or a ship blows up near you, at the strength the game reports."},
     "impact":    {"kind": "hit",   "gain": 0.80, "group": "ship", "label": "Impacts",
                   "hint": "A heavy thump when the ship hits something."},
+    "hit":       {"kind": "hit",   "gain": 0.40, "group": "ship", "label": "Hits taken",
+                  "hint": "A dull thud each time your ship is shot."},
     "thrust":    {"kind": "level", "gain": 0.15, "group": "ship", "label": "Thrust",
                   "hint": "Rumble that follows how hard the engines are pushing."},
     "speed":     {"kind": "level", "gain": 0.11, "group": "ship", "label": "Speed hum",
@@ -82,6 +84,7 @@ DEFAULTS: dict[str, Any] = {
         "turn_rate": 1.5,    # rad/s of rotation
         "recoil": 0.06,
         "impact": 10.0,      # the game's own impact event
+        "hit": 15.0,         # size of the game's hit-taken vector (2 to 19 seen)
         "bump": 100.0,       # m/s^2 beyond what the thrusters asked for: a collision
         "wreck": 40.0,       # m/s lost in one frame for a full-strength impact
     },

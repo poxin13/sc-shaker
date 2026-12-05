@@ -71,8 +71,10 @@ from .engine import Engine
 from .ship import ShipEffects
 from .signals import mag, unit
 
-mapping.PULSE_EVENTS.update({5: "sc.weapon.ship_shot", 6: "sc.weapon.missile"})
-mapping.EVENT_NAMES.update({5: "ship_gun_shot", 6: "missile_launch"})
+mapping.PULSE_EVENTS.update({5: "sc.weapon.ship_shot", 6: "sc.weapon.missile",
+                             7: "sc.hit_taken"})
+mapping.EVENT_NAMES.update({5: "ship_gun_shot", 6: "missile_launch",
+                            7: "hit_taken", 11: "turret"})
 
 SHOT_GAP = 0.020         # s; shortest time between two weapon kicks (an
                          # Arrow's fast guns fire every 28 ms)
