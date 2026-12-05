@@ -4,17 +4,10 @@ from __future__ import annotations
 from typing import Any
 
 from .engine import Engine
-from .signals import mag, unit
+from .signals import mag, num, unit
 
 LAND_MIN = 1.5  # m/s of downward speed below which a touchdown is silent
 EVA_CURVE = 0.6  # eases the suit-thruster rumble up, so light thrust still reads
-
-
-def _num(value: Any) -> float | None:
-    try:
-        return float(value)
-    except (TypeError, ValueError, OverflowError):
-        return None
 
 
 class CharacterEffects:
@@ -30,9 +23,9 @@ class CharacterEffects:
         if props.get("sc.actor.footstep.count"):
             # The game reports each step twice: foot down (m39 = 0), then the
             # push-off (m39 = 1). Only the foot-down taps, sized by m40.
-            phase = _num(props.get("sc.raw.e16.m39"))
+            phase = num(props.get("sc.raw.e16.m39"))
             if phase is None or phase == 0:
-                size = _num(props.get("sc.raw.e16.m40"))
+                size = num(props.get("sc.raw.e16.m40"))
                 eng.trigger("footstep", 1.0 if size is None else max(0.15, size))
 
         if "sc.raw.e12.m39" in props:
@@ -41,11 +34,11 @@ class CharacterEffects:
         if "sc.raw.e12.m45" in props or "sc.raw.e12.m42.x" in props:
             self._eva(props)
 
-        rate = props.get("sc.actor.heart_rate")
+        rate = num(props.get("sc.actor.heart_rate"))
         if rate is None:
-            rate = props.get("sc.actor.heartbeat_bpm")
+            rate = num(props.get("sc.actor.heartbeat_bpm"))
         if rate:
-            self.heart_rate = float(rate)
+            self.heart_rate = rate
         if props.get("sc.actor.heartbeat.count"):
             floor = float(self.s["heartbeat_min_bpm"])
             bpm = self.heart_rate
@@ -63,7 +56,7 @@ class CharacterEffects:
         except (TypeError, ValueError, OverflowError):
             return
         if self._air == 1 and air == 0:
-            vz = _num(props.get("sc.raw.e12.m9.z"))
+            vz = num(props.get("sc.raw.e12.m9.z"))
             speed = max(0.0, -vz) if vz is not None else 0.0
             if speed >= LAND_MIN:
                 ref = float(self.s["reference"]["landing"])
@@ -79,7 +72,7 @@ class CharacterEffects:
         if push != push:  # NaN
             push = 0.0
         level = 0.0
-        if _num(props.get("sc.raw.e12.m45")) == 2.0:
+        if num(props.get("sc.raw.e12.m45")) == 2.0:
             ref = float(self.s["reference"]["eva_thrust"])
             level = unit(push, ref, dead=0.5, curve=EVA_CURVE)
         self.engine.set_level("eva", level)

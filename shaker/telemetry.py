@@ -87,6 +87,7 @@ both are derived here.
 """
 from __future__ import annotations
 
+import logging
 import time
 from typing import Any
 
@@ -104,6 +105,9 @@ mapping.EVENT_NAMES.update({5: "ship_gun_shot", 6: "missile_launch",
 
 SHOT_GAP = 0.020         # s; shortest time between two weapon kicks (an
                          # Arrow's fast guns fire every 28 ms)
+LOG_EVERY = 60.0         # s; an event that keeps failing is logged once a minute
+
+log = logging.getLogger("shaker")
 
 
 class TelemetrySink:
@@ -122,6 +126,7 @@ class TelemetrySink:
 
         self._recoil = 0.0
         self._last_shot = 0.0
+        self._log_after = 0.0          # no failure is logged again before this
 
     @property
     def heart_rate(self) -> float | None:
@@ -131,13 +136,26 @@ class TelemetrySink:
     def heart_rate(self, value: float | None) -> None:
         self.character.heart_rate = value
 
-    # Called from the gRPC worker thread, once per posted event.
+    # Called from the gRPC worker thread, once per posted event. Upstream's
+    # stream catches nothing but gRPC errors, so an exception from here would
+    # end the game's whole D-BOX stream: a failing event is logged and skipped.
     def update(self, props: dict[str, Any]) -> None:
         if not props:
             return
         now = time.monotonic()
         self.events += 1
         self.last_event = now
+        try:
+            self._play(props, now)
+        except Exception:
+            if now >= self._log_after:
+                self._log_after = now + LOG_EVERY
+                log.exception("skipped a telemetry event with %s", list(props))
+
+        if self.forward is not None:
+            self.forward.update(props)
+
+    def _play(self, props: dict[str, Any], now: float) -> None:
         ref = self.s["reference"]
         eng = self.engine
 
@@ -177,9 +195,6 @@ class TelemetrySink:
             self._recoil = recoil
 
         self.character.update(props, now, seated)
-
-        if self.forward is not None:
-            self.forward.update(props)
 
     def status(self) -> dict[str, Any]:
         now = time.monotonic()

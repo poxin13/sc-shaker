@@ -7,6 +7,14 @@ from typing import Any
 VECTOR_ENDS = (".x", ".y", ".z")
 
 
+def num(value: Any) -> float | None:
+    """A property as a float, or None if it is absent or not a number."""
+    try:
+        return float(value)
+    except (TypeError, ValueError, OverflowError):
+        return None
+
+
 def mag(props: dict[str, Any], base: str) -> float | None:
     """Length of an x/y/z vector property, or None if it is not in this event
     (or cannot be measured)."""

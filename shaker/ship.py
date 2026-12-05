@@ -7,7 +7,7 @@ import math
 from typing import Any
 
 from .engine import Engine
-from .signals import VECTOR_ENDS, mag, unit
+from .signals import VECTOR_ENDS, mag, num, unit
 
 JOLT_GAP = 0.6           # s; one thump per collision, however long it scrapes
 JOLT_GROW = 0.1          # s; a hit may still build for this long after it starts
@@ -96,9 +96,9 @@ class ShipEffects:
             self._release_boom(now)
             self._over = 0
 
-        frame = props.get("sc.raw.e0.m93")
+        frame = num(props.get("sc.raw.e0.m93"))
         if frame is not None and 0.002 < frame < 0.1:
-            self._frame = float(frame)
+            self._frame = frame
 
         # ---- ship motion (vehicle frame, once per game frame while seated) ----
         demand = mag(props, "sc.vehicle.accel")
@@ -187,9 +187,9 @@ class ShipEffects:
         # ---- jump point: the game's own shake, 0..1 ----
         worm = None
         for key, weight in _WORM_FIELDS:
-            value = props.get(key)
+            value = num(props.get(key))
             if value is not None:
-                worm = max(worm or 0.0, weight * float(value))
+                worm = max(worm or 0.0, weight * value)
         if worm is not None:
             if worm > 0.02:
                 self._worm_until = now + WORM_HOLD
@@ -206,7 +206,7 @@ class ShipEffects:
             eng.set_level("idle", 1.0 if self._power and not self._qt else 0.0)
 
         # ---- landing gear: 0 up, 0.5 travelling, 1 down and locked ----
-        gear = props.get("sc.raw.e3.m92")
+        gear = num(props.get("sc.raw.e3.m92"))
         if gear is not None:
             moving = 0.01 < gear < 0.99
             if self._gear is not None and gear != self._gear:
@@ -224,10 +224,7 @@ class ShipEffects:
             self._gear, self._gear_moving = gear, moving
 
         # ---- VTOL: 0 and 1 are the two ends, in between the engines swing ----
-        try:
-            vtol = float(props["sc.raw.e3.m42"])
-        except (KeyError, TypeError, ValueError, OverflowError):
-            vtol = None
+        vtol = num(props.get("sc.raw.e3.m42"))
         if vtol is not None:
             moving = 0.01 < vtol < 0.99
             was = self._vtol is not None and 0.01 < self._vtol < 0.99
@@ -252,10 +249,7 @@ class ShipEffects:
         # ---- discrete events ----
         if props.get("sc.impact.count"):
             force = mag(props, "sc.impact.vector")
-            try:
-                level = float(props["sc.impact.a"])
-            except (KeyError, TypeError, ValueError, OverflowError):
-                level = None  # absent or not a number: size it from the vector
+            level = num(props.get("sc.impact.a"))   # None: size it from the vector
             if level is not None:
                 strength = max(0.3, level)
             elif force is None:
