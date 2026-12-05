@@ -257,17 +257,23 @@ class Engine:
         self._scope_step = max(1, int(round(self.sr / SCOPE_RATE)))
 
     def trigger(self, effect: str, strength: float = 1.0,
-                variant: str | None = None) -> None:
+                variant: str | None = None, pitch: float | None = None) -> None:
         """Fire a one-shot effect. `strength` is 0..1.
 
         A `variant` picks another sound for the same effect, sharing its fader:
         HITS["power.off"] is the "off" variant of "power".
+
+        `pitch` is the strength the switch size_pitch pitches it by (default:
+        `strength`): a top-up of a growing hit passes the new total, so it
+        sounds as deep as the hit it adds to.
         """
         key = f"{effect}.{variant}" if variant else effect
         if key not in HITS:
             key = effect
         if key in HITS:
-            self._pending.append((effect, key, max(0.0, min(1.0, float(strength)))))
+            strength = max(0.0, min(1.0, float(strength)))
+            pitch = strength if pitch is None else max(0.0, min(1.0, float(pitch)))
+            self._pending.append((effect, key, strength, pitch))
 
     def set_level(self, effect: str, level: float) -> None:
         """Set a continuous effect's level, 0..1. Must be refreshed regularly."""
@@ -402,7 +408,7 @@ class Engine:
         size_pitch = self._b("size_pitch")
         new_thuds: set[str] = set()      # effects that made a sound this block
         while self._pending:
-            effect, key, strength = self._pending.popleft()
+            effect, key, strength, pitch = self._pending.popleft()
             if self._gain(effect):          # a muted or switched-off effect makes no sound
                 if now - self._last_thud_at <= BURST_WINDOW:
                     self._burst_until = now + BURST_WINDOW
@@ -415,7 +421,7 @@ class Engine:
                       and self._b("cut_through")):
                     strength *= CUT_THROUGH_SCALE
             # Switch size_pitch: a bigger hit sounds deeper, a small one higher.
-            deeper = 1.15 - 0.30 * strength if size_pitch and effect in PITCHED_BY_SIZE else 1.0
+            deeper = 1.15 - 0.30 * pitch if size_pitch and effect in PITCHED_BY_SIZE else 1.0
             for delay, f0, f1, glide, decay, amp in HITS[key]:
                 f0, f1 = f0 * deeper, f1 * deeper
                 self._voices.append(_Voice(effect, band(f0), band(f1), glide, decay,

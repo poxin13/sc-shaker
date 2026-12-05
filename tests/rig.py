@@ -24,16 +24,22 @@ class FakeEngine:
     def __init__(self, rig: "Rig") -> None:
         self._rig = rig
         self.triggers: list[tuple[float, str, float, str | None]] = []
+        self.pitches: list[float | None] = []      # each trigger's `pitch`, in step
         self.levels: dict[str, list[tuple[float, float]]] = {}
 
-    def trigger(self, effect, strength=1.0, variant=None):
+    def trigger(self, effect, strength=1.0, variant=None, pitch=None):
         self.triggers.append((self._rig.t, effect, strength, variant))
+        self.pitches.append(pitch)
 
     def set_level(self, effect, level):
         self.levels.setdefault(effect, []).append((self._rig.t, level))
 
     def fired(self, effect) -> list[tuple[float, float]]:
         return [(t, s) for t, e, s, _ in self.triggers if e == effect]
+
+    def pitched(self, effect) -> list[tuple[float, float | None]]:
+        """(strength, pitch) of each trigger of `effect`."""
+        return [(s, p) for (_, e, s, _), p in zip(self.triggers, self.pitches) if e == effect]
 
     def level_at(self, effect, t) -> float:
         level = 0.0

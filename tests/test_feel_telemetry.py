@@ -7,7 +7,7 @@ import time
 import numpy as np
 import pytest
 
-from rig import hit, load_clip, ship_frame, replay
+from rig import hit, impact, load_clip, ship_frame, replay
 from scapi.mapping import map_event
 from shaker import engine
 from shaker.settings import DEFAULTS, FEEL
@@ -106,6 +106,37 @@ def test_a_crash_leaves_the_hums_alone_with_the_switch_off(rig):
     rig.send({"sc.actor.heart_rate": 70.0}, dt=0.1)
     assert rig.engine.fired("impact")
     assert rig.engine.level_at("speed", rig.t) > 0.0
+
+
+def _explosion_grows(rig):
+    rig.send(impact(intensity=0.4)); rig.send(impact(intensity=0.6), dt=0.1)
+
+
+def _crash_grows(rig):
+    # Two spikes a couple of frames apart: the same collision, still building.
+    for _ in range(10):
+        rig.send(ship_frame(speed=50.0))
+    for actual in (600.0, 0.0, 3000.0, 0.0):
+        rig.send(ship_frame(actual=actual, speed=50.0))
+
+
+def _crash_then_event8(rig):
+    # An event 8 just after the collision played joins it and tops it up.
+    for _ in range(10):
+        rig.send(ship_frame(speed=50.0))
+    rig.send(ship_frame(actual=600.0, speed=50.0))
+    rig.send(ship_frame(speed=50.0))
+    rig.send(impact(intensity=1.0), dt=0.05)
+
+
+@pytest.mark.parametrize("effect, grow", [("explosion", _explosion_grows),
+                                          ("impact", _crash_grows),
+                                          ("impact", _crash_then_event8)],
+                         ids=["explosion", "collision", "collision+event8"])
+def test_a_top_up_carries_the_new_total_for_its_pitch(rig, effect, grow):
+    grow(rig)
+    (first, p0), (top, p1) = rig.engine.pitched(effect)
+    assert p0 is None and top > 0.0 and p1 == pytest.approx(first + top)
 
 
 def render_clip(name, monkeypatch, feel_b):

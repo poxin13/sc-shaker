@@ -33,6 +33,18 @@ def test_size_pitch(clock, strength, scale):
     assert _first_voice(e, "impact", strength).f0 == pytest.approx(band(58.0 * scale))
 
 
+def test_a_top_up_is_pitched_by_the_total(clock):
+    # An explosion that grows: 0.408, then a top-up of 0.166 to 0.574.
+    s = owner_settings(); s["feel_b"] = {"size_pitch": True}
+    e = engine.Engine(s, SR)
+    shift = s["centre"] / engine.NOMINAL_CENTRE
+    band = lambda f: min(max(f * shift, s["band_low"]), s["band_high"])
+    e.trigger("explosion", 0.166, pitch=0.574); e.render(N)
+    v = [v for v in e._voices if v.effect == "explosion"][0]
+    assert v.f0 == pytest.approx(band(50.0 * (1.15 - 0.30 * 0.574)))
+    assert v.amp == pytest.approx(0.166)
+
+
 def test_size_pitch_off_is_unchanged(clock):
     s = owner_settings(); e = engine.Engine(s, SR)
     shift = s["centre"] / engine.NOMINAL_CENTRE

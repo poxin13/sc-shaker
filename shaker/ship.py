@@ -279,7 +279,7 @@ class ShipEffects:
                 self._boom_pending = max(self._boom_pending, strength)
             elif self._last_jolt and now - self._last_jolt <= CRASH_LINK:
                 if strength > self._jolt:
-                    eng.trigger("impact", strength - self._jolt)
+                    eng.trigger("impact", strength - self._jolt, pitch=strength)
                     self._jolt = strength
             else:
                 self.exploded(strength, now)
@@ -321,7 +321,8 @@ class ShipEffects:
             self._last_boom, self._boom = now, strength
             self.engine.trigger("explosion", strength)
         elif now - self._last_boom < BOOM_GROW and strength > self._boom:
-            self.engine.trigger("explosion", strength - self._boom)
+            # A top-up sounds as deep as the boom it adds to (switch size_pitch).
+            self.engine.trigger("explosion", strength - self._boom, pitch=strength)
             self._boom = strength
 
     def _release_boom(self, now: float) -> None:
@@ -342,5 +343,5 @@ class ShipEffects:
             self.engine.trigger("impact", strength)
         elif now - self._last_jolt < JOLT_GROW and strength > self._jolt:
             # The same hit, still building over the next frame or two.
-            self.engine.trigger("impact", strength - self._jolt)
+            self.engine.trigger("impact", strength - self._jolt, pitch=strength)
             self._jolt = strength
