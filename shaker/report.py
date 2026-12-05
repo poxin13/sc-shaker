@@ -10,6 +10,7 @@ from __future__ import annotations
 import os
 import platform
 import re
+from pathlib import Path
 from typing import Any
 
 from . import __version__
@@ -25,24 +26,36 @@ SETTINGS = ("band_low", "band_high", "centre", "master", "muted", "device")
 
 _OPEN = re.compile(r"^(\S+)\s+\w+\s+stream OPEN")
 _CLOSED = re.compile(r"^(\S+)\s+\w+\s+stream CLOSED.*events posted: (\d+)")
-_API_KEY = re.compile(r"apiKey='[^']*'")
-_INIT =re.compile(r"INITIALIZE appKey='([^']*)' appVersion=(\S+)")
+_API_KEY = re.compile(r"apiKey='?[^'\s]*'?")          # a cut line may lack the quotes
+_INIT = re.compile(r"INITIALIZE appKey='([^']*)' appVersion=(\S+)")
 
 
-def scrub(text: str, user: str | None = None, computer: str | None = None) -> str:
-    """Hide the Windows user and computer name (case-insensitive).
+def scrub(text: str, user: str | None = None, computer: str | None = None,
+          profile: str | None = None) -> str:
+    """Hide the Windows user, profile folder and computer name (case-insensitive).
 
-    The user name inside a profile path becomes %USERPROFILE%; elsewhere a
-    whole-word match becomes <user>, but only for names of 3+ characters (a
-    two-letter name would mangle ordinary words). The computer name becomes
-    <computer> wherever it appears."""
+    The profile folder (which can differ from the user name, e.g.
+    C:\\Users\\johns) and the user name inside a C:\\Users path become
+    %USERPROFILE%; elsewhere a whole-word match of either name becomes <user>,
+    but only for names of 3+ characters (a two-letter name would mangle
+    ordinary words). The computer name becomes <computer> wherever it appears."""
     user = os.environ.get("USERNAME", "") if user is None else user
     computer = os.environ.get("COMPUTERNAME", "") if computer is None else computer
-    if user:
-        text = re.sub(r"[A-Za-z]:[\\/]+Users[\\/]+" + re.escape(user) + r"(?![\w])",
+    if profile is None:
+        profile = os.environ.get("USERPROFILE") or str(Path.home())
+    names = [user]
+    parts = [p for p in re.split(r"[\\/]+", profile) if p]
+    if len(parts) >= 2:                                  # never just a drive
+        text = re.sub(r"[\\/]+".join(re.escape(p) for p in parts) + r"(?!\w)",
                       lambda _m: "%USERPROFILE%", text, flags=re.IGNORECASE)
-        if len(user) >= MIN_NAME:
-            text = re.sub(r"(?<!\w)" + re.escape(user) + r"(?!\w)", "<user>", text,
+        names.append(parts[-1])
+    for name in names:
+        if not name:
+            continue
+        text = re.sub(r"[A-Za-z]:[\\/]+Users[\\/]+" + re.escape(name) + r"(?!\w)",
+                      lambda _m: "%USERPROFILE%", text, flags=re.IGNORECASE)
+        if len(name) >= MIN_NAME:
+            text = re.sub(r"(?<!\w)" + re.escape(name) + r"(?!\w)", "<user>", text,
                           flags=re.IGNORECASE)
     if len(computer) >= MIN_NAME:
         text = re.sub(re.escape(computer), "<computer>", text, flags=re.IGNORECASE)
@@ -104,10 +117,6 @@ def collect_facts(app) -> dict[str, Any]:
     }
 
 
-def _short(line: str) -> str:
-    return line if len(line) <= LINE_MAX else line[:LINE_MAX - 1] + "…"
-
-
 def _yes(value: Any) -> str:
     return "unknown" if value is None else ("yes" if value else "no")
 
@@ -115,6 +124,13 @@ def _yes(value: Any) -> str:
 def build_report(facts: dict[str, Any]) -> str:
     """Markdown from a facts dict, scrubbed of the user and computer name."""
     f = facts
+
+    def clean(text: str, limit: int | None = None) -> str:
+        # Redact and scrub first, then cut: a cut must never split a name.
+        text = scrub(_API_KEY.sub("apiKey='…'", text), f.get("user"), f.get("computer"),
+                     f.get("profile"))
+        return text if limit is None or len(text) <= limit else text[:limit - 1] + "…"
+
     out: list[str] = ["# SC Shaker report", ""]
 
     out += ["## Version and install", "",
@@ -170,12 +186,11 @@ def build_report(facts: dict[str, Any]) -> str:
         out.append("- No game folders found")
     for ch in f["channels"]:
         out.append(f"- {ch['name']} {ch['branch'] or '?'} ({ch['build'] or '?'})")
-        out += [f"  - `{_short(line)}`" for line in ch["dbox"]]
+        out += [f"  - `{clean(line, LINE_MAX)}`" for line in ch["dbox"]]
     out.append("")
 
     out += ["## Recent log", "", "```"]
-    out += [_short(line) for line in f["log"][-LOG_LINES:]]
+    out += [clean(line, LINE_MAX) for line in f["log"][-LOG_LINES:]]
     out += ["```", ""]
 
-    text = _API_KEY.sub("apiKey='…'", "\n".join(out))      # the log has it verbatim
-    return scrub(text, f.get("user"), f.get("computer"))
+    return clean("\n".join(out))

@@ -91,3 +91,22 @@ def test_parse_connections_hides_api_key():
     # nor does the raw log excerpt carry it
     text = report.build_report({**_facts(), "connections": conns, "log": lines})
     assert "LiveMotionApiMD" not in text and "appKey='StarCitizen'" in text
+
+
+def test_scrub_profile_folder_differs_from_user_name():
+    out = report.scrub(r"C:\Users\johns\AppData\a and c:/users/JOHNS/x and johns, John Smith",
+                       user="John Smith", computer="", profile=r"C:\Users\johns")
+    assert out == r"%USERPROFILE%\AppData\a and %USERPROFILE%/x and <user>, <user>"
+    # a profile elsewhere on disk
+    assert report.scrub(r"D:\home\jo.PC\x", user="", computer="",
+                        profile=r"D:\home\jo.PC") == r"%USERPROFILE%\x"
+
+
+def test_scrub_happens_before_the_cut():
+    user_line = "x" * 108 + r" C:\Users\alice\logs\more"           # the name straddles column 120
+    key_line = "y" * 100 + " apiKey='LiveMotionApiMD.13289' end"    # the key straddles it too
+    text = report.build_report({**_facts("alice"), "log": [user_line, key_line]})
+    log = text.split("```")[1]
+    assert "ali" not in log and "alice" not in log.lower()
+    assert "LiveMo" not in log and "apiKey='…" in log
+    assert all(len(line) <= 120 for line in log.splitlines())
