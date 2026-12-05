@@ -97,6 +97,8 @@ LEVEL_PITCH: dict[str, tuple[float, float]] = {
     "eva":      (44.0, 6.0),
     "wormhole": (30.0, 8.0),
 }
+PITCHED_BY_SIZE = ("hit_taken", "explosion", "impact")   # feel switch size_pitch
+TURN_DEPTH_TIME = 0.1   # s; how long the maneuver flutter takes to fade in or out
 HARMONIC_FADE = 0.9     # the shared tone's 2nd harmonic fades out from this x band_high
 QUANTUM_DRIFT_HZ = 0.2  # how slowly the colour of the quantum hum drifts
 
@@ -178,6 +180,7 @@ class Engine:
         self._bed_hz: float | None = None         # its pitch before band(), gliding
         self._part = {k: (0.0, 0.0) for k in LEVELS}   # fundamental, harmonic; last block
         self._turn_lfo = _Osc()
+        self._turn_depth = 1.0                    # 1 = flutter, 0 = steady (feel switch)
         self._worm_lfo = _Osc()
         self._drift = 0.0                         # phase of the quantum hum's colour
 
@@ -284,6 +287,10 @@ class Engine:
 
     # -- audio side ------------------------------------------------------
 
+    def _b(self, key: str) -> bool:
+        """A feel A/B switch; read each block so a flip applies at once."""
+        return bool(self.s.get("feel_b", {}).get(key))
+
     def _gain(self, effect: str) -> float:
         e = self.s["effects"][effect]
         return float(e["gain"]) if e["on"] else 0.0
@@ -344,9 +351,13 @@ class Engine:
             return min(max(f * shift, lo), hi)
 
         # ---- hits ----
+        size_pitch = self._b("size_pitch")
         while self._pending:
             effect, key, strength = self._pending.popleft()
+            # Switch size_pitch: a bigger hit sounds deeper, a small one higher.
+            deeper = 1.15 - 0.30 * strength if size_pitch and effect in PITCHED_BY_SIZE else 1.0
             for delay, f0, f1, glide, decay, amp in HITS[key]:
+                f0, f1 = f0 * deeper, f1 * deeper
                 self._voices.append(_Voice(effect, band(f0), band(f1), glide, decay,
                                            amp * strength, -int(delay * sr)))
         hits = np.zeros(n)
@@ -396,6 +407,11 @@ class Engine:
             want = pull / weight
             hz = self._bed_hz
             self._bed_hz = want if hz is None else hz + (want - hz) * alpha
+        # Switch steady_maneuver: the flutter glides away (and back) rather than
+        # cutting, so flipping it mid-play does not click.
+        turn_goal = 0.0 if self._b("steady_maneuver") else 1.0
+        step = block / TURN_DEPTH_TIME
+        self._turn_depth += max(-step, min(step, turn_goal - self._turn_depth))
         cont = np.zeros(n)
         if weight or any(a or b for a, b in self._part.values()):
             f = band(self._bed_hz)
@@ -430,7 +446,9 @@ class Engine:
                     swell = 0.55 + 0.45 * self._worm_lfo.render(1.3 + 1.7 * level, n, sr)
                     w1, w2 = 0.3 * 0.75, 0.3 * 0.25
                 elif k == "maneuver":
-                    swell = 0.55 + 0.45 * self._turn_lfo.render(7.0, n, sr)   # a 7 Hz flutter
+                    # A 7 Hz flutter; the LFO runs either way to keep its phase.
+                    lfo = self._turn_lfo.render(7.0, n, sr)
+                    swell = 1.0 - self._turn_depth * (0.45 - 0.45 * lfo)
                     w1, w2 = 1.0, 0.0
                 else:  # speed: a plain hum
                     w1, w2 = 1.0, 0.0
