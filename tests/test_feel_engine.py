@@ -191,6 +191,23 @@ def test_guns_step_back_under_incoming_hits(clock):
     assert under == pytest.approx(0.3 * alone)
 
 
+@pytest.mark.parametrize("hits_taken_on, scale", [(True, 0.3), (False, 1.0)])
+def test_guns_step_back_while_the_hit_rumble_runs(clock, hits_taken_on, scale):
+    # Under hit_rumble only the first hit of a burst thuds; the rumble holds
+    # the cut-through for as long as it is heard (not with Hits taken off).
+    s = owner_settings(); s["feel_b"] = {"hit_rumble": True, "cut_through": True}
+    s["effects"]["hit_taken"]["on"] = hits_taken_on
+    e = engine.Engine(s, SR); amps = []
+    for b in range(150):                     # 1.5 s of rumble held at 0.6
+        kick = b and b % 10 == 0             # a gun kick every 0.1 s
+        if kick:
+            e.trigger("shipgun", 0.75)
+        run(clock, e, {"rumble": 0.6}, N / SR)
+        if kick:
+            amps += [v.amp for v in e._voices if v.effect == "shipgun" and v.pos == N]
+    assert len(amps) == 14 and amps == pytest.approx([scale * 0.75] * 14)
+
+
 def test_ducking_switches_off_match_the_old_numbers(clock):
     sched = [(0.5 + 0.25 * k, "hit_taken", 1.0) for k in range(4)]
     a = _ducks(clock, owner_settings(), sched, 2.0)

@@ -394,6 +394,11 @@ class Engine:
             return min(max(f * shift, lo), hi)
 
         # ---- hits ----
+        # A hit rumble that can be heard counts as a hit still sounding (switch
+        # cut_through): under hit_rumble only the first hit of a burst thuds.
+        if (self._level["rumble"] * self._cap_gain["rumble"] > HUM_THRESH
+                and self._gain("rumble") > 0.0):
+            self._important_until = max(self._important_until, now + 0.15)
         size_pitch = self._b("size_pitch")
         new_thuds: set[str] = set()      # effects that made a sound this block
         while self._pending:
