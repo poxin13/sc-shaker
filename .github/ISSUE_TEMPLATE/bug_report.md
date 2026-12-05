@@ -17,7 +17,7 @@ Thanks for reporting this. Fill in what you can; short answers are fine.
 ## Order you started things in
 
 <!-- Did you start SC Shaker before the game?
-     What does the top line of the control page say (for example "Waiting for Star Citizen")? -->
+     What does the bar at the top of the control page say (for example "Waiting for Star Citizen")? -->
 
 ## The D-BOX line from the game log
 
@@ -29,8 +29,8 @@ Thanks for reporting this. Fill in what you can; short answers are fine.
 
 ## The report
 
-<!-- On the control page, in the setup block, press "Copy report".
-     Or right-click the tray icon and choose "Copy report for a bug report".
+<!-- On the control page, press "Report a bug" (in the bar at the top, or on the App tab).
+     Or right-click the tray icon and choose "Report a bug (copies your setup details)".
      Then paste it here. -->
 
 ```

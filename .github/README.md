@@ -5,7 +5,7 @@ the haptic telemetry the game already sends out and turns it into low-frequency
 sound for a tactile transducer bolted to your seat. No SimHub, no D-BOX
 hardware.
 
-<img src="../docs/control-page-live.png" alt="The SC Shaker control page while the bundled test session plays: the signal going to the shaker drawn as a trace, and a fader for each effect" width="820">
+<img src="../docs/control-page-live.png" alt="The SC Shaker control page on its Effects tab while the bundled test session plays: the live signal to the shaker drawn as a trace, and a slider for each effect in four columns" width="820">
 
 ```
 Star Citizen --> D-BOX's own connector --> SC Shaker --> sound card --> amp --> shaker
@@ -39,12 +39,12 @@ What you feel:
 | Landing gear travelling and locking | |
 | Quantum travel: the drive winding up, the jump, dropping out | |
 | Jump points: the pull at the gate and the tunnel's buffeting | |
-| Power on and off | |
+| Power up and down | |
 | Taking or leaving a seat | |
 
-Each effect has its own fader and on/off switch on a local control page, along
-with a sound card picker, a live tuning tone for finding what your shaker and
-seat respond to, and session recording so you can tune at your desk.
+Each effect has its own slider and on/off switch on a local control page, along
+with a sound card picker, a live tone to tune to your seat (to find what your
+shaker and seat respond to), and session recording so you can tune at your desk.
 The picture above is the control page during the scripted test session
 described under [Try it without the game](#try-it-without-the-game); the whole
 page is shown [further down](#the-control-page).
@@ -117,12 +117,12 @@ is the one upstream's tool recognises.
    irm https://github.com/poxin13/sc-shaker/releases/latest/download/install.ps1 | iex
    ```
 
-3. Follow the setup checklist at the top of the page that opens. It shows what
+3. Follow the red banner at the top of the page that opens. It shows what
    is still missing and has a button for each fix: **Set up connector**
    (Windows asks for permission once) and **Choose a sound card**.
-4. Turn the amplifier right down, press **Test** on Impacts, and bring the
+4. Turn the amplifier right down, press **Test** on Collisions, and bring the
    amplifier up until that thump is as strong as you ever want it.
-5. Start Star Citizen. The page's top line reads "Star Citizen connected".
+5. Start Star Citizen. The bar at the top of the page reads "Connected to Star Citizen".
 
 **Windows may warn about the .bat file.** A downloaded file from a publisher
 Windows doesn't know shows "Windows protected your PC". The file is a short,
@@ -145,7 +145,7 @@ sure way.
 > Installing or updating D-BOX's own Star Citizen haptic code in HaptiSync
 > Center resets the connector: it re-creates D-BOX's Star Citizen folder and
 > removes SC Shaker's settings there. Afterwards press **Set up connector** in
-> the checklist again.
+> the red banner at the top of the page (or in the App tab's setup checks) again.
 
 ### What it talks to
 
@@ -170,8 +170,9 @@ back.
 
 Open a [New issue](https://github.com/poxin13/sc-shaker/issues/new/choose) and
 pick **Bug report**. It lists what to include. The most useful part is the
-report: on the control page press **Copy report**, or right-click the tray icon
-and choose **Copy report for a bug report**, and paste it into the issue.
+report: on the control page press **Report a bug** (in the bar at the top, or on
+the App tab), or right-click the tray icon and choose **Report a bug (copies
+your setup details)**, and paste it into the issue.
 
 ## Developers: running from a git clone
 
@@ -218,7 +219,7 @@ play a 27-second scripted session through the same encrypted connection the
 game uses. It walks, fires a hand-held burst, takes off, raises the gear, fires
 the ship's guns and a missile, flies a jump point, makes a quantum jump and
 crashes, so the effects it covers play once. It does not cover Explosions,
-Hits taken, VTOL, Turret turning, Landings or EVA thrusters. Footsteps,
+Incoming hits, VTOL thrusters, Turret turning, Jump landings or Suit thrusters. Footsteps,
 Heartbeat and Engine idle start switched off; turn them on first to feel those
 too.
 
@@ -228,11 +229,11 @@ too.
 
 ## The control page
 
-This is a fresh install once a sound card has been chosen. The fader positions
+This is a fresh install once a sound card has been chosen. The slider positions
 and the frequency band are the ones that felt right on the rig under "Tested
 with"; expect to adjust them for your own shaker and seat.
 
-<img src="../docs/control-page.png" alt="The SC Shaker control page: an output picker, a master fader, a fader with on/off and test buttons for each effect, and the shaker tuning controls" width="700">
+<img src="../docs/control-page.png" alt="The SC Shaker control page: a top bar with the connection, setup and update status, four tabs (Effects, Shaker setup, Recordings, App), and on the Effects tab a slider with On/Off and Test buttons for each effect" width="700">
 
 ## Good to know
 

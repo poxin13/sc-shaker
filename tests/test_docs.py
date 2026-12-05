@@ -24,5 +24,5 @@ def test_reference_block_matches_the_defaults():
 
 
 def test_version_and_notes():
-    assert shaker.__version__.startswith("0.3.0")
-    assert (ROOT / "docs/releases/0.3.0.md").is_file()
+    assert shaker.__version__.startswith("0.4.0")
+    assert (ROOT / "docs/releases/0.4.0.md").is_file()
