@@ -12,8 +12,8 @@ def test_page_and_readme_name_the_new_effects():
     page = (ROOT / "shaker/static/index.html").read_text(encoding="utf8")
     assert "<h2>On foot and EVA</h2>" in page
     readme = (ROOT / ".github/README.md").read_text(encoding="utf8")
-    for label in ("Explosions", "Hits taken", "VTOL", "Turret", "G-force",
-                  "Engine idle", "Landings", "EVA thrusters"):
+    for label in ("Explosions", "Incoming hits", "VTOL", "Turret", "G-force",
+                  "Engine idle", "Jump landings", "Suit thrusters"):
         assert label in readme
 
 
