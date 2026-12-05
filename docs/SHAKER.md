@@ -251,8 +251,11 @@ so you can flip it while an effect is playing.
 8. **Fewer things at once.** Within each section, at most **Keep at most** hums
    play (1 to 6, default 3). The rest glide out over about 0.4 s.
 9. **Steady ducking.** Explosions, impacts, hits taken and landings dip the hums
-   by the full Ducking setting. Everything else (your own weapons, ship
-   systems, footsteps, heartbeat) dips them by 30% of it. The dip holds 0.15 s
+   by the full Ducking setting. Your own guns (ship guns and the gun in your
+   hands) dip them only as far as **Your guns dip the hums** says, 0 by
+   default, so turning and thrust stay felt while you fire; the deeper of the
+   two dips applies. Everything else (missiles, ship systems, footsteps,
+   heartbeat) dips them by 30% of the Ducking setting. The dip holds 0.15 s
    after the latest strong thud (0.45 s inside a burst) and releases over
    0.15 s. A crash that ends the flight stops the ship hums with the impact.
 

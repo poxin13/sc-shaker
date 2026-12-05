@@ -25,6 +25,7 @@ def test_feel_box_and_controls():
     assert "Try new feel (A/B)" in PAGE and "/api/feel" in PAGE
     assert 'id="feel"' in PAGE and "hum-cap" in PAGE
     assert "hum_cap" in PAGE and "feel_b" in PAGE and "order:" in PAGE
+    assert 'id: "gun-ducking"' in PAGE and "gun_ducking" in PAGE
     assert PAGE.index('id="trace"') < PAGE.index("Try new feel (A/B)")
 
 

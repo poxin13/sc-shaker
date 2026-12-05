@@ -173,6 +173,7 @@
     color: var(--dim); font-size: 14px; }
   .feelrow .cap input { width: 4.5em; font: inherit; color: var(--ink); background: var(--well);
     border: 1px solid var(--rule); border-radius: 4px; padding: 4px 8px; }
+  .feelrow .cap input[type=range] { width: 12em; padding: 0; border: 0; background: none; }
 
   /* ---- tuning: the band strip, with the tone slider lined up under it ---- */
   /* 6px is half the slider thumb: the strip and the tick labels are inset by
@@ -525,6 +526,7 @@ function syncOrder(settings) {
 // ---------- the A/B box ----------
 const feelRows = [];
 let capHeld = 0;
+let gunHeld = 0;
 function buildFeel(list) {
   const box = $("#feel-rows");
   for (const sw of list) {
@@ -556,12 +558,32 @@ function buildFeel(list) {
         change({ hum_cap: n });
       });
     }
+    // Steady ducking: how far your own guns dip the hums, apart from hits.
+    let gunInput = null, gunOut = null;
+    const paintGun = (v) => {
+      gunInput.value = v; gunOut.textContent = String(v);
+      gunInput.style.setProperty("--v", v + "%");
+    };
+    if (sw.id === "steady_ducking") {
+      gunInput = el("input", { type: "range", id: "gun-ducking", min: 0, max: 100, step: 1 });
+      gunOut = el("output", {}, "0");
+      row.append(el("div", { className: "cap" },
+        el("label", { htmlFor: "gun-ducking" }, "Your guns dip the hums"), gunInput, gunOut, "%"));
+      paintGun(0);
+      gunInput.addEventListener("input", () => {
+        gunHeld = Date.now();
+        paintGun(Math.round(+gunInput.value));
+        change({ gun_ducking: +gunInput.value / 100 });
+      });
+    }
     box.append(row);
     feelRows.push({
       sync(s) {
         if (Date.now() - held > 900) paint(!!(s.feel_b || {})[sw.id]);
         if (capInput && Date.now() - capHeld > 900 && document.activeElement !== capInput
             && s.hum_cap !== undefined) capInput.value = s.hum_cap;
+        if (gunInput && Date.now() - gunHeld > 900 && s.gun_ducking !== undefined)
+          paintGun(Math.round(s.gun_ducking * 100));
       },
     });
   }

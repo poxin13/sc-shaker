@@ -22,6 +22,14 @@ def test_switches_merge(tmp_path):
     assert s.data["feel_b"]["hit_rumble"] is True and "bogus" not in s.data["feel_b"]
 
 
+def test_gun_ducking_default_and_clamped(tmp_path):
+    s = Settings(tmp_path / "shaker.json")
+    assert s.data["gun_ducking"] == 0.0
+    for given, kept in ((0.4, 0.4), (-1, 0.0), (2, 1.0), ("x", 1.0)):
+        s.update({"gun_ducking": given})
+        assert s.data["gun_ducking"] == kept
+
+
 @pytest.mark.parametrize("given, kept", [(0, 1), (9, 6), (2.6, 3), ("x", 3), (None, 3)])
 def test_hum_cap_clamped(tmp_path, given, kept):
     s = Settings(tmp_path / "shaker.json")

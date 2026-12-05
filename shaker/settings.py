@@ -93,7 +93,8 @@ FEEL: dict[str, dict[str, str]] = {
                       "hint": "B: only the most important hums play, at most the number you set; "
                               "drag the rows in each section to set what matters most."},
     "steady_ducking": {"label": "Steady ducking",
-                       "hint": "B: hits dip the hums without pumping, and your own guns barely dip them."},
+                       "hint": "B: hits dip the hums without pumping; your own guns dip them "
+                               "only as far as the slider below."},
 }
 
 # Most important first, per section. Used by the "fewer at once" switch.
@@ -137,6 +138,7 @@ DEFAULTS: dict[str, Any] = {
     "band_high": 70.0,
     "centre": 31.0,          # Hz; effect pitches are centred on this
     "ducking": 0.65,         # how far hits push the continuous rumble down
+    "gun_ducking": 0.0,      # ... and your own guns, with "steady_ducking" on
     "heartbeat_min_bpm": 96.0,
     "tone_level": 0.60,      # strength of the tuning tone and sweep, before master
     "tone_pulsed": False,    # tuning tone as a train of thumps instead of steady
@@ -210,6 +212,8 @@ class Settings:
                 d["check_updates"] = bool(patch["check_updates"])
             if "ducking" in patch:
                 d["ducking"] = _clamp(patch["ducking"], 0.0, 1.0, d["ducking"])
+            if "gun_ducking" in patch:
+                d["gun_ducking"] = _clamp(patch["gun_ducking"], 0.0, 1.0, d["gun_ducking"])
             if "heartbeat_min_bpm" in patch:
                 d["heartbeat_min_bpm"] = _clamp(
                     patch["heartbeat_min_bpm"], 0.0, 200.0, d["heartbeat_min_bpm"])

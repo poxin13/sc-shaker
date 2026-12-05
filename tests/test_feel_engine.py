@@ -7,7 +7,6 @@ import numpy as np
 import pytest
 
 from shaker import engine
-from shaker.engine import DUCK_LIGHT
 from shaker.settings import DEFAULTS
 from test_engine_levels import SR, N, owner_settings, run, envelope, swing
 
@@ -155,12 +154,39 @@ def _ducks(clock, s, schedule, seconds, levels={"thrust": 1.0}):
     return np.array(out)
 
 
-def test_gun_burst_dips_lightly_and_steadily(clock):
+@pytest.mark.parametrize("gun", ["shipgun", "weapon"])
+def test_own_guns_leave_the_hums_alone_by_default(clock, gun):
     s = owner_settings(); s["feel_b"] = {"steady_ducking": True}
-    d = _ducks(clock, s, [(0.5 + 0.1 * k, "shipgun", 0.75) for k in range(20)], 3.0)
-    burst = d[int(0.7 * SR / N):int(2.4 * SR / N)]
-    assert burst.min() >= 1 - DUCK_LIGHT * s["ducking"] - 0.02
-    assert np.percentile(burst, 95) - np.percentile(burst, 5) < 0.05
+    d = _ducks(clock, s, [(0.5 + 0.1 * k, gun, 0.75) for k in range(20)], 3.0)
+    assert d.min() > 0.99
+
+
+def test_gun_ducking_sets_how_far_guns_dip(clock):
+    # Its own slider: the hits' Ducking slider plays no part in it.
+    sched = [(0.5 + 0.1 * k, "shipgun", 0.75) for k in range(20)]
+    seg = slice(int(0.7 * SR / N), int(2.4 * SR / N))
+    dips = []
+    for g in (0.2, 0.6):
+        s = owner_settings(); s["feel_b"] = {"steady_ducking": True}
+        s["gun_ducking"], s["ducking"] = g, 0.0
+        burst = _ducks(clock, s, sched, 3.0)[seg]
+        assert np.percentile(burst, 95) - np.percentile(burst, 5) < 0.05    # steady
+        dips.append(1 - burst.mean())
+    assert dips[0] > 0.02 and dips[1] == pytest.approx(3 * dips[0], rel=0.05)
+
+
+def test_a_hit_under_gunfire_still_dips_by_ducking(clock):
+    s = owner_settings(); s["feel_b"] = {"steady_ducking": True}
+    sched = [(0.5 + 0.1 * k, "shipgun", 0.75) for k in range(20)] + [(1.2, "hit_taken", 1.0)]
+    d = _ducks(clock, s, sched, 3.0)
+    assert d[int(1.1 * SR / N)] > 0.99 and d[int(1.25 * SR / N)] < 0.6
+
+
+def test_gun_ducking_is_only_used_with_steady_ducking(clock):
+    sched = [(0.5 + 0.1 * k, "shipgun", 0.75) for k in range(10)]
+    a = _ducks(clock, owner_settings(), sched, 2.0)
+    s = owner_settings(); s["gun_ducking"] = 0.8
+    assert np.array_equal(a, _ducks(clock, s, sched, 2.0))
 
 
 def test_hit_burst_does_not_pump(clock):

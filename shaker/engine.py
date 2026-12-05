@@ -137,13 +137,14 @@ G_DROP_WEIGHT = 3.0
 # Feel switch steady_ducking: the rumble dips for the whole burst, not hit by hit.
 DUCK_FULL = ("explosion", "impact", "hit_taken", "landing")   # these duck at full weight
 DUCK_LIGHT = 0.3        # every other one-shot ducks at this share of its level
+GUNS = ("shipgun", "weapon")   # your own guns: they dip by the gun_ducking setting instead
 DUCK_HOLD = 0.15        # s; the dip holds this long after a peak
 DUCK_HOLD_BURST = 0.45  # s; ... and this long inside a burst of thuds
 BURST_WINDOW = 0.6      # s; a thud this soon after another is part of a burst
 DUCK_RELEASE_B = 0.15   # s; how quickly the rumble returns once the hold is over
 # Feel switch cut_through: guns step back while these ring out.
 IMPORTANT = ("hit_taken", "explosion", "impact")
-CUT_THROUGH_GUNS = ("shipgun", "weapon")
+CUT_THROUGH_GUNS = GUNS
 CUT_THROUGH_SCALE = 0.3
 
 
@@ -237,6 +238,8 @@ class Engine:
         self._duck_env = 0.0
         self._duck = 1.0
         self._duck_hold_until = 0.0
+        self._gun_env = 0.0             # steady_ducking: your own guns' dip, apart
+        self._gun_hold_until = 0.0
         self._burst_until = 0.0                   # a voice made before this is in a burst
         self._last_thud_at = -1e9
         self._important_until = 0.0
@@ -389,7 +392,7 @@ class Engine:
         if (self._voices or self._pending or self._sweep_pos is not None or self._sweep_amp
                 or self._tone_hz is not None):
             return False
-        if self._duck_env > 1e-4 or self._limit < 0.999:
+        if self._duck_env > 1e-4 or self._gun_env > 1e-4 or self._limit < 0.999:
             return False
         for k in LEVELS:
             if self._amp[k] or self._level[k] or now < self._test_until[k]:
@@ -440,7 +443,7 @@ class Engine:
                                            amp * strength, -int(delay * sr)))
         hits = np.zeros(n)
         peaks = {k: 0.0 for k in EFFECTS}
-        duck_in = thud_in = 0.0
+        duck_in = thud_in = gun_in = gun_thud = 0.0
         if self._voices:
             buses: dict[str, np.ndarray] = {}
             alive = []
@@ -457,6 +460,11 @@ class Engine:
                     bus *= g
                     hits += bus
                     peaks[effect] = float(np.max(np.abs(bus)))
+                    if effect in GUNS:
+                        gun_in = max(gun_in, peaks[effect])
+                        if effect in new_thuds:
+                            gun_thud = max(gun_thud, peaks[effect])
+                        continue
                     weighted = peaks[effect] * (1.0 if effect in DUCK_FULL else DUCK_LIGHT)
                     duck_in = max(duck_in, weighted)
                     if effect in new_thuds:
@@ -618,22 +626,31 @@ class Engine:
 
         # ---- duck the rumble under hits ----
         if self._b("steady_ducking"):
-            # Switch steady_ducking: follow each effect's own level (guns count
-            # lightly), hold a peak a moment, and let go slowly, never faster
-            # than a ringing boom fades.
+            # Switch steady_ducking: follow each effect's own level, hold a peak
+            # a moment, and let go slowly, never faster than a ringing boom
+            # fades. Your own guns keep a dip of their own, as deep as the
+            # gun_ducking setting says; the deeper of the two applies.
             # A new thud nearly as strong as the dip renews the hold too (its
             # first-block peak can sit a hair under the last one's).
+            hold = DUCK_HOLD_BURST if now < self._burst_until else DUCK_HOLD
+            fall = math.exp(-block / DUCK_RELEASE_B)
             if duck_in >= self._duck_env or thud_in >= 0.9 * self._duck_env:
                 self._duck_env = max(duck_in, self._duck_env)
-                self._duck_hold_until = now + (
-                    DUCK_HOLD_BURST if now < self._burst_until else DUCK_HOLD)
+                self._duck_hold_until = now + hold
             elif now >= self._duck_hold_until:
-                self._duck_env = max(duck_in,
-                                     self._duck_env * math.exp(-block / DUCK_RELEASE_B))
+                self._duck_env = max(duck_in, self._duck_env * fall)
+            if gun_in >= self._gun_env or gun_thud >= 0.9 * self._gun_env:
+                self._gun_env = max(gun_in, self._gun_env)
+                self._gun_hold_until = now + hold
+            elif now >= self._gun_hold_until:
+                self._gun_env = max(gun_in, self._gun_env * fall)
+            duck = min(
+                1.0 - float(s["ducking"]) * min(1.0, self._duck_env / 0.4),
+                1.0 - float(s.get("gun_ducking", 0.0)) * min(1.0, self._gun_env / 0.4))
         else:
             hit_peak = float(np.max(np.abs(hits))) if self._voices or hits.any() else 0.0
             self._duck_env = max(hit_peak, self._duck_env * math.exp(-block / DUCK_RELEASE))
-        duck = 1.0 - float(s["ducking"]) * min(1.0, self._duck_env / 0.4)
+            duck = 1.0 - float(s["ducking"]) * min(1.0, self._duck_env / 0.4)
         mix = cont * _ramp(self._duck, duck, n) + hits
         self._duck = duck
 
