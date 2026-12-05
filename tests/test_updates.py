@@ -251,6 +251,36 @@ def test_pip_install_runs_pip_for_real(tmp_path):
     updates.pip_install(Path(sys.executable), app_dir)
 
 
+def test_pip_failure_keeps_pips_last_words(tmp_path, caplog):
+    app_dir = tmp_path / "0.3.0.partial"
+    (app_dir / "shaker").mkdir(parents=True)
+    (app_dir / "shaker" / "requirements.txt").write_text("not a requirement!\n",
+                                                         encoding="utf8")
+    with caplog.at_level("WARNING", logger="shaker.updates"), \
+            pytest.raises(updates.UpdateError) as err:
+        updates.pip_install(Path(sys.executable), app_dir)
+    assert "not a requirement!" in str(err.value)          # pip's own words
+    assert "not a requirement!" in caplog.text
+    message = updates.failure_message(err.value)
+    assert message.startswith("Could not install the Python packages (")
+    assert message.endswith("or run the installer again.")
+
+
+def test_pip_gives_up_after_ten_minutes(tmp_path, monkeypatch):
+    seen = {}
+
+    def slow(cmd, **kw):
+        seen.update(kw)
+        raise subprocess.TimeoutExpired(cmd, kw["timeout"])
+    monkeypatch.setattr(updates.subprocess, "run", slow)
+    with pytest.raises(updates.UpdateError) as err:
+        updates.pip_install(Path(sys.executable), tmp_path)
+    assert seen["timeout"] == 600
+    assert "more than 10 minutes" in updates.failure_message(err.value)
+    assert updates.failure_message(OSError("disk full")) == (
+        "OSError: disk full. Press Update now to try again, or run the installer again.")
+
+
 def test_apply_update_refuses_a_tag_that_is_not_a_version(tmp_path):
     home = make_home(tmp_path)
     fakes = Fakes(github_zip(tmp_path / "gh.zip"))

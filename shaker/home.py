@@ -74,16 +74,26 @@ def _move_dir(src: Path, dst: Path) -> list[str]:
     return left
 
 
+def _same_drive(a: Path, b: Path) -> bool:
+    """Whether a move from `a` into folder `b` is a rename, not a copy."""
+    try:
+        return os.stat(a).st_dev == os.stat(b).st_dev
+    except OSError:
+        return True
+
+
 def migrate_legacy(code_root: Path, data: Path,
-                   failed: list[str] | None = None) -> list[str]:
+                   failed: list[str] | None = None,
+                   copied: list[str] | None = None) -> list[str]:
     """Move settings, certificate, recordings and log from the code folder.
 
     Does nothing when the data folder already has settings, so once
-    data/shaker.json exists nothing is moved again. Returns the names moved.
-    Anything that cannot be moved (a file held open by an older copy still
-    running) stays in the code folder, and "name: error" is appended to
-    `failed` if given. Nothing is ever deleted unless a copy of it exists in
-    the data folder.
+    data/shaker.json exists nothing is moved again. Returns the names moved;
+    those that were on another drive (copied, then removed from the code
+    folder) are also appended to `copied` if given. Anything that cannot be
+    moved (a file held open by an older copy still running) stays in the code
+    folder, and "name: error" is appended to `failed` if given. Nothing is
+    ever deleted unless a copy of it exists in the data folder.
     """
     if (data / "shaker.json").exists():
         return []
@@ -92,6 +102,7 @@ def migrate_legacy(code_root: Path, data: Path,
         src, dst = code_root / name, data / name
         if not src.exists() or dst.exists():
             continue
+        across = not _same_drive(src, data)
         try:
             if src.is_dir():
                 left = _move_dir(src, dst)
@@ -102,6 +113,8 @@ def migrate_legacy(code_root: Path, data: Path,
             else:
                 shutil.move(str(src), str(dst))
             moved.append(name)
+            if across and copied is not None:
+                copied.append(name)
         except OSError as e:
             if not src.is_dir() and src.exists() and dst.exists():
                 dst.unlink(missing_ok=True)      # partial copy of a file

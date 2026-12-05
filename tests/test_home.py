@@ -47,6 +47,27 @@ def test_migrate_moves_old_files(tmp_path):
         assert not (code / name).exists()
 
 
+def test_migrate_says_what_was_copied_across_drives(tmp_path, monkeypatch):
+    from shaker import home as home_mod
+
+    code, data = tmp_path / "code", tmp_path / "data"
+    (code / "certs").mkdir(parents=True)
+    data.mkdir()
+    (code / "shaker.json").write_text("{}")
+    (code / "certs" / "livemotion.crt").write_bytes(b"crt")
+    copied: list[str] = []
+    assert sorted(migrate_legacy(code, data, copied=copied)) == ["certs", "shaker.json"]
+    assert copied == []                          # same drive: renamed
+
+    code2, data2 = tmp_path / "code2", tmp_path / "data2"
+    code2.mkdir()
+    data2.mkdir()
+    (code2 / "shaker.log").write_text("log")
+    monkeypatch.setattr(home_mod, "_same_drive", lambda a, b: False)
+    assert migrate_legacy(code2, data2, copied=copied) == ["shaker.log"]
+    assert copied == ["shaker.log"]
+
+
 def test_migrate_skips_when_data_has_settings(tmp_path):
     code, data = tmp_path / "code", tmp_path / "data"
     code.mkdir()

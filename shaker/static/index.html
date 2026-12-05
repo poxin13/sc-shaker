@@ -913,7 +913,7 @@ function paintUpdate(u) {
   }
   if (!u.available) { line.hidden = true; return; }
   const btn = el("button", { disabled: !u.can_apply }, "Update now");
-  btn.onclick = applyUpdate;
+  btn.onclick = () => { btn.disabled = true; applyUpdate(); };     // one press, one update
   line.replaceChildren(
     el("p", {}, el("b", {}, "Version " + u.available.version + " is available"), " — ",
       el("a", { href: u.available.notes_url, target: "_blank", rel: "noopener" }, "Release notes")),
@@ -923,6 +923,7 @@ function paintUpdate(u) {
   line.hidden = false;
 }
 async function applyUpdate() {
+  if (updating) return;
   updating = true;
   try {
     const r = await post("/api/update/apply");

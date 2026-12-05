@@ -89,6 +89,7 @@ class App:
         self.started_wall = time.time()
         self.updates = updates_mod.UpdateChecker(self.root, __version__)
         self._update_state: dict[str, Any] = {"applying": False, "error": None}
+        self._update_lock = threading.Lock()
         self._update_stop = threading.Event()
         # Set by whatever keeps the process alive (tray, console loop) so that
         # request_quit can end it; see request_quit().
@@ -228,14 +229,17 @@ class App:
 
     def start_update(self) -> str | None:
         """Install the available release in the background, then quit so the
-        launcher can start it. Returns why not, or None if it was started."""
-        found = self.updates.available
-        info = self.update_info()
-        if found is None:
-            return "no update is available"
-        if not info["can_apply"]:
-            return info["reason"]
-        self._update_state.update(applying=True, error=None)
+        launcher can start it. Returns why not, or None if it was started.
+        Two presses at once start one update: the check and the start are
+        one step under the lock."""
+        with self._update_lock:
+            found = self.updates.available
+            info = self.update_info()
+            if found is None:
+                return "no update is available"
+            if not info["can_apply"]:
+                return info["reason"]
+            self._update_state.update(applying=True, error=None)
         threading.Thread(target=self._apply_update, args=(found,),
                          name="shaker-update", daemon=True).start()
         return None
@@ -245,7 +249,8 @@ class App:
             updates_mod.apply_update(release, self.root.parent)
         except Exception as e:
             log.exception("update to %s failed", release.version)
-            self._update_state.update(applying=False, error=f"{type(e).__name__}: {e}")
+            self._update_state.update(applying=False,
+                                      error=updates_mod.failure_message(e))
             return
         log.info("updated to %s; restarting", release.version)
         self.request_quit()

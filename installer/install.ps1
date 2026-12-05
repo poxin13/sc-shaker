@@ -372,9 +372,15 @@ function Get-ZipSource([string]$Path, [bool]$Downloaded, [string]$Version) {
     } finally {
         $archive.Dispose()
     }
+    $found = Get-VersionFromInit $text "$Path ($name)"
     if (-not $Version) {
-        $Version = Get-VersionFromInit $text "$Path ($name)"
-        Say "Using SC Shaker $Version from $Path"
+        Say "Using SC Shaker $found from $Path"
+        $Version = $found
+    } elseif ($found -ne $Version) {
+        # The release is mislabelled: installing it as $Version would make the
+        # app offer the same update again and again.
+        if ($Downloaded) { Remove-Item -LiteralPath $Path -Force -ErrorAction SilentlyContinue }
+        Fail "GitHub's latest release is version $Version, but its code says $found (shaker/__init__.py), so it was not installed. Please report this at https://github.com/$Repo/issues."
     }
     return @{ Kind = 'zip'; Path = $Path; Root = $root; Version = $Version; Downloaded = $Downloaded }
 }

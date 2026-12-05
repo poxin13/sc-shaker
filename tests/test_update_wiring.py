@@ -1,6 +1,7 @@
 """The update check and install as the app and its settings expose them."""
 from __future__ import annotations
 
+import threading
 import time
 
 from shaker.settings import Settings
@@ -76,7 +77,46 @@ def test_failed_update_is_reported_and_app_keeps_running(tmp_path, monkeypatch):
     assert app.start_update() is None
     wait_until(lambda: not app.update_info()["applying"])
     assert "pip failed" in app.update_info()["error"]
+    assert app.update_info()["error"].endswith("or run the installer again.")
     assert not quit_called
+
+
+def test_two_presses_at_once_start_one_update(tmp_path, monkeypatch):
+    app = make_app(tmp_path, monkeypatch, found=release())
+    release_it = threading.Event()
+    calls = []
+
+    def slow_apply(rel, home):
+        calls.append(rel.version)
+        release_it.wait(5)
+        raise RuntimeError("stop here")
+    monkeypatch.setattr("shaker.updates.apply_update", slow_apply)
+    # Every check of "can it start?" yields to the other threads, so without
+    # the lock several presses would all pass it.
+    real_info = app.update_info
+
+    def info_then_yield():
+        info = real_info()
+        time.sleep(0.01)
+        return info
+    monkeypatch.setattr(app, "update_info", info_then_yield)
+    barrier = threading.Barrier(8)
+    answers = []
+
+    def press():
+        barrier.wait()
+        answers.append(app.start_update())
+    threads = [threading.Thread(target=press) for _ in range(8)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join(5)
+    assert answers.count(None) == 1, answers
+    assert set(answers) - {None} == {"Updating."}
+    wait_until(lambda: calls)
+    release_it.set()
+    wait_until(lambda: not real_info()["applying"])
+    assert calls == ["9.0.0"]
 
 
 def test_request_quit_stops_then_calls_back(tmp_path, monkeypatch):

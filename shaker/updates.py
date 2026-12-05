@@ -30,6 +30,7 @@ from . import __version__
 
 REPO = "poxin13/sc-shaker"
 CHECK_EVERY = 24 * 3600.0
+PIP_TIMEOUT_S = 600
 _VERSION = re.compile(r"v?(\d+(?:\.\d+)*)")
 CREATE_NO_WINDOW = 0x08000000
 DETACHED_PROCESS = 0x00000008
@@ -160,14 +161,42 @@ def download_file(url: str, dest: Path) -> None:
         shutil.copyfileobj(resp, out)
 
 
+class UpdateError(Exception):
+    """A failure the page can show as it is."""
+
+
+def failure_message(error: BaseException) -> str:
+    """What the page says after a failed update; it always offers the installer."""
+    text = str(error) if isinstance(error, UpdateError) else f"{type(error).__name__}: {error}"
+    text = text.strip().rstrip(".")
+    return f"{text}. Press Update now to try again, or run the installer again."
+
+
+def _tail(output: bytes, lines: int) -> list[str]:
+    text = output.decode("utf-8", errors="replace")
+    return [line for line in text.splitlines() if line.strip()][-lines:]
+
+
 def pip_install(python_exe: Path, app_dir: Path) -> None:
     # -E -s and --isolated, as in the installer: ignore PYTHON* and PIP_*
     # variables, pip settings and user site-packages from elsewhere.
-    subprocess.run(
-        [str(python_exe), "-E", "-s", "-m", "pip", "install", "--isolated",
-         "--disable-pip-version-check",
-         "-r", str(Path(app_dir) / "shaker" / "requirements.txt")],
-        check=True, capture_output=True, creationflags=CREATE_NO_WINDOW)
+    # -X utf8: its output is read back, and may carry any user name.
+    try:
+        done = subprocess.run(
+            [str(python_exe), "-E", "-s", "-X", "utf8", "-m", "pip", "install",
+             "--isolated", "--no-input", "--disable-pip-version-check",
+             "-r", str(Path(app_dir) / "shaker" / "requirements.txt")],
+            capture_output=True, timeout=PIP_TIMEOUT_S, creationflags=CREATE_NO_WINDOW)
+    except subprocess.TimeoutExpired:
+        log.warning("pip took more than %d seconds; stopped", PIP_TIMEOUT_S)
+        raise UpdateError(f"Installing the Python packages took more than "
+                          f"{PIP_TIMEOUT_S // 60} minutes. Check your internet "
+                          f"connection") from None
+    if done.returncode != 0:
+        log.warning("pip failed (exit code %d):\n%s", done.returncode,
+                    "\n".join(_tail(done.stderr, 30)))
+        why = " ".join(_tail(done.stderr, 3)) or f"exit code {done.returncode}"
+        raise UpdateError(f"Could not install the Python packages ({why})")
 
 
 def launch_launcher(home: Path, after_pid: int) -> None:

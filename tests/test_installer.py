@@ -436,14 +436,26 @@ def test_uninstall_quits_the_app_and_removes_everything_with_remove_data(tmp_pat
 
 
 def test_uninstall_refuses_a_folder_that_is_not_an_install(tmp_path):
-    folder = tmp_path / "not an install"
-    folder.mkdir()
-    shutil.copy(UNINSTALL_PS1, folder / "uninstall.ps1")
-    (folder / "launch.pyw").write_text("keep me", encoding="utf8")
-    result = uninstall(folder / "uninstall.ps1", "-RemoveData")
+    folder = tmp_path / "not an install"          # what a git clone's data leaves
+    (folder / "data").mkdir(parents=True)
+    (folder / "data" / "shaker.json").write_text("{}", encoding="utf8")
+    result = uninstall(UNINSTALL_PS1, "-Home", folder, "-RemoveData")
     assert result.returncode == 1, result.out
     assert "does not look like an SC Shaker install" in result.out
-    assert names(folder) == ["launch.pyw", "uninstall.ps1"]
+    assert names(folder) == ["data"] and names(folder / "data") == ["shaker.json"]
+
+
+@pytest.mark.parametrize("left", [["uninstall.ps1"], ["launch.pyw", "uninstall.ps1"]])
+def test_uninstall_finishes_one_that_stopped_halfway(tmp_path, left):
+    """An uninstall that stopped after removing Python and the app can be run
+    again from the shortcut it left."""
+    home = fake_install(tmp_path)
+    for name in names(home):
+        if name not in left + ["data"]:
+            shutil.rmtree(home / name) if (home / name).is_dir() else (home / name).unlink()
+    result = uninstall(home / "uninstall.ps1", "-RemoveData")
+    assert result.returncode == 0, result.out
+    assert not home.exists()
 
 
 @pytest.mark.parametrize("which, says", [
@@ -531,6 +543,59 @@ def test_restore_runs_when_only_our_certificate_is_left(tmp_path):
     result, _ = restore_for_real(tmp_path, home, tree)
     assert result.returncode == 0, result.out
     assert_dbox_back(tree)
+
+
+def test_a_declined_restore_prompt_asks_before_going_on(tmp_path):
+    """Windows refusing the restore stops the uninstall unless the user, at
+    the window, says to go on. Nobody there: it stops without asking."""
+    home = restore_home(tmp_path)
+    tree = fake_dbox(tmp_path / "LiveMotion")
+    assert connector.run_apply(home / "data" / "certs", 51666, livemotion=tree)[0]
+    out = tmp_path / "outcomes.json"
+    result = dot_source(
+        tmp_path,
+        "$u.Remove('SkipConnector'); $u.LiveMotionDir = $env:T_TREE; . $env:T_UNINSTALL @u;"
+        "function Start-Elevated($Info) {"
+        "  throw (New-Object System.ComponentModel.Win32Exception 1223) };"
+        "function Test-CanAsk { return $global:canAsk };"
+        "function Read-Host($Prompt) { $global:asked += 1; return $global:answer };"
+        "$outcomes = [ordered]@{};"
+        "foreach ($case in @(@('yes', $true, 'y'), @('no', $true, ''), @('nobody', $false, 'y'))) {"
+        "  $global:canAsk = $case[1]; $global:answer = $case[2]; $global:asked = 0;"
+        "  try { Restore-Connector $env:T_HOME *> $null; $what = 'went on' }"
+        "  catch { $what = $_.Exception.Message };"
+        "  $outcomes[$case[0]] = @($what, $global:asked) };"
+        "[IO.File]::WriteAllText($env:T_OUT, ($outcomes | ConvertTo-Json), [Text.Encoding]::UTF8)",
+        home=home, tree=tree, out=out)
+    assert result.returncode == 0, result.out
+    outcomes = json.loads(out.read_text(encoding="utf-8-sig"))
+    assert outcomes["yes"] == ["went on", 1]
+    stop = outcomes["no"][0]
+    assert stop.startswith("Windows did not allow it (") and "nothing was removed" in stop
+    assert outcomes["no"][1] == 1
+    assert outcomes["nobody"] == [stop, 0]
+    assert (tree / "LiveMotionConnector" / "livemotion.crt.sc-api-backup").exists()
+
+
+def test_install_refuses_a_release_whose_code_has_another_version(tmp_path, release_zip):
+    download = tmp_path / "download.zip"
+    shutil.copy(release_zip, download)
+    out = tmp_path / "zip.json"
+    result = dot_source(
+        tmp_path,
+        ". $env:T_INSTALL @i; Test-Windows; $found = [ordered]@{};"
+        f"$found.same = (Get-ZipSource $env:T_ZIP $true '{VERSION}').Version;"
+        "try { [void](Get-ZipSource $env:T_ZIP $true '9.9.9'); $found.other = 'went on' }"
+        "catch { $found.other = $_.Exception.Message };"
+        "$found.kept = Test-Path -LiteralPath $env:T_ZIP;"
+        "[IO.File]::WriteAllText($env:T_OUT, ($found | ConvertTo-Json), [Text.Encoding]::UTF8)",
+        zip=download, out=out)
+    assert result.returncode == 0, result.out
+    found = json.loads(out.read_text(encoding="utf-8-sig"))
+    assert found["same"] == VERSION
+    assert found["other"].startswith(
+        f"GitHub's latest release is version 9.9.9, but its code says {VERSION}")
+    assert found["kept"] is False                  # the mislabelled download is removed
 
 
 def test_connector_changed(tmp_path):

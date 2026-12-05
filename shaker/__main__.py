@@ -60,7 +60,8 @@ def main(argv: list[str] | None = None) -> int:
 
     root = data_dir()
     failed: list[str] = []
-    moved = migrate_legacy(CODE_ROOT, root, failed)     # before the log file is opened
+    copied: list[str] = []
+    moved = migrate_legacy(CODE_ROOT, root, failed, copied)  # before the log file is opened
     handlers: list[logging.Handler] = [logging.handlers.RotatingFileHandler(
         root / "shaker.log", maxBytes=512_000, backupCount=1, encoding="utf8")]
     if sys.stderr is not None:              # absent when started without a console
@@ -73,6 +74,9 @@ def main(argv: list[str] | None = None) -> int:
         log.warning("could not move %s", problem)
     if moved:
         log.info("moved %s from %s to %s", ", ".join(moved), CODE_ROOT, root)
+    if copied:
+        log.info("%s %s on another drive, so copied to %s and then removed from %s",
+                 ", ".join(copied), "was" if len(copied) == 1 else "were", root, CODE_ROOT)
 
     url = f"http://127.0.0.1:{args.ui_port}/"
     if already_running(url):

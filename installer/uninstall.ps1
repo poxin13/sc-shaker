@@ -135,14 +135,20 @@ function Assert-DedicatedHome([string]$HomeDir) {
 }
 
 # Only ever remove things from a folder the installer made: it has the
-# launcher and the Python or app folder.
+# launcher or the uninstaller. (Assert-DedicatedHome already made sure it holds
+# nothing but SC Shaker's names, so an uninstall that stopped halfway can be
+# run again from the shortcuts it left.)
 function Assert-Install([string]$HomeDir) {
     $hasLauncher = Test-Path -LiteralPath (Join-Path $HomeDir 'launch.pyw') -PathType Leaf
-    $hasFiles = (Test-Path -LiteralPath (Join-Path $HomeDir 'app') -PathType Container) -or
-                (Test-Path -LiteralPath (Join-Path $HomeDir 'python') -PathType Container)
-    if (-not ($hasLauncher -and $hasFiles)) {
+    $hasUninstaller = Test-Path -LiteralPath (Join-Path $HomeDir 'uninstall.ps1') -PathType Leaf
+    if (-not ($hasLauncher -or $hasUninstaller)) {
         Fail "$HomeDir does not look like an SC Shaker install, so nothing was removed."
     }
+}
+
+# Whether there is someone at the window to answer a question.
+function Test-CanAsk {
+    return -not [Console]::IsInputRedirected
 }
 
 function Get-KeepData([string]$HomeDir) {
@@ -150,9 +156,18 @@ function Get-KeepData([string]$HomeDir) {
     if ($KeepData) { return $true }
     if ($RemoveData) { return $false }
     if (-not (Test-Path -LiteralPath (Join-Path $HomeDir 'data'))) { return $true }
-    if ([Console]::IsInputRedirected) { return $true }      # nobody to ask: keep
+    if (-not (Test-CanAsk)) { return $true }                # nobody to ask: keep
     $answer = Read-Host 'Keep your settings and recordings? (Y/n)'
     return ($answer -notmatch '^\s*n')
+}
+
+# After Windows refused the restore (the prompt declined, or no administrator
+# to approve it): go on only if the user says so. Nobody to ask: stop.
+function Confirm-SkipRestore([string]$Reason) {
+    if (-not (Test-CanAsk)) { return $false }
+    Say "Windows did not allow it ($Reason)."
+    $answer = Read-Host 'Continue without putting D-BOX''s connector back? (y/N)'
+    return ($answer -match '^\s*y')
 }
 
 function Stop-RunningShaker {
@@ -235,7 +250,12 @@ function Restore-Connector([string]$HomeDir) {
     try {
         $process = Start-Elevated (New-RestoreInfo $HomeDir $appDir $result)
     } catch {
-        Fail "Windows did not allow it ($(Get-Reason $_.Exception)), so nothing was removed. Run the uninstaller again and choose Yes."
+        $reason = Get-Reason $_.Exception
+        if (Confirm-SkipRestore $reason) {
+            Say 'Going on. D-BOX''s connector still points at SC Shaker.'
+            return
+        }
+        Fail "Windows did not allow it ($reason), so nothing was removed. Run the uninstaller again and choose Yes."
     }
     Complete-Restore $process $result
 }
