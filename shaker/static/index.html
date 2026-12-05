@@ -70,7 +70,7 @@
     margin: 0 0 4px; font-size: 21px; font-weight: 600; font-stretch: 85%;
   }
   .lede { margin: 0 0 14px; color: var(--dim); max-width: 62ch; font-size: 15px; }
-  .small { margin: 0 0 6px; color: var(--dim); font-size: 13.5px; line-height: 1.35; }
+  .fine { margin: 0 0 6px; color: var(--dim); font-size: 13.5px; line-height: 1.35; }
   .alert { color: var(--amber); }
   .alert.bad { color: var(--red); }
 
@@ -441,7 +441,7 @@
       <div class="bar">
         <button id="rescan">Look for sound cards again</button>
       </div>
-      <p class="small" id="audio">Checking sound cards</p>
+      <p class="fine" id="audio">Checking sound cards</p>
     </section>
 
     <section class="panel" id="tune">
@@ -526,7 +526,7 @@
         <span>Star Citizen</span>
         <span class="val" id="conn-state">Starting</span>
       </div>
-      <p class="small" id="conn-advice" hidden>Start SC Shaker before the game. A game that is already open connects the next time it sets up D-BOX, or restart it.</p>
+      <p class="fine" id="conn-advice" hidden>Start SC Shaker before the game. A game that is already open connects the next time it sets up D-BOX, or restart it.</p>
       <div class="kv">
         <span>Ship</span>
         <span class="val" id="conn-ship"></span>
@@ -1283,7 +1283,7 @@ async function poll() {
 
   // the playing line, under Sound card
   const line = $("#audio");
-  line.className = "small";
+  line.className = "fine";
   if (audio.error) {
     line.classList.add("alert", "bad");
     line.textContent = "Cannot play: " + audio.error + ". Trying again every few seconds.";

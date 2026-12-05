@@ -147,6 +147,13 @@ console.log(JSON.stringify([versionLine("0.4.0", false), versionLine("0.4.0", tr
     assert "const NOTE_MS = 20000;" in PAGE and "setTimeout(clearReport, NOTE_MS)" in PAGE
 
 
+def test_small_text_style_leaves_the_switches_alone():
+    # every option switch is a "seg small" group: a bare .small rule would restyle them all
+    assert 'className: "seg small"' in PAGE
+    assert not re.search(r"^\s*\.small\b[^{]*\{", PAGE, re.M)
+    assert 'class="fine" id="audio"' in PAGE and 'line.className = "fine"' in PAGE
+
+
 def test_limiter_names_overall_strength():
     assert "Lower the master" not in PAGE and "Lower Overall strength" in PAGE
 
