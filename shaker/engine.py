@@ -378,19 +378,20 @@ class Engine:
 
         # ---- hits ----
         size_pitch = self._b("size_pitch")
-        thud = False
+        new_thuds: set[str] = set()      # effects that made a sound this block
         while self._pending:
             effect, key, strength = self._pending.popleft()
-            if now - self._last_thud_at <= BURST_WINDOW:
-                self._burst_until = now + BURST_WINDOW
-            self._last_thud_at = now
-            thud = True
-            if effect in IMPORTANT:
-                span = max(0.15, 3.0 * max(v[4] for v in HITS[key]))
-                self._important_until = max(self._important_until, now + span)
-            elif (effect in CUT_THROUGH_GUNS and now < self._important_until
-                  and self._b("cut_through")):
-                strength *= CUT_THROUGH_SCALE
+            if self._gain(effect):          # a muted or switched-off effect makes no sound
+                if now - self._last_thud_at <= BURST_WINDOW:
+                    self._burst_until = now + BURST_WINDOW
+                self._last_thud_at = now
+                new_thuds.add(effect)
+                if effect in IMPORTANT:
+                    span = max(0.15, 3.0 * max(v[4] for v in HITS[key]))
+                    self._important_until = max(self._important_until, now + span)
+                elif (effect in CUT_THROUGH_GUNS and now < self._important_until
+                      and self._b("cut_through")):
+                    strength *= CUT_THROUGH_SCALE
             # Switch size_pitch: a bigger hit sounds deeper, a small one higher.
             deeper = 1.15 - 0.30 * strength if size_pitch and effect in PITCHED_BY_SIZE else 1.0
             for delay, f0, f1, glide, decay, amp in HITS[key]:
@@ -399,7 +400,7 @@ class Engine:
                                            amp * strength, -int(delay * sr)))
         hits = np.zeros(n)
         peaks = {k: 0.0 for k in EFFECTS}
-        duck_in = 0.0
+        duck_in = thud_in = 0.0
         if self._voices:
             buses: dict[str, np.ndarray] = {}
             alive = []
@@ -416,8 +417,10 @@ class Engine:
                     bus *= g
                     hits += bus
                     peaks[effect] = float(np.max(np.abs(bus)))
-                    duck_in = max(duck_in, peaks[effect]
-                                  * (1.0 if effect in DUCK_FULL else DUCK_LIGHT))
+                    weighted = peaks[effect] * (1.0 if effect in DUCK_FULL else DUCK_LIGHT)
+                    duck_in = max(duck_in, weighted)
+                    if effect in new_thuds:
+                        thud_in = max(thud_in, weighted)
 
         # ---- continuous levels ----
         # They all play on one shared tone, a fundamental and its 2nd harmonic,
@@ -525,7 +528,9 @@ class Engine:
             # Switch steady_ducking: follow each effect's own level (guns count
             # lightly), hold a peak a moment, and let go slowly, never faster
             # than a ringing boom fades.
-            if duck_in >= self._duck_env or thud:     # a new thud always renews the hold
+            # A new thud nearly as strong as the dip renews the hold too (its
+            # first-block peak can sit a hair under the last one's).
+            if duck_in >= self._duck_env or thud_in >= 0.9 * self._duck_env:
                 self._duck_env = max(duck_in, self._duck_env)
                 self._duck_hold_until = now + (
                     DUCK_HOLD_BURST if now < self._burst_until else DUCK_HOLD)

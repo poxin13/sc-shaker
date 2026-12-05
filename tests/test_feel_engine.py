@@ -193,3 +193,23 @@ def test_ducking_switches_off_match_the_old_numbers(clock):
     a = _ducks(clock, owner_settings(), sched, 2.0)
     s = owner_settings(); s["feel_b"] = {"steady_ducking": False, "cut_through": False}
     assert np.array_equal(a, _ducks(clock, s, sched, 2.0))
+
+
+def test_gun_fire_after_a_hit_settles_at_the_light_dip(clock):
+    s = owner_settings(); s["feel_b"] = {"steady_ducking": True}
+    sched = [(0.5, "hit_taken", 1.0)] + [(0.6 + 0.1 * k, "shipgun", 0.75) for k in range(20)]
+    d = _ducks(clock, s, sched, 3.0)
+    gun = _ducks(clock, s, [(0.5 + 0.1 * k, "shipgun", 0.75) for k in range(25)], 3.0)
+    light = gun[int(1.0 * SR / N):int(2.4 * SR / N)].min()      # the gun-only dip
+    after = d[int(2.0 * SR / N):int(2.5 * SR / N)]
+    assert abs(after.mean() - light) < 0.03
+
+
+def test_a_switched_off_thud_does_not_cut_guns_or_count(clock):
+    s = owner_settings(); s["feel_b"] = {"cut_through": True}
+    s["effects"]["hit_taken"]["on"] = False
+    e = engine.Engine(s, SR)
+    e.trigger("hit_taken", 1.0); e.trigger("shipgun", 0.75)
+    e.render(N)
+    assert e._important_until == 0.0
+    assert max(v.amp for v in e._voices if v.effect == "shipgun") == pytest.approx(0.75)
