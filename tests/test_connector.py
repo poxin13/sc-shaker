@@ -99,6 +99,32 @@ def test_wrong_port_and_cert_mismatch(tree, certs):
     assert s.folders[0].cert_matches is False and s.folders[1].cert_matches is True
 
 
+def test_game_folder_without_the_dll_does_not_point_here(tree, certs):
+    """The game loads the DLL from its own folder only. On 2026-12-05 D-BOX
+    removed that copy; config and certificate were still SC Shaker's."""
+    install_dbox(tree)
+    dbox_star_citizen(tree)
+    assert run_apply(certs, PORT, livemotion=tree)[0]
+    (tree / "StarCitizen" / "dbxLive64.dll").unlink()
+    s = status(PORT, certs / "livemotion.crt", tree)
+    assert s.installed is True and s.points_here is False
+    connector_folder, game = s.folders
+    assert connector_folder.dll is True and game.dll is False
+    assert game.aimed(PORT) and not game.ok(PORT)
+
+
+def test_apply_puts_back_a_missing_game_dll(tree, certs):
+    install_dbox(tree)
+    dbox_star_citizen(tree)
+    (tree / "StarCitizen" / "dbxLive64.dll").unlink()
+    ok, msg = run_apply(certs, PORT, livemotion=tree)
+    assert ok, msg
+    game_dll = tree / "StarCitizen" / "dbxLive64.dll"
+    assert game_dll.read_bytes() == (tree / "LiveMotionConnector" / "dbxLive64.dll").read_bytes()
+    assert "dbxLive64.dll" in msg
+    assert status(PORT, certs / "livemotion.crt", tree).points_here is True
+
+
 def test_dbox_installed_later(tree, certs):
     crt = certs / "livemotion.crt"
     assert status(PORT, crt, tree).installed is False
