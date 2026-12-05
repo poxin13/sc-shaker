@@ -98,6 +98,7 @@ LEVEL_PITCH: dict[str, tuple[float, float]] = {
     "wormhole": (30.0, 8.0),
 }
 PITCHED_BY_SIZE = ("hit_taken", "explosion", "impact")   # feel switch size_pitch
+STEADY_SWELL = math.sqrt(0.55 ** 2 + 0.45 ** 2 / 2)   # RMS of the flutter, so steady is as loud
 TURN_DEPTH_TIME = 0.1   # s; how long the maneuver flutter takes to fade in or out
 HARMONIC_FADE = 0.9     # the shared tone's 2nd harmonic fades out from this x band_high
 QUANTUM_DRIFT_HZ = 0.2  # how slowly the colour of the quantum hum drifts
@@ -448,7 +449,8 @@ class Engine:
                 elif k == "maneuver":
                     # A 7 Hz flutter; the LFO runs either way to keep its phase.
                     lfo = self._turn_lfo.render(7.0, n, sr)
-                    swell = 1.0 - self._turn_depth * (0.45 - 0.45 * lfo)
+                    d = self._turn_depth
+                    swell = (1.0 - d) * STEADY_SWELL + d * (0.55 + 0.45 * lfo)
                     w1, w2 = 1.0, 0.0
                 else:  # speed: a plain hum
                     w1, w2 = 1.0, 0.0

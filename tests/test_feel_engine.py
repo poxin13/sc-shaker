@@ -47,3 +47,11 @@ def test_flipping_steady_maneuver_mid_play_does_not_click(clock):
     s["feel_b"] = {"steady_maneuver": True}
     b = run(clock, e, {"maneuver": 0.8}, 1.0)
     assert np.max(np.abs(np.diff(np.concatenate([a, b])))) < 0.05
+
+
+def test_steady_maneuver_is_as_loud_as_the_flutter(clock):
+    def rms(feel):
+        s = owner_settings(); s["feel_b"] = feel
+        x = run(clock, engine.Engine(s, SR), {"maneuver": 0.8}, 3.0)[SR:]
+        return float(np.sqrt(np.mean(x ** 2)))
+    assert rms({"steady_maneuver": True}) == pytest.approx(rms({}), rel=0.10)
