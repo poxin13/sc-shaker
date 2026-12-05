@@ -31,7 +31,7 @@ What you feel:
 | Explosions, sized by the game's own intensity | Heartbeat (off until you switch it on) |
 | Hits taken | Landings, harder the further you fell |
 | Collisions and hard landings, sized by the hit | EVA thrusters |
-| Thrust, speed and maneuvering | |
+| Thrust, speed and turning | |
 | VTOL nozzles tilting | |
 | Turret turning, by how fast you turn | |
 | G-force in hard turns and burns | |
