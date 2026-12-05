@@ -431,9 +431,5 @@ class App:
     def meta(self) -> list[dict[str, Any]]:
         have = self.settings.data["effects"]
         return [{"id": k, "label": v["label"], "hint": v["hint"], "kind": v["kind"],
-                 "group": v["group"]}
+                 "group": v["group"], "panel": v["panel"]}
                 for k, v in settings_mod.EFFECTS.items() if k in have]
-
-    def feel_meta(self) -> list[dict[str, Any]]:
-        return [{"id": k, "label": v["label"], "hint": v["hint"]}
-                for k, v in settings_mod.FEEL.items()]

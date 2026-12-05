@@ -17,87 +17,78 @@ from typing import Any
 # `group` is the heading it sits under: "ship" (in a ship) or "foot" (on foot).
 # An effect starts switched on unless it says `"on": False`.
 EFFECTS: dict[str, dict[str, Any]] = {
-    "shipgun":   {"kind": "hit",   "gain": 0.35, "group": "ship", "label": "Ship guns",
-                  "hint": "A kick for each shot from the ship's guns."},
-    "missile":   {"kind": "hit",   "gain": 0.70, "group": "ship", "label": "Missile launch",
-                  "hint": "A clunk as the missile drops, then the rush of it leaving."},
-    "explosion": {"kind": "hit",   "gain": 0.72, "group": "ship", "label": "Explosions",
-                  "hint": "A deep boom when a missile or a ship blows up near you, at the strength the game reports."},
-    "impact":    {"kind": "hit",   "gain": 0.80, "group": "ship", "label": "Impacts",
-                  "hint": "A heavy thump when the ship hits something."},
-    "hit_taken": {"kind": "hit",   "gain": 0.65, "group": "ship", "label": "Hits taken",
-                  "hint": "A dull thud each time your ship is shot."},
-    "thrust":    {"kind": "level", "gain": 0.12, "group": "ship", "label": "Thrust",
-                  "hint": "Rumble that follows how hard the engines are pushing."},
-    "speed":     {"kind": "level", "gain": 0.08, "group": "ship", "label": "Speed hum",
-                  "hint": "A steady low hum that rises with speed."},
-    "maneuver":  {"kind": "level", "gain": 0.18, "group": "ship", "label": "Maneuvering",
-                  "hint": "A flutter while the ship is rotating quickly."},
-    "gforce":    {"kind": "level", "gain": 0.18, "group": "ship", "label": "G-force",
-                  "hint": "A heavy rumble while hard turns and burns press you into the seat."},
-    "idle":      {"kind": "level", "gain": 0.25, "group": "ship", "label": "Engine idle",
-                  "on": False,
-                  "hint": "A low, steady hum while the ship is powered."},
-    "quantum":   {"kind": "level", "gain": 0.25, "group": "ship", "label": "Quantum travel",
-                  "hint": "The drive winding up, a hum for the length of the jump, and "
-                          "a thump as the ship drops out."},
-    "wormhole":  {"kind": "level", "gain": 0.55, "group": "ship", "label": "Wormhole",
-                  "hint": "The pull at a jump point and the buffeting inside the "
-                          "tunnel, at the strength the game reports."},
-    "power":     {"kind": "hit",   "gain": 0.45, "group": "ship", "label": "Power on / off",
-                  "hint": "A rising rumble as the ship powers up, a falling one as it "
-                          "shuts down."},
-    "gear":      {"kind": "hit",   "gain": 0.60, "group": "ship", "label": "Landing gear",
-                  "hint": "A clunk as the gear starts and as it locks, with the motor "
-                          "ticking in between."},
-    "vtol":      {"kind": "level", "gain": 0.25, "group": "ship", "label": "VTOL",
-                  "hint": "A motor whir while the engines swing for VTOL, and a clunk "
-                          "as they lock."},
-    "turret":    {"kind": "level", "gain": 0.18, "group": "ship", "label": "Turret turning",
-                  "hint": "A motor hum that follows how fast you turn a turret."},
-    "ship":      {"kind": "hit",   "gain": 0.35, "group": "ship", "label": "Ship events",
-                  "hint": "A clunk when you take or leave a seat, or toggle decoupled mode."},
-    "weapon":    {"kind": "hit",   "gain": 0.35, "group": "foot", "label": "Hand-held weapons",
-                  "hint": "A kick for each shot, sized by the recoil the game reports."},
-    "footstep":  {"kind": "hit",   "gain": 0.19, "group": "foot", "label": "Footsteps",
-                  "on": False,
-                  "hint": "A light tap for each step, softer for gentle steps."},
-    "landing":   {"kind": "hit",   "gain": 0.30, "group": "foot", "label": "Landings",
-                  "hint": "A thump when you land after a jump or a fall, harder the further you fell."},
-    "eva":       {"kind": "level", "gain": 0.28, "group": "foot", "label": "EVA thrusters",
-                  "hint": "A soft rumble while your suit's thrusters push, stronger when they brake."},
-    "heartbeat": {"kind": "hit",   "gain": 0.22, "group": "foot", "label": "Heartbeat",
-                  "on": False,
-                  "hint": "Your character's pulse, once it climbs past the threshold. "
-                          "It also plays while you are seated."},
+    "shipgun": {"kind": "hit", "gain": 0.35, "group": "ship", "panel": "weapons",
+        "label": "Ship guns",
+        "hint": "A kick for each shot from your ship's guns."},
+    "missile": {"kind": "hit", "gain": 0.70, "group": "ship", "panel": "weapons",
+        "label": "Missile launches",
+        "hint": "A clunk as the missile drops, then the rush of it leaving."},
+    "explosion": {"kind": "hit", "gain": 0.72, "group": "ship", "panel": "weapons",
+        "label": "Explosions",
+        "hint": "A deep boom when a missile or a ship blows up near you."},
+    "impact": {"kind": "hit", "gain": 0.80, "group": "ship", "panel": "weapons",
+        "label": "Collisions",
+        "hint": "A heavy thump when your ship hits something."},
+    "hit_taken": {"kind": "hit", "gain": 0.65, "group": "ship", "panel": "weapons",
+        "label": "Incoming hits",
+        "hint": "A dull thud each time your ship is shot."},
+    "thrust": {"kind": "level", "gain": 0.12, "group": "ship", "panel": "flight",
+        "label": "Thrust",
+        "hint": "Rumble that follows how hard the engines push."},
+    "speed": {"kind": "level", "gain": 0.08, "group": "ship", "panel": "flight",
+        "label": "Speed",
+        "hint": "A low hum that rises with speed."},
+    "maneuver": {"kind": "level", "gain": 0.18, "group": "ship", "panel": "flight",
+        "label": "Turning",
+        "hint": "A tone while the ship rotates quickly: steady, or a 7 Hz flutter."},
+    "gforce": {"kind": "level", "gain": 0.18, "group": "ship", "panel": "flight",
+        "label": "G-force",
+        "hint": "A heavy rumble while hard turns and burns press you into the seat."},
+    "idle": {"kind": "level", "gain": 0.25, "group": "ship", "panel": "systems", "on": False,
+        "label": "Engine idle",
+        "hint": "A low, steady hum while the ship is powered."},
+    "quantum": {"kind": "level", "gain": 0.25, "group": "ship", "panel": "flight",
+        "label": "Quantum travel",
+        "hint": "The drive winding up, a hum for the jump, and a thump as you drop out."},
+    "wormhole": {"kind": "level", "gain": 0.55, "group": "ship", "panel": "flight",
+        "label": "Jump points",
+        "hint": "The pull at a jump point and the buffeting inside the tunnel."},
+    "power": {"kind": "hit", "gain": 0.45, "group": "ship", "panel": "systems",
+        "label": "Power up and down",
+        "hint": "A rising rumble as the ship powers up, a falling one as it shuts down."},
+    "gear": {"kind": "hit", "gain": 0.60, "group": "ship", "panel": "systems",
+        "label": "Landing gear",
+        "hint": "A clunk as the gear starts and as it locks."},
+    "vtol": {"kind": "level", "gain": 0.25, "group": "ship", "panel": "flight",
+        "label": "VTOL thrusters",
+        "hint": "A motor whir while the engines swing for VTOL, and a clunk as they lock."},
+    "turret": {"kind": "level", "gain": 0.18, "group": "ship", "panel": "weapons",
+        "label": "Turret turning",
+        "hint": "A motor hum that follows how fast you turn a turret."},
+    "ship": {"kind": "hit", "gain": 0.35, "group": "ship", "panel": "systems",
+        "label": "Seats and flight mode",
+        "hint": "A clunk when you take or leave a seat, or switch decoupled mode."},
+    "weapon": {"kind": "hit", "gain": 0.35, "group": "foot", "panel": "foot",
+        "label": "Your weapons",
+        "hint": "A kick for each shot, sized by the recoil."},
+    "footstep": {"kind": "hit", "gain": 0.19, "group": "foot", "panel": "foot", "on": False,
+        "label": "Footsteps",
+        "hint": "A light tap for each step."},
+    "landing": {"kind": "hit", "gain": 0.30, "group": "foot", "panel": "foot",
+        "label": "Jump landings",
+        "hint": "A thump when you land after a jump or a fall, harder the further you fell."},
+    "eva": {"kind": "level", "gain": 0.28, "group": "foot", "panel": "foot",
+        "label": "Suit thrusters",
+        "hint": "A soft rumble while your suit's thrusters push."},
+    "heartbeat": {"kind": "hit", "gain": 0.22, "group": "foot", "panel": "foot", "on": False,
+        "label": "Heartbeat",
+        "hint": "Your character's pulse once it climbs past Starts at. Zero plays it always."},
 }
 
-# Live A/B switches for the feel of the shaker. Off is the current behaviour (A),
-# on is the alternative (B). The page shows these labels and hints.
-FEEL: dict[str, dict[str, str]] = {
-    "hit_rumble": {"label": "Hit rumble",
-                   "hint": "B: a burst of hits builds one rumble instead of a stream of thuds."},
-    "size_pitch": {"label": "Bigger feels deeper",
-                   "hint": "B: hits, explosions and impacts are pitched by how hard they are."},
-    "g_drop": {"label": "G-force drops the tone",
-               "hint": "B: pulling G slides the whole rumble down."},
-    "steady_maneuver": {"label": "Steady maneuvering",
-                        "hint": "B: a plain tone for turning, without the flutter."},
-    "rough_thrust": {"label": "Rough thrust",
-                     "hint": "B: thrust gets an engine-like roughness."},
-    "cut_through": {"label": "Incoming hits cut through",
-                    "hint": "B: your own gun kicks step back while you are being hit."},
-    "calm_fire": {"label": "Calmer sustained fire",
-                  "hint": "B: a long burst settles to a lighter, even patter."},
-    "fewer_at_once": {"label": "Fewer things at once",
-                      "hint": "B: only the most important hums play, at most the number you set; "
-                              "drag the rows in each section to set what matters most."},
-    "steady_ducking": {"label": "Steady ducking",
-                       "hint": "B: hits dip the hums without pumping; your own guns dip them "
-                               "only as far as the slider below."},
-}
+# Options that were A/B tested and kept: on or off, set on the control page.
+OPTIONS: tuple[str, ...] = ("size_pitch", "g_drop", "steady_maneuver", "rough_thrust", "cut_through")
 
-# Most important first, per section. Used by the "fewer at once" switch.
+# Most important first, per section. Used when "hum_cap" limits the hums.
 DEFAULT_ORDER: dict[str, list[str]] = {
     "ship": ["shipgun", "missile", "explosion", "impact", "hit_taken", "gforce", "maneuver",
              "thrust", "vtol", "turret", "quantum", "wormhole", "speed", "idle", "power",
@@ -138,12 +129,16 @@ DEFAULTS: dict[str, Any] = {
     "band_high": 70.0,
     "centre": 31.0,          # Hz; effect pitches are centred on this
     "ducking": 0.65,         # how far hits push the continuous rumble down
-    "gun_ducking": 0.0,      # ... and your own guns, with "steady_ducking" on
+    "gun_ducking": 0.0,      # ... and your own guns
     "heartbeat_min_bpm": 96.0,
     "tone_level": 0.60,      # strength of the tuning tone and sweep, before master
     "tone_pulsed": False,    # tuning tone as a train of thumps instead of steady
-    "feel_b": {k: False for k in FEEL},   # live A/B switches: off is A, on is B
-    "hum_cap": 3,            # most continuous effects per section with "fewer_at_once" on
+    "size_pitch": True,      # hits, explosions and impacts sound deeper the harder they are
+    "g_drop": True,          # pulling G slides the whole rumble down
+    "steady_maneuver": True, # a plain tone for turning, without the flutter
+    "rough_thrust": True,    # thrust gets an engine-like roughness
+    "cut_through": False,    # your own gun kicks step back while you are being hit
+    "hum_cap": 0,            # most continuous effects per section; 0 is no limit
                              # (a hum under test always plays)
     "order": copy.deepcopy(DEFAULT_ORDER),
     "effects": {k: {"gain": v["gain"], "on": v.get("on", True)} for k, v in EFFECTS.items()},
@@ -193,6 +188,9 @@ class Settings:
         except (OSError, json.JSONDecodeError):
             return
         if isinstance(stored, dict):
+            if "feel_b" in stored:  # a test build's file: its options start from the defaults
+                stored = {k: v for k, v in stored.items()
+                          if k not in OPTIONS and k not in ("hum_cap", "feel_b")}
             self.update(stored, save=False)
 
     def update(self, patch: dict[str, Any], save: bool = True) -> None:
@@ -232,14 +230,12 @@ class Settings:
                     hi = lo + 5.0
             d["band_low"], d["band_high"] = lo, hi
 
-            feel = patch.get("feel_b")
-            if isinstance(feel, dict):
-                for name, val in feel.items():
-                    if name in d["feel_b"]:
-                        d["feel_b"][name] = bool(val)
+            for name in OPTIONS:
+                if name in patch:
+                    d[name] = bool(patch[name])
 
             if "hum_cap" in patch:
-                cap = _clamp(patch["hum_cap"], 1, 6, d["hum_cap"])
+                cap = _clamp(patch["hum_cap"], 0, 6, d["hum_cap"])
                 d["hum_cap"] = int(round(cap))
 
             order = patch.get("order")

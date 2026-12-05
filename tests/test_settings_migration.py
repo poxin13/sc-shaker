@@ -15,7 +15,7 @@ def test_old_settings_file_gets_new_effects(tmp_path):
 def test_hits_taken_is_not_named_after_a_kind():
     """Effect and reference names stay in users' shaker.json for good, so the
     Hits taken effect does not borrow the name of the "hit" kind."""
-    assert "hit" not in EFFECTS and EFFECTS["hit_taken"]["label"] == "Hits taken"
+    assert "hit" not in EFFECTS and EFFECTS["hit_taken"]["label"] == "Incoming hits"
     assert "hit" not in DEFAULTS["reference"] and DEFAULTS["reference"]["hit_taken"] == 15.0
 
 

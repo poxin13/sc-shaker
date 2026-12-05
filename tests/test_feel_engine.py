@@ -313,7 +313,7 @@ def test_cap_setting(clock):
 
 
 def test_a_silenced_hum_glides(clock):
-    s = owner_settings(); s["feel_b"] = {"fewer_at_once": True}
+    s = owner_settings(); s["feel_b"] = {"fewer_at_once": True}; s["hum_cap"] = 3
     e = engine.Engine(s, SR)
     a = run(clock, e, {"gforce": 0.8, "maneuver": 0.8, "thrust": 0.8}, 0.5)
     b = run(clock, e, FOUR, 0.02)
@@ -324,7 +324,7 @@ def test_a_silenced_hum_glides(clock):
 
 
 def test_the_margin_holds_a_place(clock):
-    s = owner_settings(); s["feel_b"] = {"fewer_at_once": True}
+    s = owner_settings(); s["feel_b"] = {"fewer_at_once": True}; s["hum_cap"] = 3
     e = engine.Engine(s, SR)
     run(clock, e, {"gforce": 0.8, "maneuver": 0.15, "thrust": 0.8, "speed": 1.0}, 1.0)
     run(clock, e, {"gforce": 0.8, "maneuver": 0.2, "thrust": 0.8, "speed": 1.0}, 1.0)
@@ -340,7 +340,7 @@ def test_each_section_keeps_its_own_hums(clock):
 
 
 def test_a_hum_under_test_always_plays(clock):
-    s = owner_settings(); s["feel_b"] = {"fewer_at_once": True}
+    s = owner_settings(); s["feel_b"] = {"fewer_at_once": True}; s["hum_cap"] = 3
     e = engine.Engine(s, SR)
     e.test("speed")
     run(clock, e, FOUR, 1.0)

@@ -10,8 +10,12 @@ import pytest
 from rig import hit, impact, load_clip, ship_frame, replay
 from scapi.mapping import map_event
 from shaker import engine
-from shaker.settings import DEFAULTS, FEEL
+from shaker.settings import DEFAULTS
 from shaker.telemetry import TelemetrySink
+
+# The old A/B switch names; Task 2 rewrites these tests without them.
+FEEL = ("hit_rumble", "size_pitch", "g_drop", "steady_maneuver", "rough_thrust",
+        "cut_through", "calm_fire", "fewer_at_once", "steady_ducking")
 
 
 def _on(rig, *keys):
