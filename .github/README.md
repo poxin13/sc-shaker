@@ -37,7 +37,7 @@ What you feel:
 | Taking or leaving a seat | |
 
 Each effect has its own fader and on/off switch on a local control page, along
-with a sound card picker, a frequency sweep for finding what your shaker and
+with a sound card picker, a live tuning tone for finding what your shaker and
 seat respond to, and session recording so you can tune at your desk.
 The picture above is the control page during the scripted test session
 described under [Try it without the game](#try-it-without-the-game); the whole

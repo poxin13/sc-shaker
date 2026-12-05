@@ -67,6 +67,8 @@ DEFAULTS: dict[str, Any] = {
     "centre": 31.0,          # Hz; effect pitches are centred on this
     "ducking": 0.65,         # how far hits push the continuous rumble down
     "heartbeat_min_bpm": 96.0,
+    "tone_level": 0.60,      # strength of the tuning tone and sweep, before master
+    "tone_pulsed": False,    # tuning tone as a train of thumps instead of steady
     "effects": {k: {"gain": v["gain"], "on": v.get("on", True)} for k, v in EFFECTS.items()},
     # What counts as "full strength" for each telemetry signal. These are
     # estimates from recordings in two light fighters; edit shaker.json to
@@ -130,6 +132,10 @@ class Settings:
             if "heartbeat_min_bpm" in patch:
                 d["heartbeat_min_bpm"] = _clamp(
                     patch["heartbeat_min_bpm"], 0.0, 200.0, d["heartbeat_min_bpm"])
+            if "tone_level" in patch:
+                d["tone_level"] = _clamp(patch["tone_level"], 0.0, 1.0, d["tone_level"])
+            if "tone_pulsed" in patch:
+                d["tone_pulsed"] = bool(patch["tone_pulsed"])
             if "centre" in patch:
                 d["centre"] = _clamp(patch["centre"], 20.0, 80.0, d["centre"])
             lo = _clamp(patch.get("band_low", d["band_low"]), 10.0, 120.0, d["band_low"])

@@ -169,6 +169,23 @@ class App:
                        key=lambda p: p.stat().st_mtime, reverse=True)
         return [{"name": p.name, "bytes": p.stat().st_size} for p in files[:30]]
 
+    def delete_recording(self, name: str) -> str | None:
+        """Delete one recording from captures/. Returns why not, or None."""
+        path = self.captures / pathlib.Path(name).name   # no directory traversal
+        if path.suffix != ".jsonl" or not path.is_file():
+            return "no such recording"
+        with self._lock:
+            if self._recording == path:
+                return "it is still recording; stop the recording first"
+        if self._replay_file == path.name:
+            self.stop_replay()                # Windows will not delete an open file
+        try:
+            path.unlink()
+        except OSError as e:
+            return str(e)
+        log.info("deleted recording %s", path.name)
+        return None
+
     def start_replay(self, name: str) -> bool:
         path = self.captures / pathlib.Path(name).name   # no directory traversal
         if not path.is_file():
@@ -255,6 +272,11 @@ class App:
             "recordings": self.recordings(),
             "sweep": {"hz": None if self.engine.sweep_hz is None
                       else round(self.engine.sweep_hz, 1)},
+            "tuning": {
+                "hz": None if self.engine.sweep_hz is None else round(self.engine.sweep_hz, 1),
+                "mode": self.engine.tuning_mode,
+                "timed_out": self.engine.tone_timed_out,
+            },
             "seen": [
                 {"key": row["eventKey"],
                  "name": EVENT_NAMES.get(row["eventKey"], ""),

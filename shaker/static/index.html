@@ -127,6 +127,54 @@
   .seg button { border-radius: 0; margin-left: -1px; }
   .seg button:first-child { border-radius: 4px 0 0 4px; margin-left: 0; }
   .seg button:last-child { border-radius: 0 4px 4px 0; }
+  .note-line { margin: 0 0 14px; min-height: 1.45em; color: var(--dim); font-size: 14px; }
+
+  /* ---- tuning: the band strip, with the tone slider lined up under it ---- */
+  /* 6px is half the slider thumb: the strip and the tick labels are inset by
+     it, so a frequency sits at the same place on all three. */
+  .tuner { margin: 0 0 12px; padding-top: 22px; }
+  .band, .ticks { position: relative; margin: 0 6px; }
+  .band {
+    height: 46px; border-radius: 4px; background: var(--well);
+    box-shadow: inset 0 0 0 1px var(--rule); touch-action: none;
+  }
+  .band-range { position: absolute; top: 0; bottom: 0; background: rgba(240, 165, 58, 0.15); }
+  .band-cursor {
+    position: absolute; top: 5px; bottom: 5px; width: 2px; margin-left: -1px;
+    background: var(--dim); opacity: 0.45; pointer-events: none;
+  }
+  .band-cursor.on { background: var(--ok); opacity: 1; }
+  .mark {
+    position: absolute; top: -22px; bottom: 0; width: 24px; margin-left: -12px;
+    cursor: ew-resize; touch-action: none; border-radius: 3px;
+  }
+  .mark::before {
+    content: ""; position: absolute; top: 22px; bottom: 0; left: 10px; width: 4px;
+    background: var(--amber);
+  }
+  .mark.centre::before {
+    top: 33px; bottom: auto; left: 6px; width: 12px; height: 12px;
+    transform: rotate(45deg); border-radius: 2px; box-shadow: 0 0 0 2px var(--well);
+  }
+  .mark.centre::after {
+    content: ""; position: absolute; top: 22px; bottom: 0; left: 11px; width: 2px;
+    background: repeating-linear-gradient(var(--amber) 0 4px, transparent 4px 7px);
+  }
+  .mark.centre { z-index: 1; }
+  .mark .tag {
+    position: absolute; top: 0; left: 50%; transform: translateX(-50%);
+    font-size: 13px; font-weight: 600; line-height: 20px; white-space: nowrap;
+  }
+  .mark.centre .tag { color: var(--amber); }
+  .mark:focus-visible { outline-offset: 0; }
+  #tone-hz { display: block; margin-top: 6px; --v: 0%; }
+  #tone-hz::-moz-range-progress { background: transparent; }
+  .tuner.playing #tone-hz::-webkit-slider-thumb { background: var(--ok); }
+  .tuner.playing #tone-hz::-moz-range-thumb { background: var(--ok); }
+  .ticks { height: 18px; margin-top: 2px; font-size: 12px; color: var(--dim); }
+  .ticks span { position: absolute; transform: translateX(-50%); }
+  .ticks span:first-child { transform: none; }
+  .ticks span:last-child { transform: translateX(-100%); }
 
   /* ---- session ---- */
   ul.plain { list-style: none; margin: 0; padding: 0; }
@@ -136,6 +184,7 @@
   }
   ul.plain li:last-child { border-bottom: 1px solid var(--rule); }
   ul.plain .sub { color: var(--dim); font-size: 14px; }
+  ul.plain .actions { display: flex; gap: 8px; flex: none; }
   .seen { display: flex; flex-wrap: wrap; gap: 6px 22px; margin: 0; color: var(--dim); font-size: 14.5px; }
   .seen b { color: var(--ink); font-weight: 600; }
 
@@ -187,15 +236,36 @@
 
   <section>
     <h2>Shaker tuning</h2>
-    <p class="lede">The sweep plays one tone that climbs from 10 to 100 Hz over 30 seconds, in place of the effects. Press a button the moment it feels strongest, where the knocking stops on the way up, and where it turns into a buzz.</p>
-    <div class="bar">
-      <button id="sweep" aria-pressed="false">Start sweep</button>
-      <span id="sweep-hz" class="readout idle" aria-live="off">Sweep is off</span>
-      <button id="mark-centre" disabled>Strongest here</button>
-      <button id="mark-low" disabled>Set lowest here</button>
-      <button id="mark-high" disabled>Set highest here</button>
+    <p class="lede">Play a tone and slide it to find three places on your seat: where the shaker feels strongest, where knocking stops at the bottom, and where the shake turns into a buzz at the top. On the strip, the amber bars are the lowest and highest frequency and the diamond is the strongest. Drag them, or set them from the tone. The tone replaces the effects while it plays.</p>
+    <div class="tuner">
+      <div class="band" id="band">
+        <div class="band-range" id="band-range"></div>
+        <div class="band-cursor" id="band-cursor"></div>
+        <div class="mark" id="mk-low" role="slider" tabindex="0" aria-label="Lowest frequency" data-key="band_low"><span class="tag"></span></div>
+        <div class="mark" id="mk-high" role="slider" tabindex="0" aria-label="Highest frequency" data-key="band_high"><span class="tag"></span></div>
+        <div class="mark centre" id="mk-centre" role="slider" tabindex="0" aria-label="Strongest frequency" data-key="centre"><span class="tag"></span></div>
+      </div>
+      <input type="range" id="tone-hz" min="10" max="120" step="1" value="40" aria-label="Tone frequency">
+      <div class="ticks" id="ticks" aria-hidden="true"></div>
     </div>
-    <p class="lede">Every effect is kept between the lowest and highest frequency, so nothing outside that range is ever sent to the shaker.</p>
+    <div class="bar">
+      <button id="tone" aria-pressed="false">Play tone</button>
+      <output id="tone-out" class="readout" for="tone-hz">40 Hz</output>
+      <button id="tone-down" aria-label="One hertz lower">&minus;1 Hz</button>
+      <button id="tone-up" aria-label="One hertz higher">+1 Hz</button>
+      <span class="seg" role="group" aria-label="Tone shape">
+        <button data-pulse="0" aria-pressed="true">Steady</button><button data-pulse="1" aria-pressed="false">Pulsed</button>
+      </span>
+      <button id="sweep" aria-pressed="false">Auto sweep</button>
+    </div>
+    <p class="note-line" id="tone-note" role="status"></p>
+    <div class="bar">
+      <button id="mark-low">Use as lowest</button>
+      <button id="mark-centre">Use as strongest</button>
+      <button id="mark-high">Use as highest</button>
+    </div>
+    <div id="tone-rows"></div>
+    <p class="lede" style="margin-top: 22px">Every effect is kept between the lowest and highest frequency, so nothing outside that range is ever sent to the shaker.</p>
     <div id="tuning"></div>
   </section>
 
@@ -207,6 +277,7 @@
       <span id="rec-note" class="sub"></span>
     </div>
     <ul class="plain" id="recordings"></ul>
+    <p class="note-line" id="rec-error" role="status"></p>
   </section>
 
   <section>
@@ -312,10 +383,17 @@ fader({
   read: (s) => s.master * 100, write: (v) => change({ master: v / 100 }),
 });
 
+fader({
+  parent: $("#tone-rows"), id: "tone_level", label: "Tone level",
+  hint: "How strongly the tone and the sweep play. Start low.",
+  read: (s) => (s.tone_level ?? 0.6) * 100,
+  write: (v) => { change({ tone_level: v / 100 }); retouchTone(); },
+});
+
 const tuning = $("#tuning");
 fader({
   parent: tuning, id: "centre", label: "Strongest frequency", unit: "Hz", min: 20, max: 80,
-  hint: "Effects are pitched around this. Find it with the sweep.",
+  hint: "Effects are pitched around this. Find it with the tone.",
   read: (s) => s.centre, write: (v) => change({ centre: v }),
 });
 fader({
@@ -400,29 +478,195 @@ function paintMute(muted) {
   muteBtn.textContent = muted ? "Muted" : "Mute";
 }
 
-// ---------- sweep ----------
-const sweepBtn = $("#sweep");
-const marks = { centre: [20, 80], band_low: [10, 60], band_high: [40, 120] };
-let sweepHz = null;
-sweepBtn.addEventListener("click", () => {
-  post("/api/sweep", { on: sweepBtn.getAttribute("aria-pressed") !== "true" });
-});
-for (const [id, key] of [["mark-centre", "centre"], ["mark-low", "band_low"], ["mark-high", "band_high"]]) {
-  $("#" + id).addEventListener("click", () => {
-    if (sweepHz === null) return;
-    const [min, max] = marks[key];
-    change({ [key]: Math.round(Math.min(max, Math.max(min, sweepHz))) });
+// ---------- tuning ----------
+// One tone, set by the slider. The sweep is the app moving that tone up on
+// its own; grabbing the slider takes over from it where it is.
+const TONE_MIN = 10, TONE_MAX = 120;
+const LIMITS = { band_low: [10, 60], centre: [20, 80], band_high: [40, 120] };
+const NAMES = { band_low: "Lowest", centre: "Strongest", band_high: "Highest" };
+const pct = (hz) => ((Math.min(TONE_MAX, Math.max(TONE_MIN, hz)) - TONE_MIN) / (TONE_MAX - TONE_MIN) * 100) + "%";
+const clampTo = (key, hz) => Math.round(Math.min(LIMITS[key][1], Math.max(LIMITS[key][0], hz)));
+const toneIn = $("#tone-hz"), toneBtn = $("#tone"), sweepBtn = $("#sweep"), bandEl = $("#band");
+const markEls = { band_low: $("#mk-low"), centre: $("#mk-centre"), band_high: $("#mk-high") };
+let toneMode = null;           // "tone", "sweep" or null, as this page believes it
+let tuneHeld = 0;              // the page's own idea wins over polled state for a moment
+let markHeld = 0, pulseHeld = 0;
+let toneMissing = false;       // the app predates the tone
+let toneStarted = false;       // the slider has been put on the strongest frequency once
+let flash = { text: "", until: 0 };
+let bandNow = { band_low: 22, centre: 31, band_high: 70 };
+
+for (let hz = TONE_MIN; hz <= TONE_MAX; hz += 10) {
+  const tick = el("span", {}, String(hz));
+  tick.style.left = pct(hz);
+  $("#ticks").append(tick);
+}
+
+// -- the strip --
+function paintBand(v) {
+  bandNow = v;
+  for (const [key, node] of Object.entries(markEls)) {
+    const hz = Math.round(v[key]);
+    node.style.left = pct(hz);
+    node.setAttribute("aria-valuenow", String(hz));
+    node.setAttribute("aria-valuetext", hz + " hertz");
+    node.querySelector(".tag").textContent = String(hz);
+  }
+  const range = $("#band-range");
+  range.style.left = pct(v.band_low);
+  range.style.width = "calc(" + pct(v.band_high) + " - " + pct(v.band_low) + ")";
+}
+function setMark(key, hz) {
+  const v = { ...bandNow, [key]: clampTo(key, hz) };
+  if (key === "band_low") v.band_low = Math.min(v.band_low, v.band_high - 5);
+  if (key === "band_high") v.band_high = Math.max(v.band_high, v.band_low + 5);
+  markHeld = Date.now();
+  paintBand(v);
+  change({ [key]: v[key] });
+  return v[key];
+}
+function hzAt(clientX) {
+  const r = bandEl.getBoundingClientRect();
+  return TONE_MIN + (clientX - r.left) / r.width * (TONE_MAX - TONE_MIN);
+}
+for (const [key, node] of Object.entries(markEls)) {
+  node.setAttribute("aria-valuemin", String(LIMITS[key][0]));
+  node.setAttribute("aria-valuemax", String(LIMITS[key][1]));
+  node.addEventListener("pointerdown", (e) => {
+    node.setPointerCapture(e.pointerId);
+    node.focus();
+    e.preventDefault();
+  });
+  node.addEventListener("pointermove", (e) => {
+    if (node.hasPointerCapture(e.pointerId)) setMark(key, hzAt(e.clientX));
+  });
+  node.addEventListener("keydown", (e) => {
+    const step = e.shiftKey ? 5 : 1;
+    const d = { ArrowLeft: -step, ArrowDown: -step, ArrowRight: step, ArrowUp: step }[e.key];
+    if (d === undefined) return;
+    e.preventDefault();
+    setMark(key, bandNow[key] + d);
   });
 }
-function paintSweep(hz, muted) {
-  sweepHz = hz;
-  const on = hz !== null;
-  sweepBtn.setAttribute("aria-pressed", String(on));
-  sweepBtn.textContent = on ? "Stop sweep" : "Start sweep";
-  const out = $("#sweep-hz");
-  out.classList.toggle("idle", !on);
-  out.textContent = on ? Math.round(hz) + " Hz" + (muted ? ", muted" : "") : "Sweep is off";
-  for (const id of ["mark-centre", "mark-low", "mark-high"]) $("#" + id).disabled = !on;
+
+// -- the tone --
+let toneWanted = null, toneTimer = null, toneSentAt = 0;
+function sendTone(hz) {                  // at most one request every 50 ms, the latest wins
+  toneWanted = hz;
+  if (toneTimer) return;
+  toneTimer = setTimeout(async () => {
+    toneTimer = null;
+    toneSentAt = Date.now();
+    try {
+      const res = await post("/api/tone", { hz: toneWanted });
+      toneMissing = res.status === 404;
+    } catch { /* the status line already says the app is down */ }
+  }, Math.max(0, 50 - (Date.now() - toneSentAt)));
+}
+function paintToneHz(hz) {
+  toneIn.value = String(Math.round(hz));
+  $("#tone-out").textContent = Math.round(hz) + " Hz";
+  $("#band-cursor").style.left = pct(hz);
+}
+function paintToneMode() {
+  toneBtn.setAttribute("aria-pressed", String(toneMode === "tone"));
+  toneBtn.textContent = toneMode === "tone" ? "Stop tone" : "Play tone";
+  sweepBtn.setAttribute("aria-pressed", String(toneMode === "sweep"));
+  sweepBtn.textContent = toneMode === "sweep" ? "Stop sweep" : "Auto sweep";
+  $(".tuner").classList.toggle("playing", toneMode !== null);
+  $("#band-cursor").classList.toggle("on", toneMode !== null);
+}
+function moveTone(hz) {
+  hz = Math.round(Math.min(TONE_MAX, Math.max(TONE_MIN, hz)));
+  tuneHeld = Date.now();
+  toneStarted = true;
+  paintToneHz(hz);
+  if (toneMode !== null) {               // playing, or sweeping: the tone follows the hand
+    toneMode = "tone";
+    paintToneMode();
+    sendTone(hz);
+  }
+}
+function retouchTone() {                 // any change counts, so the tone keeps playing
+  if (toneMode === "tone") sendTone(+toneIn.value);
+}
+toneIn.addEventListener("input", () => moveTone(+toneIn.value));
+toneIn.addEventListener("keydown", (e) => {
+  if (!e.shiftKey) return;
+  const d = { ArrowLeft: -5, ArrowDown: -5, ArrowRight: 5, ArrowUp: 5 }[e.key];
+  if (d === undefined) return;
+  e.preventDefault();
+  moveTone(+toneIn.value + d);
+});
+$("#tone-down").addEventListener("click", () => moveTone(+toneIn.value - 1));
+$("#tone-up").addEventListener("click", () => moveTone(+toneIn.value + 1));
+toneBtn.addEventListener("click", () => {
+  tuneHeld = Date.now();
+  toneStarted = true;
+  toneMode = toneMode === "tone" ? null : "tone";
+  sendTone(toneMode ? +toneIn.value : null);
+  paintToneMode();
+});
+sweepBtn.addEventListener("click", () => {
+  tuneHeld = Date.now();
+  toneStarted = true;
+  const on = toneMode !== "sweep";
+  toneMode = on ? "sweep" : null;
+  paintToneMode();
+  post("/api/sweep", { on }).catch(() => {});
+});
+function paintPulse(pulsed) {
+  for (const b of document.querySelectorAll("[data-pulse]")) {
+    b.setAttribute("aria-pressed", String((b.dataset.pulse === "1") === pulsed));
+  }
+}
+for (const b of document.querySelectorAll("[data-pulse]")) {
+  b.addEventListener("click", () => {
+    const pulsed = b.dataset.pulse === "1";
+    pulseHeld = Date.now();
+    paintPulse(pulsed);
+    change({ tone_pulsed: pulsed });
+    retouchTone();
+  });
+}
+for (const [id, key] of [["mark-low", "band_low"], ["mark-centre", "centre"], ["mark-high", "band_high"]]) {
+  $("#" + id).addEventListener("click", () => {
+    const want = +toneIn.value;
+    const got = setMark(key, want);
+    retouchTone();
+    flash = {
+      text: NAMES[key] + " frequency set to " + got + " Hz" +
+        (got === want ? "." : ", the nearest it can be to " + want + " Hz."),
+      until: Date.now() + 4000,
+    };
+  });
+}
+
+function paintTuning(state) {
+  const s = state.settings;
+  // An app started before the tone existed reports only the sweep.
+  const sweepHz = state.sweep ? state.sweep.hz : null;
+  const t = state.tuning || { hz: sweepHz, mode: sweepHz === null ? null : "sweep", timed_out: false };
+  if (Date.now() - tuneHeld > 600) {
+    toneMode = t.mode;
+    if (t.mode && t.hz !== null) paintToneHz(t.hz);
+    else if (!toneStarted) paintToneHz(s.centre);
+    paintToneMode();
+  }
+  if (Date.now() - markHeld > 900) {
+    paintBand({ band_low: s.band_low, centre: s.centre, band_high: s.band_high });
+  }
+  if (Date.now() - pulseHeld > 900) paintPulse(!!s.tone_pulsed);
+
+  let note = "";
+  if (Date.now() < flash.until) note = flash.text;
+  else if (toneMissing) note = "The tone needs the app restarted after its last update: quit it from the tray icon and start it again.";
+  else if (toneMode && !state.audio.playing) note = "No sound card is playing, so nothing can be felt. Choose one under Output.";
+  else if (toneMode && s.muted) note = "Muted, so nothing can be felt. Unmute at the top of the page.";
+  else if (toneMode === "sweep") note = "Sweeping from 10 to 100 Hz over 30 seconds. Grab the slider to stop it where you are.";
+  else if (toneMode === "tone") note = "Arrow keys move the tone 1 Hz, or 5 Hz with Shift. It stops by itself after 20 seconds without a change.";
+  else if (t.timed_out) note = "The tone stopped after 20 seconds without a change, to spare the shaker.";
+  $("#tone-note").textContent = note;
 }
 
 // ---------- recordings ----------
@@ -432,8 +676,22 @@ recBtn.addEventListener("click", () => {
 });
 const megabytes = (n) => (n / 1048576).toFixed(n < 10485760 ? 1 : 0) + " MB";
 let recListKey = "";
-function paintRecordings(list, replay) {
-  const key = JSON.stringify([list, replay.file]);
+async function deleteRecording(rec) {
+  if (!confirm("Delete " + rec.name + " (" + megabytes(rec.bytes) + ")? This cannot be undone.")) return;
+  let error;
+  try {
+    const res = await post("/api/recordings/delete", { file: rec.name });
+    error = res.status === 404
+      ? "this needs the app restarted after its last update"
+      : (await res.json()).error;
+  } catch {
+    error = "the app is not running";
+  }
+  $("#rec-error").textContent = error ? "Could not delete " + rec.name + ": " + error + "." : "";
+  recListKey = "";                        // repaint on the next poll
+}
+function paintRecordings(list, replay, recordingFile) {
+  const key = JSON.stringify([list, replay.file, recordingFile]);
   if (key === recListKey) return;
   recListKey = key;
   const ul = $("#recordings");
@@ -443,8 +701,15 @@ function paintRecordings(list, replay) {
     const btn = el("button", {}, playing ? "Stop replay" : "Replay");
     btn.setAttribute("aria-pressed", String(playing));
     btn.addEventListener("click", () => post("/api/replay", { file: playing ? null : rec.name }));
+    const actions = el("span", { className: "actions" }, btn);
+    if (rec.name !== recordingFile) {     // the file being written cannot go
+      const del = el("button", { className: "danger" }, "Delete");
+      del.setAttribute("aria-label", "Delete " + rec.name);
+      del.addEventListener("click", () => deleteRecording(rec));
+      actions.append(del);
+    }
     ul.append(el("li", {},
-      el("span", {}, rec.name, " ", el("span", { className: "sub" }, megabytes(rec.bytes))), btn));
+      el("span", {}, rec.name, " ", el("span", { className: "sub" }, megabytes(rec.bytes))), actions));
   }
 }
 
@@ -499,13 +764,13 @@ async function poll() {
     line.textContent = "No sound card selected. Choose the one your shaker amplifier is plugged into. The trace and meters work without one.";
   }
   $("#trace").classList.toggle("limiting", audio.limiting);
-  paintSweep(state.sweep.hz, settings.muted);
+  paintTuning(state);
 
   // recordings
   recBtn.setAttribute("aria-pressed", String(recording.on));
   recBtn.textContent = recording.on ? "Stop recording" : "Record session";
   $("#rec-note").textContent = recording.on ? recording.file + ", " + megabytes(recording.bytes) : "";
-  paintRecordings(state.recordings || [], replay);
+  paintRecordings(state.recordings || [], replay, recording.file);
 
   // what the game has sent
   const seen = $("#seen");

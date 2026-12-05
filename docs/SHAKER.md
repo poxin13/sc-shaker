@@ -107,13 +107,27 @@ down rather than clipping, so the calibrated maximum cannot be exceeded.
 
 ## Finding your shaker's range
 
-Under "Shaker tuning", **Start sweep** plays one tone that climbs from 10 to
-100 Hz over 30 seconds, in place of the effects. While it runs, press:
+Under "Shaker tuning", **Play tone** plays one steady tone, in place of the
+effects, at the frequency of the slider under the strip. Move it with the
+mouse, the arrow keys (1 Hz a press, 5 Hz with Shift) or the **-1 Hz** and
+**+1 Hz** buttons, and rock it back and forth until you have found:
 
-- **Strongest here** when the seat shakes hardest. Effect pitches are centred
-  on that frequency.
-- **Set lowest here** where knocking or bottoming-out stops on the way up.
-- **Set highest here** where the shake turns into an audible buzz.
+- where the seat shakes hardest: press **Use as strongest**. Effect pitches are
+  centred on that frequency.
+- where knocking or bottoming-out stops, coming up from the bottom: press
+  **Use as lowest**.
+- where the shake turns into an audible buzz: press **Use as highest**.
+
+The strip above the slider shows the result: the amber bars are the lowest and
+highest frequency, the diamond the strongest, and the line the tone. You can
+also drag those marks directly, or focus one and use the arrow keys.
+
+**Pulsed** turns the tone into a short thump every half second, which is closer
+to how guns and impacts feel and easier on the shaker than a steady tone.
+**Tone level** sets how strong it plays; start low. **Auto sweep** moves the
+tone from 10 to 100 Hz over 30 seconds by itself; grab the slider and it stops
+where you are. To spare the shaker, the tone stops by itself after 20 seconds
+without a change.
 
 The defaults (22 to 70 Hz, centred on 31), like the starting position of every
 fader, are what felt right on a Dayton BST-1 under one seat; treat them as a
@@ -129,7 +143,8 @@ page's highest frequency, or it will thin out the upper effects.
 Press **Record session**, play for a while, stop the recording, and then
 **Replay** it from the list. The recording is fed through the effects at its
 original pace, so you can move faders and hear the result at your desk.
-Recordings are large (expect several hundred MB an hour) and live in `captures/`.
+Recordings are large (expect several hundred MB an hour) and live in `captures/`;
+**Delete** beside each one removes it for good, after asking.
 
 `tools/fake_game.py` plays a 27-second scripted session through the real TLS
 connection, with every effect in it once (Footsteps and Heartbeat only if

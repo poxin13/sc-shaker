@@ -43,7 +43,11 @@ LIMIT_RELEASE = 0.25    # s; how quickly the limiter lets go again
 NOMINAL_CENTRE = 40.0   # Hz; the effect pitches below are written around this
 SWEEP_LOW, SWEEP_HIGH = 10.0, 100.0   # Hz; wider than any sensible band, on purpose
 SWEEP_SECONDS = 30.0
-SWEEP_LEVEL = 0.6       # before the master fader
+SWEEP_LEVEL = 0.6       # before the master fader; settings["tone_level"] overrides
+TONE_LOW, TONE_HIGH = 10.0, 120.0     # Hz; the tuning tone's range
+TONE_TIMEOUT = 20.0     # s; the tuning tone stops by itself after this long untouched
+PULSE_PERIOD = 0.5      # s between thumps when the tuning tone is pulsed
+PULSE_DECAY = 0.08      # s; how quickly each of those thumps dies away
 SCOPE_RATE = 1500       # Hz; plenty for a signal that stops at ~80 Hz
 SCOPE_SECONDS = 2.0
 
@@ -154,7 +158,12 @@ class Engine:
         self._sweep_osc = _Osc()
         self._sweep_pos: int | None = None    # samples into the sweep, or not sweeping
         self._sweep_amp = 0.0
-        self.sweep_hz: float | None = None    # where the sweep is now, for the UI
+        self.sweep_hz: float | None = None    # what the sweep or tone plays now, for the UI
+        self.tuning_mode: str | None = None   # "sweep", "tone" or None, for the UI
+        self.tone_timed_out = False           # the tone stopped itself, for the UI
+        self._tone_hz: float | None = None    # the tuning tone, or not playing
+        self._tone_until = 0.0
+        self._pulse_pos = 0
 
         # Read by the UI thread.
         self.activity = {k: 0.0 for k in EFFECTS}
@@ -203,11 +212,39 @@ class Engine:
         For finding where a particular shaker, on a particular seat, is
         strongest and where it starts to knock or buzz.
         """
-        self._sweep_osc = _Osc()
+        self._tone_hz = None
+        self.tone_timed_out = False
+        self._start_tuning()
         self._sweep_pos = 0
 
     def stop_sweep(self) -> None:
         self._sweep_pos = None
+
+    def tone(self, hz: float) -> None:
+        """Play the tuning tone at `hz`, or move it there, in place of the effects.
+
+        It takes over from a running sweep at once, and stops by itself
+        TONE_TIMEOUT seconds after the last call, so a forgotten tone does not
+        cook the shaker.
+        """
+        self._sweep_pos = None
+        if self._tone_hz is None:
+            self._start_tuning()
+        self._tone_hz = min(TONE_HIGH, max(TONE_LOW, float(hz)))
+        self._tone_until = time.monotonic() + TONE_TIMEOUT
+        self.tone_timed_out = False
+
+    def stop_tone(self) -> None:
+        self._tone_hz = None
+        self.tone_timed_out = False
+
+    def _start_tuning(self) -> None:
+        if not self._sweep_amp:
+            # From silence: a fresh oscillator, and the first thump of a pulsed
+            # tone straight away. From a tone that is still sounding, keep both,
+            # so the change of pitch is a glide rather than a click.
+            self._sweep_osc = _Osc()
+            self._pulse_pos = 0
 
     def silence(self) -> None:
         for k in LEVELS:
@@ -250,7 +287,8 @@ class Engine:
         return out
 
     def _idle(self, now: float) -> bool:
-        if self._voices or self._pending or self._sweep_pos is not None or self._sweep_amp:
+        if (self._voices or self._pending or self._sweep_pos is not None or self._sweep_amp
+                or self._tone_hz is not None):
             return False
         if self._duck_env > 1e-4 or self._limit < 0.999:
             return False
@@ -359,20 +397,32 @@ class Engine:
         mix = cont * _ramp(self._duck, duck, n) + hits
         self._duck = duck
 
-        # ---- sweep: replaces the effects while it runs ----
+        # ---- tuning: the sweep or the tone replaces the effects while it plays ----
         pos = self._sweep_pos
         if pos is not None and pos >= SWEEP_SECONDS * sr:
             pos = self._sweep_pos = None
-        if pos is not None or self._sweep_amp > 0.0:
-            if pos is not None:
-                done = min(1.0, (pos + n) / (SWEEP_SECONDS * sr))
-                hz = SWEEP_LOW * (SWEEP_HIGH / SWEEP_LOW) ** done   # equal time per octave
-                self._sweep_pos = pos + n
-                self.sweep_hz, level = hz, SWEEP_LEVEL
-            else:                                   # just stopped: fade out
-                hz = self._sweep_osc.freq or SWEEP_LOW
-                self.sweep_hz, level = None, 0.0
-            mix = _ramp(self._sweep_amp, level, n) * self._sweep_osc.render(hz, n, sr)
+        if self._tone_hz is not None and now >= self._tone_until:
+            self._tone_hz = None
+            self.tone_timed_out = True
+        if pos is not None:
+            done = min(1.0, (pos + n) / (SWEEP_SECONDS * sr))
+            hz = SWEEP_LOW * (SWEEP_HIGH / SWEEP_LOW) ** done   # equal time per octave
+            self._sweep_pos = pos + n
+            mode = "sweep"
+        elif self._tone_hz is not None:
+            hz, mode = self._tone_hz, "tone"
+        else:                                       # just stopped: fade out
+            hz, mode = self._sweep_osc.freq or SWEEP_LOW, None
+        self.tuning_mode = mode
+        self.sweep_hz = hz if mode else None
+        if mode or self._sweep_amp > 0.0:
+            level = 0.0
+            if mode:
+                level = min(1.0, max(0.0, float(s.get("tone_level", SWEEP_LEVEL))))
+            sig = self._sweep_osc.render(hz, n, sr)
+            if s.get("tone_pulsed"):
+                sig = sig * self._pulse(n, sr)
+            mix = _ramp(self._sweep_amp, level, n) * sig
             self._sweep_amp = level
 
         # ---- master, limiter ----
@@ -396,6 +446,13 @@ class Engine:
                 self.limited_at = now
         out = np.clip(pre * gain, -1.0, 1.0)
         return out, peaks
+
+    def _pulse(self, n: int, sr: float) -> np.ndarray:
+        """A train of short thumps, one every PULSE_PERIOD, as a 0..1 envelope."""
+        period = max(1, int(PULSE_PERIOD * sr))
+        t = ((self._pulse_pos + np.arange(n)) % period) / sr
+        self._pulse_pos = (self._pulse_pos + n) % period
+        return np.minimum(1.0, t / 0.004) * np.exp(-t / PULSE_DECAY)
 
     def scope(self, seconds: float = 1.0) -> np.ndarray:
         """The most recent output, oldest first, at SCOPE_RATE."""

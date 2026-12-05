@@ -9,7 +9,9 @@ Endpoints:
     POST /api/test         {"effect": id}        play one effect
     POST /api/record       {"on": bool}          record what the game sends
     POST /api/replay       {"file": name|null}   replay a recording, or stop
+    POST /api/recordings/delete {"file": name}   delete a recording
     POST /api/sweep        {"on": bool}          play the frequency sweep
+    POST /api/tone         {"hz": number|null}   play or move the tuning tone, or stop
     POST /api/rescan                              re-read the sound cards
     POST /api/reload                              load effect code and settings
                                                   again, keeping the game link
@@ -124,12 +126,29 @@ def make_handler(app: App, loopback_only: bool):
                     return self._json({"ok": app.start_replay(str(name))})
                 app.stop_replay()
                 return self._json({"ok": True})
+            if path == "/api/recordings/delete":
+                error = app.delete_recording(str(body.get("file") or ""))
+                return self._json({"ok": error is None, "error": error})
             if path == "/api/sweep":
                 if body.get("on"):
                     app.stop_replay()
                     app.engine.start_sweep()
                 else:
                     app.engine.stop_sweep()
+                return self._json({"ok": True})
+            if path == "/api/tone":
+                hz = body.get("hz")
+                if hz is None:
+                    app.engine.stop_tone()
+                    return self._json({"ok": True})
+                try:
+                    hz = float(hz)
+                except (TypeError, ValueError):
+                    return self._json({"error": "hz must be a number or null"}, 400)
+                if hz != hz:                      # NaN
+                    return self._json({"error": "hz must be a number or null"}, 400)
+                app.stop_replay()
+                app.engine.tone(hz)
                 return self._json({"ok": True})
             if path == "/api/rescan":
                 app.audio.rescan()
