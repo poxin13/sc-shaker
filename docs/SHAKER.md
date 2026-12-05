@@ -165,7 +165,9 @@ what was moved.
 
 From then on the amplifier knob is the ceiling and the page's sliders work below
 it. The app's limiter holds its output to 95 % of full scale and turns the level
-down rather than clipping, so the calibrated maximum cannot be exceeded.
+down rather than clipping, so the calibrated maximum cannot be exceeded. The page shows "Limiting" only
+when the limiter turns things down by more than about 1 dB; the half-decibel
+touches of a full-strength collision are not reported.
 
 ## What protects the shaker
 

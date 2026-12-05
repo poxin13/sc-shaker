@@ -40,6 +40,7 @@ STALE_AFTER = 0.35      # s; a level with no fresh telemetry fades to silence
 LEVEL_TAU = 0.06        # s; smoothing of level changes
 CEILING = 0.95          # the limiter holds peaks to this fraction of full scale
 LIMIT_RELEASE = 0.25    # s; how quickly the limiter lets go again
+LIMIT_NOTICE = 0.89     # the page warns only when the limiter's gain is below this (about 1 dB)
 NOMINAL_CENTRE = 40.0   # Hz; the effect pitches below are written around this
 SWEEP_LOW, SWEEP_HIGH = 10.0, 100.0   # Hz; wider than any sensible band, on purpose
 SWEEP_SECONDS = 30.0
@@ -684,12 +685,13 @@ class Engine:
             gain = np.full(n, want)
             gain[:edge] = self._limit + (want - self._limit) * (np.arange(1, edge + 1) / edge)
             self._limit = want
-            self.limited_at = now
+            if want < LIMIT_NOTICE:
+                self.limited_at = now
         else:
             eased = self._limit + (want - self._limit) * (1.0 - math.exp(-block / LIMIT_RELEASE))
             gain = _ramp(self._limit, eased, n)
             self._limit = eased
-            if eased < 0.98:
+            if eased < LIMIT_NOTICE:
                 self.limited_at = now
         out = np.clip(pre * gain, -1.0, 1.0)
         return out, peaks

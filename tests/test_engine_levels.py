@@ -213,3 +213,32 @@ def test_test_button_plays_a_level_effect(clock, effect):
     np.testing.assert_allclose(x[playing], held[playing])     # at 0.8 ...
     assert rms(x[after]) < 0.7 * rms(held[after])             # ... for 1.5 s ...
     assert not x[-N:].any()                                   # ... then the fade
+
+
+def _limited_run(clock, peak):
+    """Hold the tuning tone with the master set so its loudest sample before the
+    limiter is `peak` of full scale (found from a quiet run; the sound is linear
+    in the master). Returns the engine and what it played."""
+    def tone(master):
+        s = owner_settings()
+        s["master"], s["tone_level"] = master, 1.0
+        e = engine.Engine(s, SR)
+        e.tone(40.0)
+        return e, run(clock, e, {}, 2.0)
+
+    probe = tone(0.1)[1]
+    return tone(0.1 * peak / float(np.max(np.abs(probe))))
+
+
+def test_a_light_touch_of_the_limiter_is_not_reported(clock):
+    """Turning the sound down by half a decibel is still done, but is not worth
+    a warning on the page."""
+    e, x = _limited_run(clock, 1.01)
+    assert abs(float(np.max(np.abs(x))) - engine.CEILING) < 1e-9
+    assert e.limited_at == 0.0
+
+
+def test_a_heavy_hand_of_the_limiter_is_reported(clock):
+    e, x = _limited_run(clock, 1.25)
+    assert abs(float(np.max(np.abs(x))) - engine.CEILING) < 1e-9
+    assert e.limited_at > 0.0
