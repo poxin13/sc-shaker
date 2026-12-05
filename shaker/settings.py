@@ -21,64 +21,64 @@ EFFECTS: dict[str, dict[str, Any]] = {
     "shipgun": {"kind": "hit", "gain": 0.35, "group": "ship", "panel": "weapons",
         "label": "Ship guns",
         "hint": "A kick for each shot from your ship's guns."},
-    "missile": {"kind": "hit", "gain": 0.70, "group": "ship", "panel": "weapons",
+    "missile": {"kind": "hit", "gain": 0.75, "group": "ship", "panel": "weapons",
         "label": "Missile launches",
         "hint": "A clunk as the missile drops, then the rush of it leaving."},
-    "explosion": {"kind": "hit", "gain": 0.72, "group": "ship", "panel": "weapons",
+    "explosion": {"kind": "hit", "gain": 0.60, "group": "ship", "panel": "weapons",
         "label": "Explosions",
         "hint": "A deep boom when a missile or a ship blows up near you."},
-    "impact": {"kind": "hit", "gain": 0.80, "group": "ship", "panel": "weapons",
+    "impact": {"kind": "hit", "gain": 0.85, "group": "ship", "panel": "weapons",
         "label": "Collisions",
         "hint": "A heavy thump when your ship hits something."},
-    "hit_taken": {"kind": "hit", "gain": 0.65, "group": "ship", "panel": "weapons",
+    "hit_taken": {"kind": "hit", "gain": 0.90, "group": "ship", "panel": "weapons",
         "label": "Incoming hits",
         "hint": "A dull thud each time your ship is shot."},
-    "thrust": {"kind": "level", "gain": 0.12, "group": "ship", "panel": "flight",
+    "thrust": {"kind": "level", "gain": 0.22, "group": "ship", "panel": "flight",
         "label": "Thrust",
         "hint": "Rumble that follows how hard the engines push."},
-    "speed": {"kind": "level", "gain": 0.08, "group": "ship", "panel": "flight",
+    "speed": {"kind": "level", "gain": 0.08, "group": "ship", "panel": "flight", "on": False,
         "label": "Speed",
         "hint": "A low hum that rises with speed."},
-    "maneuver": {"kind": "level", "gain": 0.18, "group": "ship", "panel": "flight",
+    "maneuver": {"kind": "level", "gain": 0.20, "group": "ship", "panel": "flight",
         "label": "Turning",
         "hint": "A tone while the ship rotates quickly: steady, or a 7 Hz flutter."},
-    "gforce": {"kind": "level", "gain": 0.18, "group": "ship", "panel": "flight",
+    "gforce": {"kind": "level", "gain": 0.30, "group": "ship", "panel": "flight",
         "label": "G-force",
         "hint": "A heavy rumble while hard turns and burns press you into the seat."},
-    "idle": {"kind": "level", "gain": 0.25, "group": "ship", "panel": "systems", "on": False,
+    "idle": {"kind": "level", "gain": 0.18, "group": "ship", "panel": "systems", "on": False,
         "label": "Engine idle",
         "hint": "A low, steady hum while the ship is powered."},
-    "quantum": {"kind": "level", "gain": 0.25, "group": "ship", "panel": "flight",
+    "quantum": {"kind": "level", "gain": 0.15, "group": "ship", "panel": "flight",
         "label": "Quantum travel",
         "hint": "The drive winding up, a hum for the jump, and a thump as you drop out."},
-    "wormhole": {"kind": "level", "gain": 0.55, "group": "ship", "panel": "flight",
+    "wormhole": {"kind": "level", "gain": 0.40, "group": "ship", "panel": "flight",
         "label": "Jump points",
         "hint": "The pull at a jump point and the buffeting inside the tunnel."},
-    "power": {"kind": "hit", "gain": 0.45, "group": "ship", "panel": "systems",
+    "power": {"kind": "hit", "gain": 0.25, "group": "ship", "panel": "systems",
         "label": "Power up and down",
         "hint": "A rising rumble as the ship powers up, a falling one as it shuts down."},
-    "gear": {"kind": "hit", "gain": 0.60, "group": "ship", "panel": "systems",
+    "gear": {"kind": "hit", "gain": 0.50, "group": "ship", "panel": "systems",
         "label": "Landing gear",
         "hint": "A clunk as the gear starts and as it locks."},
-    "vtol": {"kind": "level", "gain": 0.25, "group": "ship", "panel": "flight",
+    "vtol": {"kind": "level", "gain": 0.20, "group": "ship", "panel": "flight",
         "label": "VTOL thrusters",
         "hint": "A motor whir while the engines swing for VTOL, and a clunk as they lock."},
-    "turret": {"kind": "level", "gain": 0.18, "group": "ship", "panel": "weapons",
+    "turret": {"kind": "level", "gain": 0.15, "group": "ship", "panel": "weapons",
         "label": "Turret turning",
         "hint": "A motor hum that follows how fast you turn a turret."},
     "ship": {"kind": "hit", "gain": 0.35, "group": "ship", "panel": "systems",
         "label": "Seats and flight mode",
         "hint": "A clunk when you take or leave a seat, or switch decoupled mode."},
-    "weapon": {"kind": "hit", "gain": 0.35, "group": "foot", "panel": "foot",
+    "weapon": {"kind": "hit", "gain": 0.55, "group": "foot", "panel": "foot",
         "label": "Your weapons",
         "hint": "A kick for each shot, sized by the recoil."},
     "footstep": {"kind": "hit", "gain": 0.19, "group": "foot", "panel": "foot", "on": False,
         "label": "Footsteps",
         "hint": "A light tap for each step."},
-    "landing": {"kind": "hit", "gain": 0.30, "group": "foot", "panel": "foot",
+    "landing": {"kind": "hit", "gain": 0.35, "group": "foot", "panel": "foot",
         "label": "Jump landings",
         "hint": "A thump when you land after a jump or a fall, harder the further you fell."},
-    "eva": {"kind": "level", "gain": 0.28, "group": "foot", "panel": "foot",
+    "eva": {"kind": "level", "gain": 0.15, "group": "foot", "panel": "foot",
         "label": "Suit thrusters",
         "hint": "A soft rumble while your suit's thrusters push."},
     "heartbeat": {"kind": "hit", "gain": 0.22, "group": "foot", "panel": "foot", "on": False,
@@ -120,18 +120,20 @@ def effect_order(settings: dict[str, Any], group: str) -> list[str]:
 DEFAULTS: dict[str, Any] = {
     "device": None,          # output device name; None until the user picks one
     "channels": "both",      # both | left | right
-    "master": 0.70,
+    "master": 0.95,
     "muted": False,
     "check_updates": True,   # look for a newer release once a day
-    # The band, the centre and the fader positions above were tuned by feel on
-    # a Dayton BST-1 under a seat. Another shaker will want its own; the sweep
-    # on the control page finds them.
+    # The fader positions (the effects above, Overall strength and the two
+    # ducking amounts) were tuned on the rig the README lists under Tested
+    # with (a Dayton BST-1 under a seat), checked with a phone on the seat.
+    # The band and the centre are a starting point: every seat answers
+    # differently, and Tune to your seat finds them.
     "band_low": 22.0,        # Hz; every effect is kept inside this band
     "band_high": 70.0,
     "centre": 31.0,          # Hz; effect pitches are centred on this
     "hum_low": 0.0,          # Hz; the steady hums never play below this (0 = band_low)
-    "ducking": 0.65,         # how far hits push the continuous rumble down
-    "gun_ducking": 0.0,      # ... and your own guns
+    "ducking": 0.50,         # how far hits push the continuous rumble down
+    "gun_ducking": 0.25,     # ... and your own guns
     "heartbeat_min_bpm": 96.0,
     "tone_level": 0.60,      # strength of the tuning tone and sweep, before master
     "tone_pulsed": False,    # tuning tone as a train of thumps instead of steady

@@ -163,8 +163,9 @@ def _ducks(clock, s, schedule, seconds, levels={"thrust": 1.0}):
 
 
 @pytest.mark.parametrize("gun", ["shipgun", "weapon"])
-def test_own_guns_leave_the_hums_alone_by_default(clock, gun):
+def test_own_guns_leave_the_hums_alone_at_zero(clock, gun):
     s = owner_settings()
+    s["gun_ducking"] = 0.0
     d = _ducks(clock, s, [(0.5 + 0.1 * k, gun, 0.75) for k in range(20)], 3.0)
     assert d.min() > 0.99
 
@@ -185,6 +186,7 @@ def test_gun_ducking_sets_how_far_guns_dip(clock):
 
 def test_a_hit_under_gunfire_still_dips_by_ducking(clock):
     s = owner_settings()
+    s["gun_ducking"], s["ducking"] = 0.0, 0.65
     sched = [(0.5 + 0.1 * k, "shipgun", 0.75) for k in range(20)] + [(1.2, "hit_taken", 1.0)]
     d = _ducks(clock, s, sched, 3.0)
     assert d[int(1.1 * SR / N)] > 0.99 and d[int(1.25 * SR / N)] < 0.6
@@ -358,6 +360,7 @@ def test_a_switched_off_hum_takes_no_place(clock):
     # is powered.
     s = copy.deepcopy(DEFAULTS); s["hum_cap"] = 3
     s["effects"]["idle"]["on"] = False
+    s["effects"]["speed"]["on"] = True
     e = engine.Engine(s, SR)
     run(clock, e, {"thrust": 0.8, "maneuver": 0.8, "speed": 0.58, "idle": 1.0}, 1.0)
     assert e._cap_gain["speed"] > 0.95
@@ -366,6 +369,7 @@ def test_a_switched_off_hum_takes_no_place(clock):
 def test_a_hum_turned_down_keeps_its_place(clock):
     s = copy.deepcopy(DEFAULTS); s["hum_cap"] = 3
     s["effects"]["idle"].update(on=True, gain=0.01)
+    s["effects"]["speed"]["on"] = True
     e = engine.Engine(s, SR)
     run(clock, e, {"thrust": 0.8, "maneuver": 0.8, "speed": 0.58, "idle": 1.0}, 1.0)
     assert e._cap_gain["idle"] > 0.95 and e._cap_gain["speed"] < 0.05   # 0.075 beats 0.058

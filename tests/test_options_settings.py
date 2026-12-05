@@ -16,7 +16,7 @@ def test_option_defaults(tmp_path):
     d = Settings(tmp_path / "shaker.json").data
     assert {k: d[k] for k in OPTIONS} == {"size_pitch": True, "g_drop": True,
         "steady_maneuver": True, "rough_thrust": True, "cut_through": False}
-    assert d["hum_cap"] == 0 and d["gun_ducking"] == 0.0 and "feel_b" not in d
+    assert d["hum_cap"] == 0 and d["gun_ducking"] == 0.25 and "feel_b" not in d
 
 
 def test_order_defaults(tmp_path):
@@ -34,7 +34,7 @@ def test_options_merge(tmp_path):
 
 def test_gun_ducking_default_and_clamped(tmp_path):
     s = Settings(tmp_path / "shaker.json")
-    assert s.data["gun_ducking"] == 0.0
+    assert s.data["gun_ducking"] == 0.25
     for given, kept in ((0.4, 0.4), (-1, 0.0), (2, 1.0), ("x", 1.0)):
         s.update({"gun_ducking": given})
         assert s.data["gun_ducking"] == kept
@@ -163,3 +163,17 @@ def test_files_without_hum_low_load_with_zero(tmp_path):
     p = tmp_path / "shaker.json"
     p.write_text(json.dumps({"band_low": 24, "centre": 29}))
     assert Settings(p).data["hum_low"] == 0.0
+
+
+def test_defaults_are_the_slider_levels_tuned_on_the_tested_rig():
+    from shaker.settings import DEFAULTS as d
+    levels = {"shipgun": 0.35, "missile": 0.75, "explosion": 0.60, "impact": 0.85, "hit_taken": 0.90,
+              "thrust": 0.22, "speed": 0.08, "maneuver": 0.20, "gforce": 0.30, "idle": 0.18,
+              "quantum": 0.15, "wormhole": 0.40, "power": 0.25, "gear": 0.50, "vtol": 0.20,
+              "turret": 0.15, "ship": 0.35, "weapon": 0.55, "footstep": 0.19, "landing": 0.35,
+              "eva": 0.15, "heartbeat": 0.22}
+    assert {k: v["gain"] for k, v in d["effects"].items()} == levels
+    assert {k for k, v in d["effects"].items() if not v["on"]} == {"speed", "idle", "footstep", "heartbeat"}
+    assert (d["master"], d["ducking"], d["gun_ducking"]) == (0.95, 0.50, 0.25)
+    # the frequencies depend on the seat, so they stay a starting point; the hum cap stays off
+    assert (d["band_low"], d["band_high"], d["centre"], d["hum_low"], d["hum_cap"]) == (22.0, 70.0, 31.0, 0.0, 0)

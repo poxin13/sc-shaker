@@ -214,9 +214,10 @@ tone from 10 to 100 Hz over 30 seconds by itself; grab the slider and it stops
 where you are. To spare the shaker, the tone stops by itself after 20 seconds
 without a change.
 
-The defaults (22 to 70 Hz, centred on 31), like the starting position of every
-slider, are what felt right on a Dayton BST-1 under one seat; treat them as a
-starting point. Footsteps, Heartbeat and Engine idle start switched off. A shaker's rated
+The slider levels you start with were tuned on a Dayton BST-1 under one seat
+and checked with a phone lying on that seat. The frequency defaults (22 to 70 Hz,
+centred on 31) are only a starting point: tune them to your own seat.
+Speed, Engine idle, Footsteps and Heartbeat start switched off. A shaker's rated
 range is measured unmounted; what you feel depends on the seat it is bolted
 to, and on how low your amplifier goes.
 
@@ -313,7 +314,7 @@ Speed, Engine idle). On foot there is one hum (Suit thrusters), so no list.
 - **Overall strength**: how strongly everything reaches the shaker.
 - **Hits push the hum down**: how far a hit, an explosion, a collision or a
   landing pushes the steady hums down, so the hit stands out.
-- **Your guns push the hum down** (0 by default): how far your own guns (ship
+- **Your guns push the hum down** (25 by default): how far your own guns (ship
   guns and the gun in your hands) push the hums down. At 0 turning and thrust
   stay felt while you fire. The deeper of the two applies. Everything else
   (missiles, ship systems, footsteps, heartbeat) pushes them down by 30% of
