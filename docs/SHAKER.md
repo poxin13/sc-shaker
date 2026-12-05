@@ -192,7 +192,7 @@ without a change.
 
 The defaults (22 to 70 Hz, centred on 31), like the starting position of every
 fader, are what felt right on a Dayton BST-1 under one seat; treat them as a
-starting point. Footsteps, Heartbeat, G-force and Engine idle start switched off. A shaker's rated
+starting point. Footsteps, Heartbeat and Engine idle start switched off. A shaker's rated
 range is measured unmounted; what you feel depends on the seat it is bolted
 to, and on how low your amplifier goes.
 
@@ -208,8 +208,8 @@ Recordings are large (expect several hundred MB an hour) and live in `captures\`
 **Delete** beside each one removes it for good, after asking.
 
 `tools/fake_game.py` plays a 27-second scripted session through the real TLS
-connection. The effects it covers play once (Footsteps, Heartbeat, G-force and
-Engine idle only if you have switched them on). It does not cover Explosions,
+connection. The effects it covers play once (Footsteps, Heartbeat and Engine idle
+only if you have switched them on). It does not cover Explosions,
 Hits taken, VTOL, Turret turning, Landings or EVA thrusters. It is useful for
 checking the chain end to end. Run it with the app's own Python:
 

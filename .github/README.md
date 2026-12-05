@@ -34,7 +34,8 @@ What you feel:
 | Thrust, speed and maneuvering | |
 | VTOL nozzles tilting | |
 | Turret turning, by how fast you turn | |
-| G-force and engine idle (off until you switch them on) | |
+| G-force in hard turns and burns | |
+| Engine idle (off until you switch it on) | |
 | Landing gear travelling and locking | |
 | Quantum travel: the drive winding up, the jump, dropping out | |
 | Jump points: the pull at the gate and the tunnel's buffeting | |
@@ -217,9 +218,9 @@ play a 27-second scripted session through the same encrypted connection the
 game uses. It walks, fires a hand-held burst, takes off, raises the gear, fires
 the ship's guns and a missile, flies a jump point, makes a quantum jump and
 crashes, so the effects it covers play once. It does not cover Explosions,
-Hits taken, VTOL, Turret turning, Landings or EVA thrusters. Footsteps and
-Heartbeat start switched off, and so do G-force and Engine idle; turn them on
-first to feel those too.
+Hits taken, VTOL, Turret turning, Landings or EVA thrusters. Footsteps,
+Heartbeat and Engine idle start switched off; turn them on first to feel those
+too.
 
 ```powershell
 & "$env:USERPROFILE\.sc-shaker\venv\Scripts\python.exe" tools\fake_game.py --cert "$env:LOCALAPPDATA\SC Shaker\data\certs\livemotion.crt"
