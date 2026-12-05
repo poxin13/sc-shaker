@@ -304,8 +304,14 @@
     font-size: 13px; font-weight: 600; line-height: 20px; white-space: nowrap;
   }
   .mark.centre .tag { color: var(--amber); }
+  /* where the steady hums start: its number sits in a row of its own under the
+     strip, so it can be grabbed even where it meets Lowest or Strongest; a short
+     line, drawn only, rises into the strip */
+  .mark.hum { top: 100%; bottom: -22px; z-index: 1; }
+  .mark.hum::before { top: -16px; bottom: auto; height: 18px; left: 11px; width: 2px; pointer-events: none; }
+  .mark.hum .tag { top: 2px; color: var(--amber); }
   .mark:focus-visible { outline-offset: 0; }
-  #tone-hz { display: block; margin-top: 6px; --v: 0%; }
+  #tone-hz { display: block; margin-top: 26px; --v: 0%; }
   #tone-hz::-moz-range-progress { background: transparent; }
   .tuner.playing #tone-hz::-webkit-slider-thumb { background: var(--ok); }
   .tuner.playing #tone-hz::-moz-range-thumb { background: var(--ok); }
@@ -313,7 +319,7 @@
   .ticks span { position: absolute; transform: translateX(-50%); }
   .ticks span:first-child { transform: none; }
   .ticks span:last-child { transform: translateX(-100%); }
-  /* the three points to mark: a number, then the point's exact slider and its Set as button */
+  /* the four points to mark: a number, then the point's exact slider and its Set as button */
   .steps { margin: 4px 0 0; padding: 0; list-style: none; counter-reset: step; }
   .steps li { counter-increment: step; display: grid; grid-template-columns: 1.6em minmax(0, 1fr); align-items: center;
     border-top: 1px solid var(--rule); }
@@ -446,7 +452,7 @@
 
     <section class="panel" id="tune">
       <h2>Tune to your seat</h2>
-      <p class="lede">Find where your seat shakes best: play the tone, slide it, and mark three points. Effects are kept between the lowest and highest.</p>
+      <p class="lede">Find where your seat shakes best: play the tone, slide it, and mark four points. Effects are kept between the lowest and highest.</p>
       <div class="tuner">
         <div class="band" id="band">
           <div class="band-range" id="band-range"></div>
@@ -454,6 +460,7 @@
           <div class="mark" id="mk-low" role="slider" tabindex="0" aria-label="Lowest frequency" data-key="band_low"><span class="tag"></span></div>
           <div class="mark" id="mk-high" role="slider" tabindex="0" aria-label="Highest frequency" data-key="band_high"><span class="tag"></span></div>
           <div class="mark centre" id="mk-centre" role="slider" tabindex="0" aria-label="Strongest frequency" data-key="centre"><span class="tag"></span></div>
+          <div class="mark hum" id="mk-hum" role="slider" tabindex="0" aria-label="Steady hums start at" data-key="hum_low"><span class="tag"></span></div>
         </div>
         <input type="range" id="tone-hz" min="10" max="120" step="1" value="40" aria-label="Tone frequency">
         <div class="ticks" id="ticks" aria-hidden="true"></div>
@@ -470,8 +477,9 @@
       </div>
       <p class="note-line" id="tone-note" role="status"></p>
       <!-- each step gets its exact slider from the script, with its button beside it -->
-      <ol class="steps" aria-label="Three points to mark">
+      <ol class="steps" aria-label="Four points to mark">
         <li id="step-low"><button id="mark-low">Set as lowest</button></li>
+        <li id="step-hum"><button id="mark-hum">Set as hums start</button></li>
         <li id="step-centre"><button id="mark-centre">Set as strongest</button></li>
         <li id="step-high"><button id="mark-high">Set as highest</button></li>
       </ol>
@@ -693,12 +701,19 @@ function fader({ parent, id, label, aria = label, hint, min = 0, max = 100, step
   return row;
 }
 
-// The three points to mark, in order: each step's exact slider, with its
-// Set as button moved in beside it.
+// The four points to mark, in order: each step's exact slider, with its
+// Set as button moved in beside it. Where the steady hums start shows where
+// they really start (Lowest, while it follows Lowest).
 fader({
   parent: $("#step-low"), id: "band_low", label: "Lowest", aria: "Lowest frequency", unit: "Hz", min: 10, max: 60,
   hint: "Where knocking stops at the bottom.", extra: $("#mark-low"),
   read: (s) => s.band_low, write: (v) => change({ band_low: v }),
+});
+fader({
+  parent: $("#step-hum"), id: "hum_low", label: "Steady hums start at", unit: "Hz", min: 10, max: 80,
+  hint: "Where the seat still answers firmly. G-force, thrust and the other steady hums stay at or above it.",
+  extra: $("#mark-hum"),
+  read: (s) => humFloor(s), write: (v) => change({ hum_low: humValue(bandNow, v) }),
 });
 fader({
   parent: $("#step-centre"), id: "centre", label: "Strongest", aria: "Strongest frequency", unit: "Hz", min: 20, max: 80,
@@ -967,19 +982,20 @@ function paintMute(muted) {
 // One tone, set by the slider. The sweep is the app moving that tone up on
 // its own; grabbing the slider takes over from it where it is.
 const TONE_MIN = 10, TONE_MAX = 120;
-const LIMITS = { band_low: [10, 60], centre: [20, 80], band_high: [40, 120] };
-const NAMES = { band_low: "Lowest", centre: "Strongest", band_high: "Highest" };
+const LIMITS = { band_low: [10, 60], hum_low: [10, 80], centre: [20, 80], band_high: [40, 120] };
+const NAMES = { band_low: "Lowest frequency set to", hum_low: "Steady hums start at",
+                centre: "Strongest frequency set to", band_high: "Highest frequency set to" };
 const pct = (hz) => ((Math.min(TONE_MAX, Math.max(TONE_MIN, hz)) - TONE_MIN) / (TONE_MAX - TONE_MIN) * 100) + "%";
 const clampTo = (key, hz) => Math.round(Math.min(LIMITS[key][1], Math.max(LIMITS[key][0], hz)));
 const toneIn = $("#tone-hz"), toneBtn = $("#tone"), sweepBtn = $("#sweep"), bandEl = $("#band");
-const markEls = { band_low: $("#mk-low"), centre: $("#mk-centre"), band_high: $("#mk-high") };
+const markEls = { band_low: $("#mk-low"), hum_low: $("#mk-hum"), centre: $("#mk-centre"), band_high: $("#mk-high") };
 let toneMode = null;           // "tone", "sweep" or null, as this page believes it
 let tuneHeld = 0;              // the page's own idea wins over polled state for a moment
 let markHeld = 0, pulseHeld = 0;
 let toneMissing = false;       // the app predates the tone
 let toneStarted = false;       // the slider has been put on the strongest frequency once
 let flash = { text: "", until: 0 };
-let bandNow = { band_low: 22, centre: 31, band_high: 70 };
+let bandNow = { band_low: 22, hum_low: 0, centre: 31, band_high: 70 };
 
 for (let hz = TONE_MIN; hz <= TONE_MAX; hz += 10) {
   const tick = el("span", {}, String(hz));
@@ -988,10 +1004,25 @@ for (let hz = TONE_MIN; hz <= TONE_MAX; hz += 10) {
 }
 
 // -- the strip --
+// Where the steady hums start, by the engine's rule (engine.hum_floor): the
+// stored hum_low held between Lowest and Strongest; 0, or anything at or under
+// Lowest, means Lowest.
+function humFloor(v) {
+  const lo = +v.band_low, hum = +(v.hum_low || 0);
+  return hum > lo ? Math.max(lo, Math.min(hum, +v.centre)) : lo;
+}
+// What to store for hums starting at hz: the nearest point between Lowest and
+// Strongest, or 0 (follow Lowest) at or under Lowest.
+function humValue(v, hz) {
+  const at = Math.round(Math.min(+v.centre, hz));
+  return at > +v.band_low ? at : 0;
+}
+// Where a mark sits: the hums' mark where they really start.
+const markHz = (v, key) => key === "hum_low" ? humFloor(v) : v[key];
 function paintBand(v) {
   bandNow = v;
   for (const [key, node] of Object.entries(markEls)) {
-    const hz = Math.round(v[key]);
+    const hz = Math.round(markHz(v, key));
     node.style.left = pct(hz);
     node.setAttribute("aria-valuenow", String(hz));
     node.setAttribute("aria-valuetext", hz + " hertz");
@@ -1005,10 +1036,11 @@ function setMark(key, hz) {
   const v = { ...bandNow, [key]: clampTo(key, hz) };
   if (key === "band_low") v.band_low = Math.min(v.band_low, v.band_high - 5);
   if (key === "band_high") v.band_high = Math.max(v.band_high, v.band_low + 5);
+  if (key === "hum_low") v.hum_low = humValue(v, v.hum_low);
   markHeld = Date.now();
   paintBand(v);
   change({ [key]: v[key] });
-  return v[key];
+  return Math.round(markHz(v, key));
 }
 function hzAt(clientX) {
   const r = bandEl.getBoundingClientRect();
@@ -1030,7 +1062,7 @@ for (const [key, node] of Object.entries(markEls)) {
     const d = { ArrowLeft: -step, ArrowDown: -step, ArrowRight: step, ArrowUp: step }[e.key];
     if (d === undefined) return;
     e.preventDefault();
-    setMark(key, bandNow[key] + d);
+    setMark(key, markHz(bandNow, key) + d);
   });
 }
 
@@ -1114,13 +1146,14 @@ for (const b of document.querySelectorAll("[data-pulse]")) {
     retouchTone();
   });
 }
-for (const [id, key] of [["mark-low", "band_low"], ["mark-centre", "centre"], ["mark-high", "band_high"]]) {
+for (const [id, key] of [["mark-low", "band_low"], ["mark-hum", "hum_low"], ["mark-centre", "centre"],
+                         ["mark-high", "band_high"]]) {
   $("#" + id).addEventListener("click", () => {
     const want = +toneIn.value;
     const got = setMark(key, want);
     retouchTone();
     flash = {
-      text: NAMES[key] + " frequency set to " + got + " Hz" +
+      text: NAMES[key] + " " + got + " Hz" +
         (got === want ? "." : ", the nearest it can be to " + want + " Hz."),
       until: Date.now() + 4000,
     };
@@ -1139,7 +1172,7 @@ function paintTuning(state) {
     paintToneMode();
   }
   if (Date.now() - markHeld > 900) {
-    paintBand({ band_low: s.band_low, centre: s.centre, band_high: s.band_high });
+    paintBand({ band_low: s.band_low, hum_low: s.hum_low || 0, centre: s.centre, band_high: s.band_high });
   }
   if (Date.now() - pulseHeld > 900) paintPulse(!!s.tone_pulsed);
 

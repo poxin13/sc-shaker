@@ -18,7 +18,7 @@ GONE = ["Copy report", "Check now", "Release notes", "is available", "Signal to 
         'label: "Master"', 'label: "Ducking"', "Heartbeat starts at"]
 NEW = ["Live signal to the shaker", "What's new", "Check for updates", "Sound card", "Send to",
        "Look for sound cards again", "Tune to your seat", "Sweep the range", "Set as lowest",
-       "Set as strongest", "Set as highest", "Tone volume", "Start recording", "Check for updates every day",
+       "Steady hums start at", "Set as hums start", "Set as strongest", "Set as highest", "Tone volume", "Start recording", "Check for updates every day",
        "Start with Windows", "Save to a file", "Load from a file", "Game connection",
        "Nothing yet. Start the game and get in a ship.", "Something wrong?"]
 
@@ -39,24 +39,83 @@ def test_shaker_setup_tab():
     for text in ("<h2>Sound card</h2>", "The output your shaker's amplifier is plugged into.",
                  'id="device"', ">Both channels<", ">Left<", ">Right<", 'id="rescan"', 'id="audio"',
                  "<h2>Tune to your seat</h2>",
-                 "Find where your seat shakes best: play the tone, slide it, and mark three points. "
+                 "Find where your seat shakes best: play the tone, slide it, and mark four points. "
                  "Effects are kept between the lowest and highest.",
                  'id="band"', 'id="tone"', 'id="tone-down"', 'id="tone-up"', 'data-pulse="1"', 'id="sweep"',
                  'id="tone-rows"'):
         assert text in setup, text
     assert setup.index("<h2>Sound card</h2>") < setup.index("<h2>Tune to your seat</h2>")
-    # three numbered steps, lowest first, each keeping its button's id
+    # four numbered steps, lowest first, each keeping its button's id
     steps = setup[setup.index("<ol"):setup.index("</ol>")]
-    at = [steps.index(f'id="{i}"') for i in ("mark-low", "mark-centre", "mark-high")]
+    at = [steps.index(f'id="{i}"') for i in ("mark-low", "mark-hum", "mark-centre", "mark-high")]
     assert at == sorted(at)
     for help_line in ("Where knocking stops at the bottom.",
+                      "Where the seat still answers firmly. G-force, thrust and the other steady hums "
+                      "stay at or above it.",
                       "Where the seat shakes hardest. Effects are pitched around it.",
                       "Where the shake turns into a buzz you can hear.", "Start low."):
         assert help_line in PAGE, help_line
     # the exact frequency sliders sit in the steps
-    for key in ("band_low", "centre", "band_high"):
+    for key in ("band_low", "hum_low", "centre", "band_high"):
         assert re.search(rf'parent: \$\("#step-\w+"\), id: "{key}"', PAGE), key
     assert "Choose one under Output" not in PAGE and "Choose one under Sound card" in PAGE
+
+
+def test_steady_hums_step_and_mark():
+    setup = tab_panel("setup")
+    steps = setup[setup.index("<ol"):setup.index("</ol>")]
+    # the second step, between Lowest and Strongest, with its own Set as button
+    at = [steps.index(f'id="{i}"') for i in ("step-low", "step-hum", "step-centre", "step-high")]
+    assert at == sorted(at)
+    hum = steps[steps.index('id="step-hum"'):steps.index('id="step-centre"')]
+    assert 'id="mark-hum"' in hum and ">Set as hums start<" in hum
+    assert re.search(r'parent: \$\("#step-hum"\), id: "hum_low", label: "Steady hums start at"', PAGE)
+    assert 'extra: $("#mark-hum")' in PAGE
+    # a fourth mark on the strip, draggable and keyboard-movable like the others
+    band = setup[setup.index('id="band"'):setup.index('id="tone-hz"')]
+    mark = re.search(r'<div [^>]*id="mk-hum"[^>]*>', band).group(0)
+    for text in ('role="slider"', 'tabindex="0"', 'aria-label="Steady hums start at"', 'data-key="hum_low"'):
+        assert text in mark, text
+    assert re.search(r"const LIMITS = \{[^}]*hum_low: \[10, 80\]", PAGE)
+    assert re.search(r"const NAMES = \{[^}]*hum_low: ", PAGE)
+    assert re.search(r'const markEls = \{[^}]*hum_low: \$\("#mk-hum"\)', PAGE)
+    assert '["mark-hum", "hum_low"]' in PAGE
+    # the mark, the step and the keyboard all go by where the hums really start
+    assert "hum_low: s.hum_low" in lift("paintTuning")
+    assert "markHz(v, key)" in lift("paintBand") and "markHz(bandNow, key)" in PAGE
+    assert "humValue(" in lift("setMark")
+
+
+def test_hum_floor_follows_the_engine():
+    # the same rule as engine.hum_floor: hum_low held between Lowest and Strongest,
+    # 0 (or anything at or under Lowest) is Lowest
+    got = run_node(lift("humFloor") + """
+console.log(JSON.stringify([
+  humFloor({band_low: 24, centre: 29, band_high: 60, hum_low: 0}),
+  humFloor({band_low: 24, centre: 29, band_high: 60, hum_low: 27}),
+  humFloor({band_low: 24, centre: 29, band_high: 60, hum_low: 35}),
+  humFloor({band_low: 24, centre: 29, band_high: 60, hum_low: 20}),
+  humFloor({band_low: 24, centre: 29, band_high: 60, hum_low: 24}),
+  humFloor({band_low: 24, centre: 29, band_high: 60}),
+  humFloor({band_low: 40, centre: 25, band_high: 60, hum_low: 50}),
+]));
+""")
+    assert got == [24, 27, 29, 24, 24, 24, 40]
+    from shaker.engine import hum_floor
+    for s in ({"band_low": 24, "centre": 29, "hum_low": 27}, {"band_low": 24, "centre": 29, "hum_low": 35},
+              {"band_low": 24, "centre": 29, "hum_low": 20}, {"band_low": 40, "centre": 25, "hum_low": 50}):
+        assert hum_floor(s) == run_node(lift("humFloor") + f"console.log(humFloor({json.dumps(s)}));"), s
+
+
+def test_hum_value_stores_the_nearest_point_it_can_be():
+    # what the page stores for hums starting at a frequency: at or under Lowest it
+    # follows Lowest (0), above Strongest it stops at Strongest
+    got = run_node(lift("humValue") + """
+const v = {band_low: 24, centre: 29, band_high: 60, hum_low: 0};
+console.log(JSON.stringify([humValue(v, 27), humValue(v, 26.6), humValue(v, 35), humValue(v, 24),
+                            humValue(v, 15), humValue({band_low: 40, centre: 25, band_high: 60}, 50)]));
+""")
+    assert got == [27, 27, 29, 0, 0, 0]
 
 
 def test_recordings_tab():

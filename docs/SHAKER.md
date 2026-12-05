@@ -188,11 +188,20 @@ mouse, the arrow keys (1 Hz a press, 5 Hz with Shift) or the **-1 Hz** and
   centred on that frequency.
 - where knocking or bottoming-out stops, coming up from the bottom: press
   **Set as lowest**.
+- where the seat still answers firmly, coming up from the lowest: press
+  **Set as hums start**. With the tone on **Steady**, move it up from the
+  lowest frequency until the seat stops feeling faint and deep and starts
+  answering firmly. G-force, thrust and the other steady hums never play
+  below **Steady hums start at**, while hits, explosions and collisions still
+  reach down to the lowest frequency for their depth. It can sit anywhere from
+  the lowest to the strongest frequency; until you set it, it follows the
+  lowest frequency, and nothing changes.
 - where the shake turns into an audible buzz: press **Set as highest**.
 
 The strip above the slider shows the result: the amber bars are the lowest and
-highest frequency, the diamond the strongest, and the line the tone. You can
-also drag those marks directly, or focus one and use the arrow keys.
+highest frequency, the diamond the strongest, the number under the strip where
+the steady hums start, and the line the tone. You can also drag those marks
+directly, or focus one and use the arrow keys.
 
 **Pulsed** turns the tone into a short thump every half second, which is closer
 to how guns and impacts feel and easier on the shaker than a steady tone.
@@ -269,8 +278,8 @@ These sit next to the slider they change. They were tested as an A/B box in the
 - **Incoming hits cut through** (Weapons and hits, off). Your own gun kicks play
   at 30% while an incoming hit, an explosion or a collision is ringing.
 - **Drops the tone** (G-force, on). Pulling G slides the shared tone down
-  towards the bottom of the band. There is little room when the bottom of the
-  band is close to the centre.
+  towards **Steady hums start at** (the bottom of the band, unless you set
+  it). There is little room when that is close to the centre.
 - **Flutter / Steady** (Turning, Steady). Steady is a plain tone; Flutter is the
   7 Hz flutter, at the same average loudness.
 - **Smooth / Rough** (Thrust, Rough). Rough lets the pitch of the tone wander by
