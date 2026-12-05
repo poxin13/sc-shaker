@@ -43,7 +43,7 @@ def _facts(user="alice"):
              "closed": None, "posted": None}],
         "seen": [{"key": 12, "name": "Impact", "posted": 40}],
         "sound": {"device": "Speakers", "playing": True, "error": None, "sample_rate": 48000},
-        "settings": {"band_low": 22.0, "band_high": 70.0, "centre": 31.0,
+        "settings": {"band_low": 22.0, "band_high": 70.0, "centre": 31.0, "hum_low": 27.0,
                      "master": 0.7, "muted": False, "device": "Speakers"},
         "game_running": True,
         "channels": [
@@ -67,6 +67,12 @@ def test_build_report_sections():
     register = [ln for ln in text.splitlines() if "REGISTER_EVENT" in ln]
     assert register and all(len(ln) <= 120 for ln in register)
     assert "StarCitizen" in text and "855719" in text
+
+
+def test_report_says_where_the_steady_hums_start():
+    # the tuning points are in the report, the hums' floor with them
+    assert "hum_low" in report.SETTINGS
+    assert "- hum_low: 27.0" in report.build_report(_facts())
 
 
 def test_report_never_contains_user():

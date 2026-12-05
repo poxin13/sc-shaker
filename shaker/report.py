@@ -22,7 +22,7 @@ LOG_LINES = 60          # recent log lines in the report
 LINE_MAX = 120          # longest log line; REGISTER_EVENT lines are huge
 DBOX_LINES = 5          # Game.log DBOX lines per channel
 MIN_NAME = 3            # shorter names are only scrubbed inside paths
-SETTINGS = ("band_low", "band_high", "centre", "master", "muted", "device")
+SETTINGS = ("band_low", "band_high", "centre", "hum_low", "master", "muted", "device")
 
 _OPEN = re.compile(r"^(\S+)\s+\w+\s+stream OPEN")
 _CLOSED = re.compile(r"^(\S+)\s+\w+\s+stream CLOSED.*events posted: (\d+)")

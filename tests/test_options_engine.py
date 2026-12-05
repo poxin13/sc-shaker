@@ -419,7 +419,7 @@ def test_hum_low_above_the_centre_is_held_at_the_centre(clock):
     s = _hum_settings(); s["hum_low"] = 60.0
     e = engine.Engine(s, SR)
     run(clock, e, {"gforce": 1.0}, 1.0)
-    assert e._bed.freq >= 29.0 - 1e-6
+    assert e._bed.freq == pytest.approx(29.0)
 
 
 def test_hum_low_zero_is_bit_identical_to_absent(clock):

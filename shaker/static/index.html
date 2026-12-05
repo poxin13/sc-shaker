@@ -1011,11 +1011,13 @@ function humFloor(v) {
   const lo = +v.band_low, hum = +(v.hum_low || 0);
   return hum > lo ? Math.max(lo, Math.min(hum, +v.centre)) : lo;
 }
-// What to store for hums starting at hz: the nearest point between Lowest and
-// Strongest, or 0 (follow Lowest) at or under Lowest.
-function humValue(v, hz) {
+// What to store for hums starting at hz: hz, no higher than Strongest. Set with
+// the tone (Set as hums start) it is kept as it is, even at or under Lowest, so
+// it holds when Lowest is lowered later; dragged or stepped under Lowest it is 0,
+// and the hums follow Lowest again.
+function humValue(v, hz, fromTone = false) {
   const at = Math.round(Math.min(+v.centre, hz));
-  return at > +v.band_low ? at : 0;
+  return fromTone || at >= +v.band_low ? at : 0;
 }
 // Where a mark sits: the hums' mark where they really start.
 const markHz = (v, key) => key === "hum_low" ? humFloor(v) : v[key];
@@ -1032,11 +1034,11 @@ function paintBand(v) {
   range.style.left = pct(v.band_low);
   range.style.width = "calc(" + pct(v.band_high) + " - " + pct(v.band_low) + ")";
 }
-function setMark(key, hz) {
+function setMark(key, hz, fromTone = false) {
   const v = { ...bandNow, [key]: clampTo(key, hz) };
   if (key === "band_low") v.band_low = Math.min(v.band_low, v.band_high - 5);
   if (key === "band_high") v.band_high = Math.max(v.band_high, v.band_low + 5);
-  if (key === "hum_low") v.hum_low = humValue(v, v.hum_low);
+  if (key === "hum_low") v.hum_low = humValue(v, v.hum_low, fromTone);
   markHeld = Date.now();
   paintBand(v);
   change({ [key]: v[key] });
@@ -1150,7 +1152,7 @@ for (const [id, key] of [["mark-low", "band_low"], ["mark-hum", "hum_low"], ["ma
                          ["mark-high", "band_high"]]) {
   $("#" + id).addEventListener("click", () => {
     const want = +toneIn.value;
-    const got = setMark(key, want);
+    const got = setMark(key, want, true);
     retouchTone();
     flash = {
       text: NAMES[key] + " " + got + " Hz" +

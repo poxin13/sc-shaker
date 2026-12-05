@@ -195,7 +195,9 @@ mouse, the arrow keys (1 Hz a press, 5 Hz with Shift) or the **-1 Hz** and
   below **Steady hums start at**, while hits, explosions and collisions still
   reach down to the lowest frequency for their depth. It can sit anywhere from
   the lowest to the strongest frequency; until you set it, it follows the
-  lowest frequency, and nothing changes.
+  lowest frequency, and nothing changes. Once set, it stays put when you lower
+  the lowest frequency later; drag its mark below the lowest (or step it there
+  with the arrow keys) and it follows the lowest frequency again.
 - where the shake turns into an audible buzz: press **Set as highest**.
 
 The strip above the slider shows the result: the amber bars are the lowest and

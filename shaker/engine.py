@@ -228,7 +228,7 @@ class Engine:
 
         # The one tone they all play on (see _synth), and how each one sounds.
         self._bed = _Osc()
-        self._bed_hz: float | None = None         # its pitch before band(), gliding
+        self._bed_hz: float | None = None         # its pitch before the shift and hum clamp, gliding
         self._part = {k: (0.0, 0.0) for k in LEVELS}   # fundamental, harmonic; last block
         self._turn_lfo = _Osc()
         self._turn_depth = 1.0                    # 1 = flutter, 0 = steady (option steady_maneuver)

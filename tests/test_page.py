@@ -108,14 +108,55 @@ console.log(JSON.stringify([
 
 
 def test_hum_value_stores_the_nearest_point_it_can_be():
-    # what the page stores for hums starting at a frequency: at or under Lowest it
-    # follows Lowest (0), above Strongest it stops at Strongest
+    # what the page stores for hums starting at a frequency: never above Strongest;
+    # at Lowest it is kept; dragged or stepped under Lowest it follows Lowest again
+    # (0); set with the tone it is kept even under Lowest
     got = run_node(lift("humValue") + """
 const v = {band_low: 24, centre: 29, band_high: 60, hum_low: 0};
+const odd = {band_low: 40, centre: 25, band_high: 60};
 console.log(JSON.stringify([humValue(v, 27), humValue(v, 26.6), humValue(v, 35), humValue(v, 24),
-                            humValue(v, 15), humValue({band_low: 40, centre: 25, band_high: 60}, 50)]));
+                            humValue(v, 23), humValue(v, 15), humValue(odd, 50),
+                            humValue(v, 24, true), humValue(v, 20, true), humValue(v, 35, true),
+                            humValue(odd, 50, true)]));
 """)
-    assert got == [27, 27, 29, 0, 0, 0]
+    assert got == [27, 27, 29, 24, 0, 0, 0, 24, 20, 29, 25]
+
+
+def tuning_strip():
+    """The strip's setMark with what it needs, and stand-ins for painting and sending."""
+    consts = "".join(re.search(rf"^const {name} = .*\n", PAGE, re.M).group(0)
+                     for name in ("LIMITS", "clampTo", "markHz"))
+    return consts + lift("humFloor") + lift("humValue") + lift("setMark") + """
+let bandNow = {band_low: 27, hum_low: 0, centre: 29, band_high: 60};
+let markHeld = 0;
+const sent = {};
+function paintBand(v) { bandNow = v; }
+function change(patch) { Object.assign(sent, patch); }
+"""
+
+
+def test_set_as_hums_start_holds_when_lowest_is_lowered():
+    # Lowest at 27, where the hums feel firm: set the hums there with the tone,
+    # then lower Lowest to 24 for deeper booms; the hums stay at 27
+    got = run_node(tuning_strip() + """
+const out = [];
+out.push(setMark("hum_low", 27, true), sent.hum_low);
+bandNow = {...bandNow, band_low: 24};
+out.push(humFloor(bandNow));
+// the tone under Lowest: the hums sit on Lowest for now, and at 25 once Lowest is under it
+bandNow = {...bandNow, band_low: 27};
+out.push(setMark("hum_low", 25, true), sent.hum_low);
+bandNow = {...bandNow, band_low: 24};
+out.push(humFloor(bandNow));
+// dragged under Lowest, the hums follow Lowest again; dragged onto it, they are kept there
+bandNow = {...bandNow, band_low: 27};
+out.push(setMark("hum_low", 26), sent.hum_low, setMark("hum_low", 27), sent.hum_low);
+console.log(JSON.stringify(out));
+""")
+    assert got == [27, 27, 27, 27, 25, 25, 27, 0, 27, 27]
+    # the Set as buttons are the tone's way in
+    buttons = PAGE[PAGE.index('for (const [id, key] of [["mark-low"'):PAGE.index("function paintTuning")]
+    assert "setMark(key, want, true)" in buttons
 
 
 def test_recordings_tab():
