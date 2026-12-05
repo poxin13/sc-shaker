@@ -129,6 +129,19 @@
   .seg button:last-child { border-radius: 0 4px 4px 0; }
   .note-line { margin: 0 0 14px; min-height: 1.45em; color: var(--dim); font-size: 14px; }
 
+  /* ---- setup checklist ---- */
+  .checks { margin: 20px 0 0; padding: 14px 16px; background: var(--panel); border: 1px solid var(--rule); border-radius: 6px; }
+  .checks[hidden] { display: none; }
+  .checks .good { margin: 0; color: var(--ok); }
+  .check { display: grid; grid-template-columns: 1fr auto; column-gap: 16px; align-items: center;
+    padding: 8px 0 8px 12px; border-left: 3px solid var(--ok); margin-top: 8px; }
+  .check:first-child { margin-top: 0; }
+  .check.warn { border-left-color: var(--amber); }
+  .check.fail { border-left-color: var(--red); }
+  .check b { font-weight: 600; }
+  .check p { margin: 2px 0 0; color: var(--dim); font-size: 14px; max-width: 62ch; }
+  .checks .note-line { margin: 10px 0 0; min-height: 0; }
+
   /* ---- tuning: the band strip, with the tone slider lined up under it ---- */
   /* 6px is half the slider thumb: the strip and the tick labels are inset by
      it, so a frequency sits at the same place on all three. */
@@ -203,6 +216,8 @@
     <p class="status" id="game"><b>Starting</b></p>
     <button id="mute" class="danger" aria-pressed="false">Mute</button>
   </header>
+
+  <div class="checks" id="checks" hidden></div>
 
   <div class="trace" id="trace">
     <canvas id="scope" aria-label="Live trace of the signal sent to the shaker"></canvas>
@@ -789,6 +804,54 @@ function setStatus(kind, head, rest) {
 }
 setInterval(poll, 160);
 poll();
+
+// ---------- setup checklist ----------
+const checksEl = $("#checks");
+const FIXES = {
+  open_dbox: { label: "Get D-BOX HaptiSync Center", run: () =>
+    window.open("https://www.d-box.com/en/software-downloads", "_blank", "noopener") },
+  setup_connector: { label: "Set up connector", run: () => post("/api/connector/setup").then(pollChecks) },
+  choose_device: { label: "Choose a sound card", run: () =>
+    $("#device").scrollIntoView({ behavior: "smooth", block: "center" }) },
+};
+function paintChecks(data) {
+  const waiting = data.setup && data.setup.running;
+  const message = data.setup && !data.setup.running && data.setup.message;
+  const kids = [];
+  const allOk = data.checks.every((c) => c.state === "ok");
+  if (allOk) {
+    kids.push(el("p", { className: "good" }, "Setup looks good."));
+  } else {
+    for (const c of data.checks) {
+      if (c.state === "ok") continue;
+      const item = el("div", { className: "check " + c.state },
+        el("div", {}, el("b", {}, c.title), el("p", {}, c.detail)));
+      const fix = FIXES[c.fix];
+      if (fix) {
+        const busy = c.fix === "setup_connector" && waiting;
+        const btn = el("button", { disabled: busy }, fix.label);
+        btn.onclick = fix.run;
+        item.append(btn);
+      }
+      kids.push(item);
+    }
+  }
+  if (waiting) kids.push(el("p", { className: "note-line" }, "Waiting for you to accept the Windows prompt…"));
+  else if (message) kids.push(el("p", { className: "note-line" }, message));
+  checksEl.replaceChildren(...kids);
+  checksEl.hidden = false;
+}
+async function pollChecks() {
+  try {
+    const r = await fetch("/api/checks", { cache: "no-store" });
+    if (!r.ok) throw new Error(r.status);    // an app from before the checklist
+    paintChecks(await r.json());
+  } catch (e) {
+    checksEl.hidden = true;
+  }
+}
+setInterval(pollChecks, 2000);
+pollChecks();
 
 // ---------- the trace ----------
 const canvas = $("#scope");

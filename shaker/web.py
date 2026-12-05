@@ -5,6 +5,7 @@ Endpoints:
     GET  /api/state        settings + live status, polled by the page
     GET  /api/scope        the last second of output, for the trace
     GET  /api/devices      sound card outputs
+    GET  /api/checks       the setup checklist and connector setup progress
     POST /api/settings     partial settings to merge
     POST /api/test         {"effect": id}        play one effect
     POST /api/record       {"on": bool}          record what the game sends
@@ -102,6 +103,8 @@ def make_handler(app: App, loopback_only: bool):
                 return self._json([round(float(v), 3) for v in trace])
             if path == "/api/devices":
                 return self._json(app.audio.devices())
+            if path == "/api/checks":
+                return self._json(app.checks())
             if path == "/api/meta":
                 return self._json(app.meta())
             self._json({"error": "not found"}, 404)

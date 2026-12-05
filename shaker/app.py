@@ -11,6 +11,7 @@ from __future__ import annotations
 import importlib
 import json
 import logging
+import os
 import pathlib
 import threading
 import time
@@ -23,8 +24,10 @@ import scapi.server as scserver
 from scapi.mapping import EVENT_NAMES, map_event
 
 from . import audio as audio_mod
+from . import checks as checks_mod
 from . import connector as connector_mod
 from . import engine as engine_mod
+from . import gamecheck as gamecheck_mod
 from . import settings as settings_mod
 from . import telemetry as telemetry_mod
 from .home import data_dir
@@ -63,6 +66,11 @@ class App:
         self.game_port: int | None = None
         self.game_error: str | None = None
         self.setup_job = connector_mod.SetupJob()
+        self.game_watch = gamecheck_mod.GameWatch()
+        self.started_wall = time.time()
+        # Test-only: look at a fake connector tree. Setup itself never uses it.
+        self._livemotion = pathlib.Path(
+            os.environ.get("SC_SHAKER_LIVEMOTION") or connector_mod.LIVEMOTION)
 
         self._lock = threading.Lock()
         self._recording: pathlib.Path | None = None
@@ -149,6 +157,26 @@ class App:
         self.setup_job.start(self.game_port, self.root / "certs",
                              self.root / "connector-result.json")
         return True
+
+    def checks(self) -> dict[str, Any]:
+        """The setup checklist, plus the state of the connector setup job."""
+        connector = connector_mod.status(
+            self.game_port or 0, self.root / "certs" / "livemotion.crt",
+            self._livemotion)
+        watch = self.game_watch.snapshot()
+        channels = watch["channels"]
+        channel = next((c for c in channels if c.name == watch["last_dbox_channel"]),
+                       channels[0] if channels else None)
+        last_event = None
+        if self.sink.last_event:
+            last_event = time.time() - (time.monotonic() - self.sink.last_event)
+        items = checks_mod.evaluate(checks_mod.CheckInputs(
+            connector=connector, port=self.game_port, port_error=self.game_error,
+            audio=self.audio.status(), connected=self.service._clients > 0,
+            game_running=watch["running"], app_started=self.started_wall,
+            last_dbox=watch["last_dbox"], last_event=last_event, channel=channel))
+        return {"checks": items, "ok": all(c["state"] != "fail" for c in items),
+                "setup": self.setup_job.state()}
 
     def start(self) -> None:
         self.audio.start()
