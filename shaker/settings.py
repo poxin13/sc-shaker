@@ -33,6 +33,12 @@ EFFECTS: dict[str, dict[str, Any]] = {
                   "hint": "A steady low hum that rises with speed."},
     "maneuver":  {"kind": "level", "gain": 0.25, "group": "ship", "label": "Maneuvering",
                   "hint": "A flutter while the ship is rotating quickly."},
+    "gforce":    {"kind": "level", "gain": 0.25, "group": "ship", "label": "G-force",
+                  "on": False,
+                  "hint": "A heavy rumble while hard turns and burns press you into the seat."},
+    "idle":      {"kind": "level", "gain": 0.12, "group": "ship", "label": "Engine idle",
+                  "on": False,
+                  "hint": "A low, steady hum while the ship is powered."},
     "quantum":   {"kind": "level", "gain": 0.30, "group": "ship", "label": "Quantum travel",
                   "hint": "The drive winding up, a hum for the length of the jump, and "
                           "a thump as the ship drops out."},
@@ -92,6 +98,7 @@ DEFAULTS: dict[str, Any] = {
         "impact": 10.0,      # the game's own impact event
         "hit": 15.0,         # size of the game's hit-taken vector (2 to 19 seen)
         "bump": 100.0,       # m/s^2 beyond what the thrusters asked for: a collision
+        "gforce": 200.0,     # m/s^2 of sustained acceleration: a hard turn reads about 206
         "wreck": 40.0,       # m/s lost in one frame for a full-strength impact
     },
 }

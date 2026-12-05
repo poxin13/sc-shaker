@@ -88,6 +88,8 @@ LEVEL_PITCH: dict[str, tuple[float, float]] = {
     "thrust":   (28.0, 14.0),     # climbs with load
     "speed":    (24.0, 14.0),
     "maneuver": (46.0, 0.0),
+    "gforce":   (24.0, 6.0),
+    "idle":     (26.0, 0.0),
     "quantum":  (32.0, 0.0),
     "vtol":     (36.0, 6.0),
     "turret":   (40.0, 8.0),

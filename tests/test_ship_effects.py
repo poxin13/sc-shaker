@@ -157,3 +157,38 @@ def test_turret_clips(monkeypatch):
     assert max(l for _, l in replay("g_seat", monkeypatch).engine.levels["turret"]) < 0.01
     assert "turret" not in replay("d_walk", monkeypatch).engine.levels
 
+
+
+def test_sustained_turn_is_full_g(rig):
+    for _ in range(90):                     # 1.5 s: five time constants
+        rig.send(ship_frame(demand=200.0, actual=200.0, speed=150.0))
+    assert rig.engine.level_at("gforce", rig.t) > 0.95
+
+
+def test_crash_frame_does_not_throw_g(rig):
+    for i in range(30):
+        rig.send(ship_frame(speed=100.0 + i))
+    rig.send(ship_frame(actual=37000.0, speed=130.0))
+    for i in range(30):
+        rig.send(ship_frame(speed=130.0 - i))
+    assert max(l for _, l in rig.engine.levels["gforce"]) < 0.05
+
+
+def test_long_push_is_clamped_not_stuck(rig):
+    for _ in range(120):
+        rig.send(ship_frame(actual=5000.0, demand=5000.0, speed=200.0))
+    assert rig.engine.level_at("gforce", rig.t) == 1.0
+    for _ in range(120):
+        rig.send(ship_frame(speed=200.0))
+    assert rig.engine.level_at("gforce", rig.t) < 0.05
+
+
+def test_idle_follows_power(rig):
+    rig.send(ship_frame(power=1)); assert rig.engine.level_at("idle", rig.t) == 1.0
+    rig.send(ship_frame(power=0)); assert rig.engine.level_at("idle", rig.t) == 0.0
+
+
+def test_gforce_and_idle_clips(monkeypatch):
+    assert max(l for _, l in replay("a_turn", monkeypatch).engine.levels["gforce"]) > 0.9
+    spawn = replay("a_spawn", monkeypatch).engine
+    assert spawn.level_at("idle", 3.9) == 1.0 and spawn.level_at("gforce", 3.9) == 0.0

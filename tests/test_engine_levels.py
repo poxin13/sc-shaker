@@ -118,6 +118,14 @@ def test_maneuver_keeps_its_flutter(clock):
     assert 6.0 <= strongest_rate(env) <= 8.0
 
 
+def test_idle_is_steady(clock):
+    assert swing(envelope(play(clock, {"idle": 1.0}))) < 0.03
+
+
+def test_idle_under_thrust_does_not_beat(clock):
+    assert swing(envelope(play(clock, {"thrust": 1.0, "idle": 1.0}))) < 0.10
+
+
 @pytest.mark.parametrize("effect", sorted(OLD_RMS))
 def test_loudness_roughly_unchanged(clock, effect):
     rms = float(np.sqrt(np.mean(play(clock, {effect: 0.8}) ** 2)))
@@ -131,7 +139,9 @@ def test_loudness_roughly_unchanged(clock, effect):
     {"wormhole": 0.8, "maneuver": 0.8},
     {"vtol": 1.0},
     {"turret": 1.0},
-], ids=["thrust", "thrust+maneuver", "thrust-0.8", "wormhole+maneuver", "vtol", "turret"])
+    {"gforce": 1.0, "idle": 1.0},
+], ids=["thrust", "thrust+maneuver", "thrust-0.8", "wormhole+maneuver", "vtol", "turret",
+        "gforce+idle"])
 def test_nothing_above_the_band(clock, levels):
     """The page promises that nothing outside the band reaches the shaker."""
     x = play(clock, levels)

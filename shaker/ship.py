@@ -28,6 +28,7 @@ SEAT_GAP = 1.0           # s without a ship frame: the pilot left the seat
 GEAR_TICK = 0.11         # s between motor ticks while the gear travels
 GEAR_MAX = 12.0          # s; no gear takes longer than this
 VTOL_MAX = 12.0          # s; no VTOL swing takes longer than this
+GFORCE_TAU = 0.3         # s; how slowly the G-force rumble follows the acceleration
 VTOL_STILL = 0.25        # s; a value that has not moved this long is parked
 
 # The game's jump point shakes, and how much of each to play. The approach and
@@ -49,6 +50,7 @@ class ShipEffects:
         self._spike = 0.0              # the strongest of them
         self._spike_at = 0.0
         self._sudden = False           # it began in a single frame
+        self._g = 0.0                  # smoothed acceleration, for the G-force rumble
         self._actual = 0.0             # the ship's acceleration, last frame
         self._worm_until = 0.0         # in or at a jump point until then
         self._last_worm = 0.0
@@ -80,6 +82,7 @@ class ShipEffects:
                 self._power = self._gear = self._vtol = None
                 self._gear_moving = False
                 self._over = self._qt_same = 0
+                self._g = 0.0
                 self._qt, self._qt_frame = False, None
             self._last_frame = now
         elif self._over and now - self._spike_at > SPIKE_WAIT:
@@ -163,6 +166,16 @@ class ShipEffects:
                     self.jolted(now)
                 self._over = 0
 
+        # ---- G-force: the acceleration, smoothed. A possible collision is
+        # skipped, and a very long push is clamped, so neither sticks. ----
+        if actual is not None:
+            if not 0 < self._over <= SPIKE_FRAMES:
+                sample = min(actual, 4.0 * ref["gforce"])
+                self._g += (sample - self._g) * (1.0 - math.exp(-self._frame / GFORCE_TAU))
+            if self._qt:
+                self._g = 0.0
+            eng.set_level("gforce", unit(self._g, ref["gforce"], dead=30.0))
+
         # ---- jump point: the game's own shake, 0..1 ----
         worm = None
         for key, weight in _WORM_FIELDS:
@@ -181,6 +194,8 @@ class ShipEffects:
             if self._power is not None and on != self._power:
                 eng.trigger("power", 1.0, variant=None if on else "off")
             self._power = on
+        if demand is not None:
+            eng.set_level("idle", 1.0 if self._power and not self._qt else 0.0)
 
         # ---- landing gear: 0 up, 0.5 travelling, 1 down and locked ----
         gear = props.get("sc.raw.e3.m92")
