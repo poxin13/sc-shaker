@@ -306,11 +306,15 @@ class App:
                 self._recording = None
 
     def recordings(self) -> list[dict[str, Any]]:
+        """The 30 newest recordings, with their size and when each was last
+        written (epoch seconds): the page shows a recording's length as that
+        less the start time in its name."""
         if not self.captures.is_dir():
             return []
-        files = sorted(self.captures.glob("*.jsonl"),
-                       key=lambda p: p.stat().st_mtime, reverse=True)
-        return [{"name": p.name, "bytes": p.stat().st_size} for p in files[:30]]
+        files = sorted(((p, p.stat()) for p in self.captures.glob("*.jsonl")),
+                       key=lambda f: f[1].st_mtime, reverse=True)
+        return [{"name": p.name, "bytes": st.st_size, "modified": round(st.st_mtime, 1)}
+                for p, st in files[:30]]
 
     def delete_recording(self, name: str) -> str | None:
         """Delete one recording from captures/. Returns why not, or None."""

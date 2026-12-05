@@ -19,6 +19,7 @@
     --face: Bahnschrift, "DIN Alternate", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
   }
   * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
   html { background: var(--hull); color: var(--ink); }
   body {
     margin: 0;
@@ -69,6 +70,7 @@
     margin: 0 0 4px; font-size: 21px; font-weight: 600; font-stretch: 85%;
   }
   .lede { margin: 0 0 14px; color: var(--dim); max-width: 62ch; font-size: 15px; }
+  .small { margin: 0 0 6px; color: var(--dim); font-size: 13.5px; line-height: 1.35; }
   .alert { color: var(--amber); }
   .alert.bad { color: var(--red); }
 
@@ -81,9 +83,34 @@
   .tabs button:hover { color: var(--ink); border-color: transparent; }
   .tabs button:active { background: none; }
   .tabs button[aria-selected=true] { color: var(--ink); background: var(--panel); border-color: var(--rule); }
-  .tabpanel { max-width: 880px; }
+  .tabpanel { max-width: 1480px; }
   .tabpanel.wide { max-width: none; }
   .tabpanel > :first-child { margin-top: 0; }
+  #panel-recordings { max-width: 980px; }
+
+  /* ---- the other tabs: panels side by side on a wide window, one column on a narrow one ---- */
+  .panels { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; }
+  @media (min-width: 1200px) { .panels.setup { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); } }
+  @media (min-width: 1000px) {
+    .panels.app { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .panels .across { grid-column: 1 / -1; }
+  }
+  .panels .panel, #panel-recordings .panel { padding: 14px 18px 12px; }
+  .panels .panel .lede, #panel-recordings .panel .lede { margin-bottom: 12px; }
+  .panel .bar { margin-bottom: 10px; }
+  /* a name on the left, its value or controls on the right */
+  .kv { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 16px;
+    padding: 9px 0; border-top: 1px solid var(--rule); }
+  .kv > :first-child { font-weight: 600; }
+  .kv small { display: block; color: var(--dim); font-weight: 400; font-size: 13.5px; }
+  .kv .val { color: var(--dim); text-align: right; }
+  .kv .val.live { color: var(--ok); }
+  .kv .val.bad { color: var(--red); }
+  .kv .acts { display: flex; flex-wrap: wrap; gap: 8px; }
+  .kv.list { display: block; }
+  .kv.list .seen { margin-top: 6px; }
+  #settings-note { margin: 0 0 8px; min-height: 0; }
+  #conn-advice { margin: -4px 0 8px; }
 
   /* ---- the Effects tab: four columns of panels, two on a narrower window, then one ---- */
   .cols { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; align-items: start; margin-top: 16px; }
@@ -189,9 +216,8 @@
   .note-line { margin: 0 0 14px; min-height: 1.45em; color: var(--dim); font-size: 14px; }
 
   /* ---- setup checklist ---- */
-  .checks { margin: 20px 0 0; padding: 14px 16px; background: var(--panel); border: 1px solid var(--rule); border-radius: 6px; }
-  .checks[hidden] { display: none; }
-  .checks .good { margin: 0; color: var(--ok); }
+  .checks { margin: 10px 0 4px; }
+  .checks .good { margin: 0 0 10px; color: var(--ok); }
   .check { display: grid; grid-template-columns: 1fr auto; column-gap: 16px; align-items: center;
     padding: 8px 0 8px 12px; border-left: 3px solid var(--ok); margin-top: 8px; }
   .check:first-child { margin-top: 0; }
@@ -287,16 +313,28 @@
   .ticks span { position: absolute; transform: translateX(-50%); }
   .ticks span:first-child { transform: none; }
   .ticks span:last-child { transform: translateX(-100%); }
+  /* the three points to mark: a number, then the point's exact slider and its Set as button */
+  .steps { margin: 4px 0 0; padding: 0; list-style: none; counter-reset: step; }
+  .steps li { counter-increment: step; display: grid; grid-template-columns: 1.6em minmax(0, 1fr); align-items: center;
+    border-top: 1px solid var(--rule); }
+  .steps li::before { content: counter(step); color: var(--amber); font-weight: 700; font-size: 18px; }
+  .steps .row, .steps .row:last-child { border: 0; }
+  #tone-rows { padding-left: 1.6em; border-top: 1px solid var(--rule); }
+  #tone-rows .row { border: 0; }
 
-  /* ---- session ---- */
+  /* ---- recordings ---- */
   ul.plain { list-style: none; margin: 0; padding: 0; }
   ul.plain li {
     display: flex; gap: 14px; align-items: center; justify-content: space-between;
     padding: 8px 0; border-top: 1px solid var(--rule);
   }
   ul.plain li:last-child { border-bottom: 1px solid var(--rule); }
-  ul.plain .sub { color: var(--dim); font-size: 14px; }
   ul.plain .actions { display: flex; gap: 8px; flex: none; }
+  /* a recording: when it was made, how long, how big, and its buttons */
+  ul.recs li { display: grid; grid-template-columns: minmax(0, 1fr) 6.5em 6.5em auto; gap: 6px 12px; color: var(--dim); }
+  ul.recs b { color: var(--ink); font-weight: 600; }
+  ul.recs .pos { margin-left: 10px; color: var(--ok); }
+  #rec-note { color: var(--dim); font-size: 14px; }
   .seen { display: flex; flex-wrap: wrap; gap: 6px 22px; margin: 0; color: var(--dim); font-size: 14.5px; }
   .seen b { color: var(--ink); font-weight: 600; }
 
@@ -307,6 +345,8 @@
     .row .tail { grid-column: 1 / -1; justify-content: flex-start; padding-top: 4px; }
     .row.compact { grid-template-columns: minmax(0, 1fr) 1.9em auto; }
     .row.compact .tail { grid-column: auto; padding-top: 0; }
+    ul.recs li { grid-template-columns: minmax(0, 1fr) auto auto; }
+    ul.recs .actions { grid-column: 1 / -1; }
   }
 </style>
 </head>
@@ -336,7 +376,7 @@
     <div class="trace" id="trace">
       <canvas id="scope" aria-label="Live trace of the signal sent to the shaker"></canvas>
       <p class="note">Live signal to the shaker</p>
-      <p class="limit">Limiting. Lower the master or an effect.</p>
+      <p class="limit">Limiting. Lower Overall strength or an effect.</p>
     </div>
 
     <div class="cols">
@@ -385,21 +425,28 @@
   </div>
 
   <div class="tabpanel" role="tabpanel" id="panel-setup" aria-labelledby="tab-setup" hidden>
-    <section>
-      <h2>Output</h2>
-      <p class="lede" id="audio">Checking sound cards</p>
+   <div class="panels setup">
+    <section class="panel" id="sound">
+      <h2>Sound card</h2>
+      <p class="lede">The output your shaker's amplifier is plugged into.</p>
       <div class="bar">
         <select id="device" aria-label="Sound card"></select>
-        <div class="seg" role="group" aria-label="Channel">
-          <button data-ch="both">Both</button><button data-ch="left">Left</button><button data-ch="right">Right</button>
-        </div>
-        <button id="rescan">Rescan sound cards</button>
       </div>
+      <div class="bar">
+        <span id="send-to">Send to</span>
+        <div class="seg" role="group" aria-labelledby="send-to">
+          <button data-ch="both">Both channels</button><button data-ch="left">Left</button><button data-ch="right">Right</button>
+        </div>
+      </div>
+      <div class="bar">
+        <button id="rescan">Look for sound cards again</button>
+      </div>
+      <p class="small" id="audio">Checking sound cards</p>
     </section>
 
-    <section>
-      <h2>Shaker tuning</h2>
-      <p class="lede">Play a tone and slide it to find three places on your seat: where the shaker feels strongest, where knocking stops at the bottom, and where the shake turns into a buzz at the top. On the strip, the amber bars are the lowest and highest frequency and the diamond is the strongest. Drag them, or set them from the tone. The tone replaces the effects while it plays.</p>
+    <section class="panel" id="tune">
+      <h2>Tune to your seat</h2>
+      <p class="lede">Find where your seat shakes best: play the tone, slide it, and mark three points. Effects are kept between the lowest and highest.</p>
       <div class="tuner">
         <div class="band" id="band">
           <div class="band-range" id="band-range"></div>
@@ -413,63 +460,92 @@
       </div>
       <div class="bar">
         <button id="tone" aria-pressed="false">Play tone</button>
-        <output id="tone-out" class="readout" for="tone-hz">40 Hz</output>
-        <button id="tone-down" aria-label="One hertz lower">&minus;1 Hz</button>
-        <button id="tone-up" aria-label="One hertz higher">+1 Hz</button>
         <span class="seg" role="group" aria-label="Tone shape">
           <button data-pulse="0" aria-pressed="true">Steady</button><button data-pulse="1" aria-pressed="false">Pulsed</button>
         </span>
-        <button id="sweep" aria-pressed="false">Auto sweep</button>
+        <button id="sweep" aria-pressed="false">Sweep the range</button>
+        <button id="tone-down" aria-label="One hertz lower">&minus;1 Hz</button>
+        <output id="tone-out" class="readout" for="tone-hz">40 Hz</output>
+        <button id="tone-up" aria-label="One hertz higher">+1 Hz</button>
       </div>
       <p class="note-line" id="tone-note" role="status"></p>
-      <div class="bar">
-        <button id="mark-low">Use as lowest</button>
-        <button id="mark-centre">Use as strongest</button>
-        <button id="mark-high">Use as highest</button>
-      </div>
+      <!-- each step gets its exact slider from the script, with its button beside it -->
+      <ol class="steps" aria-label="Three points to mark">
+        <li id="step-low"><button id="mark-low">Set as lowest</button></li>
+        <li id="step-centre"><button id="mark-centre">Set as strongest</button></li>
+        <li id="step-high"><button id="mark-high">Set as highest</button></li>
+      </ol>
       <div id="tone-rows"></div>
-      <p class="lede" style="margin-top: 22px">Every effect is kept between the lowest and highest frequency, so nothing outside that range is ever sent to the shaker.</p>
-      <div id="tuning"></div>
     </section>
+   </div>
   </div>
 
   <div class="tabpanel" role="tabpanel" id="panel-recordings" aria-labelledby="tab-recordings" hidden>
-    <section>
+    <section class="panel">
       <h2>Recordings</h2>
-      <p class="lede">Record what the game sends while you play, then replay it here to adjust the faders without the game running.</p>
+      <p class="lede">Record what the game sends while you fly, then play it back here to adjust the sliders without the game running.</p>
       <div class="bar">
-        <button id="record" class="danger" aria-pressed="false">Record session</button>
-        <span id="rec-note" class="sub"></span>
+        <button id="record" class="danger" aria-pressed="false">Start recording</button>
+        <span id="rec-note"></span>
       </div>
-      <ul class="plain" id="recordings"></ul>
+      <ul class="plain recs" id="recordings"></ul>
       <p class="note-line" id="rec-error" role="status"></p>
     </section>
   </div>
 
   <div class="tabpanel" role="tabpanel" id="panel-app" aria-labelledby="tab-app" hidden>
-    <section>
+   <div class="panels app">
+    <section class="panel" id="about">
       <h2>App</h2>
-      <div class="bar">
-        <button id="updates-toggle" aria-pressed="true">Check for updates daily: On</button>
+      <div class="kv">
+        <span id="app-version">SC Shaker</span>
+        <button id="app-check" hidden>Check for updates</button>
       </div>
-      <div class="bar">
-        <button id="startup-toggle" aria-pressed="false" hidden>Start SC Shaker with Windows: Off</button>
-        <button id="export-settings">Export settings</button>
-        <button id="import-settings">Import settings</button>
-        <input type="file" id="import-file" accept=".json,application/json" hidden>
-        <span class="note-line" id="settings-note" role="status"></span>
+      <div class="kv" id="updates-row">
+        <span>Check for updates every day</span>
+      </div>
+      <div class="kv" id="startup-row" hidden>
+        <span id="startup-name">Start with Windows</span>
+        <span class="seg small" role="group" aria-labelledby="startup-name"><button type="button" data-startup="0">Off</button><button type="button" data-startup="1">On</button></span>
+      </div>
+      <div class="kv">
+        <span>Settings <small>Your sliders and choices, to keep or move to another PC.</small></span>
+        <span class="acts"><button id="export-settings">Save to a file</button><button id="import-settings">Load from a file</button></span>
+      </div>
+      <input type="file" id="import-file" accept=".json,application/json" hidden>
+      <p class="note-line" id="settings-note" role="status"></p>
+      <div class="kv">
+        <span>Something wrong?</span>
+        <button id="report-app">Report a bug</button>
       </div>
     </section>
 
-    <section>
-      <h2>Received from the game</h2>
-      <p class="seen" id="seen">Nothing yet.</p>
+    <section class="panel" id="connection">
+      <h2>Game connection</h2>
+      <div class="kv">
+        <span>Star Citizen</span>
+        <span class="val" id="conn-state">Starting</span>
+      </div>
+      <p class="small" id="conn-advice" hidden>Start SC Shaker before the game. A game that is already open connects the next time it sets up D-BOX, or restart it.</p>
+      <div class="kv">
+        <span>Ship</span>
+        <span class="val" id="conn-ship"></span>
+      </div>
+      <div class="kv">
+        <span>Port</span>
+        <span class="val" id="conn-port"></span>
+      </div>
+      <div class="kv list">
+        <span>What the game has sent so far</span>
+        <p class="seen" id="seen">Nothing yet. Start the game and get in a ship.</p>
+      </div>
     </section>
 
-    <section id="checks" hidden>
+    <section class="panel across" id="checks" hidden>
       <h2>Setup checks</h2>
       <div class="checks"><div id="check-items"></div></div>
     </section>
+   </div>
   </div>
 </main>
 
@@ -542,12 +618,13 @@ setInterval(() => {
 // it back. A fader the user is holding is not overwritten by incoming state.
 // A compact row (the Effects tab) does not show its hint as a line: the hint is
 // the name's tooltip and the slider's description, shown on keyboard focus,
-// and an option can sit under the name.
+// and an option can sit under the name. A row can carry one more control at
+// its end (`extra`), and a slider name of its own (`aria`).
 const faders = [];
-function fader({ parent, id, label, hint, min = 0, max = 100, step = 1, unit = "%", read, write, toggle, test,
-                 compact = false, under = null }) {
+function fader({ parent, id, label, aria = label, hint, min = 0, max = 100, step = 1, unit = "%", read, write,
+                 toggle, test, compact = false, under = null, extra = null }) {
   const input = el("input", { type: "range", min, max, step, id: "f-" + id });
-  input.setAttribute("aria-label", label);
+  input.setAttribute("aria-label", aria);
   const out = el("output");
   const meter = el("i");
   let name;
@@ -584,6 +661,7 @@ function fader({ parent, id, label, hint, min = 0, max = 100, step = 1, unit = "
     btn.addEventListener("click", () => post("/api/test", { effect: id }));
     tail.append(btn);
   }
+  if (extra) tail.append(extra);
   row.append(tail);
   parent.append(row);
 
@@ -615,28 +693,27 @@ function fader({ parent, id, label, hint, min = 0, max = 100, step = 1, unit = "
   return row;
 }
 
+// The three points to mark, in order: each step's exact slider, with its
+// Set as button moved in beside it.
 fader({
-  parent: $("#tone-rows"), id: "tone_level", label: "Tone level",
-  hint: "How strongly the tone and the sweep play. Start low.",
-  read: (s) => (s.tone_level ?? 0.6) * 100,
-  write: (v) => { change({ tone_level: v / 100 }); retouchTone(); },
-});
-
-const tuning = $("#tuning");
-fader({
-  parent: tuning, id: "centre", label: "Strongest frequency", unit: "Hz", min: 20, max: 80,
-  hint: "Effects are pitched around this. Find it with the tone.",
-  read: (s) => s.centre, write: (v) => change({ centre: v }),
-});
-fader({
-  parent: tuning, id: "band_low", label: "Lowest frequency", unit: "Hz", min: 10, max: 60,
-  hint: "Raise it if the shaker knocks or bottoms out on deep hits.",
+  parent: $("#step-low"), id: "band_low", label: "Lowest", aria: "Lowest frequency", unit: "Hz", min: 10, max: 60,
+  hint: "Where knocking stops at the bottom.", extra: $("#mark-low"),
   read: (s) => s.band_low, write: (v) => change({ band_low: v }),
 });
 fader({
-  parent: tuning, id: "band_high", label: "Highest frequency", unit: "Hz", min: 40, max: 120,
-  hint: "Lower it if effects turn buzzy or you can hear them.",
+  parent: $("#step-centre"), id: "centre", label: "Strongest", aria: "Strongest frequency", unit: "Hz", min: 20, max: 80,
+  hint: "Where the seat shakes hardest. Effects are pitched around it.", extra: $("#mark-centre"),
+  read: (s) => s.centre, write: (v) => change({ centre: v }),
+});
+fader({
+  parent: $("#step-high"), id: "band_high", label: "Highest", aria: "Highest frequency", unit: "Hz", min: 40, max: 120,
+  hint: "Where the shake turns into a buzz you can hear.", extra: $("#mark-high"),
   read: (s) => s.band_high, write: (v) => change({ band_high: v }),
+});
+fader({
+  parent: $("#tone-rows"), id: "tone_level", label: "Tone volume", hint: "Start low.",
+  read: (s) => (s.tone_level ?? 0.6) * 100,
+  write: (v) => { change({ tone_level: v / 100 }); retouchTone(); },
 });
 
 // ---------- options, beside the sliders they change ----------
@@ -977,7 +1054,7 @@ function paintToneMode() {
   toneBtn.setAttribute("aria-pressed", String(toneMode === "tone"));
   toneBtn.textContent = toneMode === "tone" ? "Stop tone" : "Play tone";
   sweepBtn.setAttribute("aria-pressed", String(toneMode === "sweep"));
-  sweepBtn.textContent = toneMode === "sweep" ? "Stop sweep" : "Auto sweep";
+  sweepBtn.textContent = toneMode === "sweep" ? "Stop sweep" : "Sweep the range";
   $(".tuner").classList.toggle("playing", toneMode !== null);
   $("#band-cursor").classList.toggle("on", toneMode !== null);
 }
@@ -1066,12 +1143,14 @@ function paintTuning(state) {
   let note = "";
   if (Date.now() < flash.until) note = flash.text;
   else if (toneMissing) note = "The tone needs the app restarted after its last update: quit it from the tray icon and start it again.";
-  else if (toneMode && !state.audio.playing) note = "No sound card is playing, so nothing can be felt. Choose one under Output.";
+  else if (toneMode && !state.audio.playing) note = "No sound card is playing, so nothing can be felt. Choose one under Sound card.";
   else if (toneMode && s.muted) note = "Muted, so nothing can be felt. Unmute at the top of the page.";
   else if (toneMode === "sweep") note = "Sweeping from 10 to 100 Hz over 30 seconds. Grab the slider to stop it where you are.";
   else if (toneMode === "tone") note = "Arrow keys move the tone 1 Hz, or 5 Hz with Shift. It stops by itself after 20 seconds without a change.";
   else if (t.timed_out) note = "The tone stopped after 20 seconds without a change, to spare the shaker.";
-  $("#tone-note").textContent = note;
+  else note = "The tone plays instead of the effects while it is on.";
+  const noteEl = $("#tone-note");
+  if (noteEl.textContent !== note) noteEl.textContent = note;     // a status line: written only when it changes
 }
 
 // ---------- recordings ----------
@@ -1080,9 +1159,40 @@ recBtn.addEventListener("click", () => {
   post("/api/record", { on: recBtn.getAttribute("aria-pressed") !== "true" });
 });
 const megabytes = (n) => (n / 1048576).toFixed(n < 10485760 ? 1 : 0) + " MB";
+// A recording's name says when it started, in this PC's time:
+// session-20261205-132512.jsonl was started on 5 December 2026 at 13:25:12.
+function recordingStart(name) {
+  const m = /^session-(\d{4})(\d\d)(\d\d)-(\d\d)(\d\d)(\d\d)\.jsonl$/.exec(name || "");
+  return m ? new Date(+m[1], m[2] - 1, +m[3], +m[4], +m[5], +m[6]) : null;
+}
+// "Today 13:25", "Yesterday 02:20", "28 Nov 09:00", "31 Dec 2025 23:59", or "" for another name.
+function recordingWhen(name, now) {
+  const at = recordingStart(name);
+  if (!at) return "";
+  const day = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+  const days = Math.round((day(now) - day(at)) / 86400000);
+  const two = (n) => String(n).padStart(2, "0");
+  const time = two(at.getHours()) + ":" + two(at.getMinutes());
+  if (days === 0) return "Today " + time;
+  if (days === 1) return "Yesterday " + time;
+  const month = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][at.getMonth()];
+  return at.getDate() + " " + month + (at.getFullYear() === now.getFullYear() ? "" : " " + at.getFullYear()) + " " + time;
+}
+// "28 s", "8 min", "1 h 30 min"; "" when it is not known.
+function lengthText(seconds) {
+  if (!(seconds >= 0)) return "";
+  const s = Math.round(seconds);
+  if (s < 90) return s + " s";
+  const m = Math.round(seconds / 60);
+  if (m < 90) return m + " min";
+  return Math.floor(m / 60) + " h " + String(m % 60).padStart(2, "0") + " min";
+}
+const recordingName = (name) => recordingWhen(name, new Date()) || name;
 let recListKey = "";
+let replayPos = null;                     // where the replay position shows, beside its recording
 async function deleteRecording(rec) {
-  if (!confirm("Delete " + rec.name + " (" + megabytes(rec.bytes) + ")? This cannot be undone.")) return;
+  const what = recordingName(rec.name);
+  if (!confirm("Delete the recording from " + what + " (" + megabytes(rec.bytes) + ")? This cannot be undone.")) return;
   let error;
   try {
     const res = await post("/api/recordings/delete", { file: rec.name });
@@ -1092,29 +1202,38 @@ async function deleteRecording(rec) {
   } catch {
     error = "the app is not running";
   }
-  $("#rec-error").textContent = error ? "Could not delete " + rec.name + ": " + error + "." : "";
+  $("#rec-error").textContent = error ? "Could not delete the recording from " + what + ": " + error + "." : "";
   recListKey = "";                        // repaint on the next poll
 }
 function paintRecordings(list, replay, recordingFile) {
   const key = JSON.stringify([list, replay.file, recordingFile]);
   if (key === recListKey) return;
   recListKey = key;
+  replayPos = null;
+  const now = new Date();
   const ul = $("#recordings");
   ul.replaceChildren();
   for (const rec of list) {
     const playing = replay.file === rec.name;
-    const btn = el("button", {}, playing ? "Stop replay" : "Replay");
+    const what = recordingWhen(rec.name, now) || rec.name;
+    const btn = el("button", {}, playing ? "Stop" : "Play");
     btn.setAttribute("aria-pressed", String(playing));
+    btn.setAttribute("aria-label", (playing ? "Stop playing the recording from " : "Play the recording from ") + what);
     btn.addEventListener("click", () => post("/api/replay", { file: playing ? null : rec.name }));
     const actions = el("span", { className: "actions" }, btn);
     if (rec.name !== recordingFile) {     // the file being written cannot go
       const del = el("button", { className: "danger" }, "Delete");
-      del.setAttribute("aria-label", "Delete " + rec.name);
+      del.setAttribute("aria-label", "Delete the recording from " + what);
       del.addEventListener("click", () => deleteRecording(rec));
       actions.append(del);
     }
-    ul.append(el("li", {},
-      el("span", {}, rec.name, " ", el("span", { className: "sub" }, megabytes(rec.bytes))), actions));
+    const when = el("span", {}, el("b", { title: rec.name }, what));
+    if (playing) { replayPos = el("span", { className: "pos" }); when.append(" ", replayPos); }
+    // How long: from the start in its name to its last write. The one being written is still going.
+    const start = recordingStart(rec.name);
+    const length = rec.name === recordingFile ? "Recording"
+      : start && rec.modified ? lengthText(rec.modified - start.getTime() / 1000) : "";
+    ul.append(el("li", {}, when, el("span", {}, length), el("span", {}, megabytes(rec.bytes)), actions));
   }
 }
 
@@ -1145,22 +1264,26 @@ async function poll() {
   syncPrio(settings);
   paintChannels(settings.channels);
   paintMute(settings.muted);
-  if (Date.now() - updatesHeld > 900) paintUpdates(settings.check_updates !== false);
   if (!devicesLoaded) { devicesLoaded = true; loadDevices(settings.device); }
   else if (Date.now() - deviceHeld > 1500 && deviceSel.value !== (settings.device || "")) {
     loadDevices(settings.device);
   }
 
-  // the connection sentence, in the bar (the banner says what is wrong, if anything)
+  // the connection sentence, in the bar (the banner says what is wrong, if anything);
+  // a replay's position shows beside its recording, on the Recordings tab
   const ship = game.in_vehicle ? shipName(game.vehicle) : "";
+  const replayed = replay.file ? recordingWhen(replay.file, new Date()) : "";
+  const replaying = replayed ? " the recording from " + replayed.replace(/^(Today|Yesterday)/, (w) => w.toLowerCase())
+    : " " + replay.file;
   if (game.error) setStatus("bad", "Cannot listen for the game");
-  else if (replay.file) setStatus("live", "Replaying", " " + replay.file + ", " + Math.round(replay.position) + " s in");
+  else if (replay.file) setStatus("live", "Replaying", replaying);
   else if (game.connected) setStatus("live", "Connected to Star Citizen", ship ? ", flying the " + ship : "");
   else setStatus("", "Waiting for Star Citizen");
+  paintConnection(game, ship, state.seen);
 
-  // output line
+  // the playing line, under Sound card
   const line = $("#audio");
-  line.className = "lede";
+  line.className = "small";
   if (audio.error) {
     line.classList.add("alert", "bad");
     line.textContent = "Cannot play: " + audio.error + ". Trying again every few seconds.";
@@ -1175,18 +1298,36 @@ async function poll() {
 
   // recordings
   recBtn.setAttribute("aria-pressed", String(recording.on));
-  recBtn.textContent = recording.on ? "Stop recording" : "Record session";
+  recBtn.textContent = recording.on ? "Stop recording" : "Start recording";
   $("#rec-note").textContent = recording.on ? recording.file + ", " + megabytes(recording.bytes) : "";
   paintRecordings(state.recordings || [], replay, recording.file);
-
-  // what the game has sent
+  if (replayPos) replayPos.textContent = "playing, " + Math.round(replay.position) + " s in";
+}
+// The Game connection panel, on the App tab: the link, the ship, the port and
+// what the game has sent so far.
+let seenKey = "";
+function paintConnection(game, ship, seenList) {
+  const st = $("#conn-state");
+  st.className = "val " + (game.error ? "bad" : game.connected ? "live" : "");
+  st.textContent = game.error ? "Cannot listen for the game"
+    : !game.connected ? "Waiting for Star Citizen"
+    : game.receiving ? "Connected, " + (game.rate || 0) + " updates a second"
+    : "Connected. Nothing coming in right now, which is normal in menus.";
+  $("#conn-advice").hidden = game.connected || !!game.error;
+  $("#conn-ship").textContent = ship || (game.in_vehicle ? "In a ship" : game.receiving ? "On foot" : "Not in a ship");
+  const port = $("#conn-port");
+  port.className = "val" + (game.error ? " bad" : "");
+  port.textContent = game.error || (game.port ? String(game.port) : "Not listening yet");
+  const key = JSON.stringify(seenList);
+  if (key === seenKey) return;
+  seenKey = key;
   const seen = $("#seen");
-  if (state.seen.length) {
-    seen.replaceChildren(...state.seen.map((ev) =>
+  if (seenList.length) {
+    seen.replaceChildren(...seenList.map((ev) =>
       el("span", {}, (ev.name ? ev.name.replaceAll("_", " ") : "event " + ev.key) + " ",
         el("b", {}, ev.posted.toLocaleString()))));
   } else {
-    seen.textContent = "Nothing yet.";
+    seen.textContent = "Nothing yet. Start the game and get in a ship.";
   }
 }
 function setStatus(kind, head, rest = "") {
@@ -1252,9 +1393,7 @@ function paintChecks(data) {
     const game = data.checks.find((c) => c.id === "game" && c.state === "ok");
     kids.push(el("p", { className: "good" }, "Setup looks good." + (game ? " " + game.detail : "")));
   }
-  for (const c of data.checks) {
-    if (c.state !== "ok") kids.push(checkItem(c, waiting));
-  }
+  for (const c of data.checks) kids.push(checkItem(c, waiting));       // every check, with its state
   if (note) kids.push(el("p", { className: "note-line" }, note));
   $("#check-items").replaceChildren(...kids);
   paintSetup(data.checks, waiting, note);
@@ -1300,15 +1439,30 @@ function hideSetup() {                     // an app from before the checklist, 
 }
 
 // ---------- the update cluster, in the bar ----------
+// With no update known it says "SC Shaker X": nothing found by the app's own
+// check may only mean GitHub could not be reached. It says "is up to date"
+// right after a Check for updates that found nothing, while its note shows.
+const NOTE_MS = 20000;                    // a button's note goes after this long
 let updating = false;
 let checking = false;
 let updateNote = "";                      // the last Check for updates result, kept across repaints
+let upToDate = false;                     // that check found nothing newer
+let noteTimer = 0;
+let lastUpdate = null;                    // the update info last painted, to paint again when the note goes
 let updateKey = "";                       // what the line shows now; unchanged means no rebuild
+const appCheck = $("#app-check");
+appCheck.onclick = checkNow;
+function versionLine(current, clean) {
+  return "SC Shaker " + current + (clean ? " is up to date" : "");
+}
 function paintUpdate(u) {
+  lastUpdate = u;
+  $("#app-version").textContent = u ? "SC Shaker " + u.current : "SC Shaker";   // the App tab
+  appCheck.hidden = !u;
   const line = $("#update-line");
   if (!u) { line.hidden = true; updateKey = ""; return; }
   const key = JSON.stringify([u.current, u.available, u.can_apply, u.reason, u.applying, u.error,
-    updating, checking, updateNote]);
+    updating, checking, updateNote, upToDate]);
   if (key === updateKey) return;
   updateKey = key;
   if (u.applying || updating) {
@@ -1330,26 +1484,33 @@ function paintUpdate(u) {
   } else {
     const check = el("button", { id: "updates-now", disabled: checking }, "Check for updates");
     check.onclick = checkNow;
-    line.replaceChildren(el("p", {}, "SC Shaker " + u.current + " is up to date"), check, note);
+    line.replaceChildren(el("p", {}, versionLine(u.current, upToDate)), check, note);
   }
   line.hidden = false;
 }
 async function checkNow() {
   if (checking) return;
   checking = true;
+  clearTimeout(noteTimer);
+  upToDate = false;
   const say = (text) => { updateNote = text; const n = $("#updates-note"); if (n) n.textContent = text; };
   const btn = $("#updates-now");
   if (btn) btn.disabled = true;
+  appCheck.disabled = true;
   say("Checking…");
   try {
     const r = await post("/api/update/check");
     if (!r.ok) throw new Error(r.status);
     const u = await r.json();
+    upToDate = !u.available;
     say(u.available ? "Checked." : "You have the latest version, or GitHub could not be reached.");
   } catch (e) {
     say("This copy of the app cannot check for updates. Restart it and try again.");
   }
   checking = false;
+  appCheck.disabled = false;
+  // the result goes after a while, as the Report a bug note does
+  noteTimer = setTimeout(() => { updateNote = ""; upToDate = false; paintUpdate(lastUpdate); }, NOTE_MS);
   pollChecks();
 }
 async function applyUpdate() {
@@ -1366,31 +1527,21 @@ async function applyUpdate() {
   }
   setTimeout(() => location.reload(), 15000);      // the new copy serves the page again
 }
-const updatesBtn = $("#updates-toggle");
-function paintUpdates(on) {
-  updatesBtn.setAttribute("aria-pressed", String(on));
-  updatesBtn.textContent = "Check for updates daily: " + (on ? "On" : "Off");
-}
-let updatesHeld = 0;
-updatesBtn.onclick = () => {
-  const on = updatesBtn.getAttribute("aria-pressed") !== "true";
-  updatesHeld = Date.now();
-  paintUpdates(on);
-  change({ check_updates: on });
-};
-const startupBtn = $("#startup-toggle");
+// ---------- the App tab: daily check, start with Windows, settings file ----------
+$("#updates-row").append(choice("check_updates", ["Off", "On"], "Check for updates every day"));
+const startupRow = $("#startup-row");
+const startupBtns = [...document.querySelectorAll("[data-startup]")];
 let startupHeld = 0;
 function paintStartupButton(on) {
-  startupBtn.setAttribute("aria-pressed", String(on));
-  startupBtn.textContent = "Start SC Shaker with Windows: " + (on ? "On" : "Off");
+  for (const b of startupBtns) b.setAttribute("aria-pressed", String((b.dataset.startup === "1") === on));
 }
 function paintStartup(on) {
-  if (on === undefined) { startupBtn.hidden = true; return; }      // an older app
-  startupBtn.hidden = false;
+  if (on === undefined) { startupRow.hidden = true; return; }      // an older app
+  startupRow.hidden = false;
   if (Date.now() - startupHeld > 2500) paintStartupButton(on);
 }
-startupBtn.onclick = async () => {
-  const on = startupBtn.getAttribute("aria-pressed") !== "true";
+for (const b of startupBtns) b.onclick = async () => {
+  const on = b.dataset.startup === "1";
   paintStartupButton(on);
   startupHeld = Date.now();
   const note = $("#settings-note");
@@ -1444,8 +1595,9 @@ $("#import-file").onchange = async (ev) => {
   }
 };
 // ---------- Report a bug ----------
-// The note under the bar goes at the next click elsewhere or after 20 s. When
-// copying fails, the text stays up to be copied by hand until a click elsewhere.
+// In the bar and on the App tab. The note under the bar goes at the next click
+// elsewhere or after 20 s. When copying fails, the text stays up to be copied
+// by hand until a click elsewhere.
 const ISSUE_URL = "https://github.com/poxin13/sc-shaker/issues/new?template=bug_report.md";
 const reportNote = $("#report-note"), reportBox = $("#report-text");
 let reportTimer = 0;
@@ -1457,7 +1609,7 @@ function clearReport() {
 function sayReport(...parts) {
   clearTimeout(reportTimer);
   reportNote.replaceChildren(...parts);
-  reportTimer = setTimeout(clearReport, 20000);
+  reportTimer = setTimeout(clearReport, NOTE_MS);
 }
 async function copyReport() {
   clearReport();
@@ -1494,8 +1646,9 @@ async function copyReport() {
   }
 }
 $("#report").onclick = copyReport;
+$("#report-app").onclick = copyReport;
 document.addEventListener("click", (e) => {
-  if (!e.target.closest("#report, #report-note, #report-text")) clearReport();
+  if (!e.target.closest("#report, #report-app, #report-note, #report-text")) clearReport();
 });
 async function pollChecks() {
   try {

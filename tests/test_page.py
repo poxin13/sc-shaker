@@ -11,12 +11,152 @@ ROOT = Path(__file__).resolve().parent.parent
 PAGE = (ROOT / "shaker/static/index.html").read_text(encoding="utf8")
 
 
+GONE = ["Copy report", "Check now", "Release notes", "is available", "Signal to the shaker, last second",
+        "Rescan sound cards", "Shaker tuning", "Auto sweep", "Use as lowest", "Use as strongest",
+        "Use as highest", "Tone level", "Record session", '"Replay"', "Check for updates daily",
+        "Start SC Shaker with Windows", "Export settings", "Import settings", "Received from the game",
+        'label: "Master"', 'label: "Ducking"', "Heartbeat starts at"]
+NEW = ["Live signal to the shaker", "What's new", "Check for updates", "Sound card", "Send to",
+       "Look for sound cards again", "Tune to your seat", "Sweep the range", "Set as lowest",
+       "Set as strongest", "Set as highest", "Tone volume", "Start recording", "Check for updates every day",
+       "Start with Windows", "Save to a file", "Load from a file", "Game connection",
+       "Nothing yet. Start the game and get in a ship.", "Something wrong?"]
+
+
+def test_wording():
+    assert [s for s in GONE if s in PAGE] == [] and [s for s in NEW if s not in PAGE] == []
+
+
+def tab_panel(name):
+    """The markup of one tab panel, up to the next panel or the end of the page."""
+    part = PAGE[PAGE.index(f'id="panel-{name}"'):]
+    ends = [i for i in (part.find('role="tabpanel"', 1), part.find("</main>")) if i > 0]
+    return part[:min(ends)]
+
+
+def test_shaker_setup_tab():
+    setup = tab_panel("setup")
+    for text in ("<h2>Sound card</h2>", "The output your shaker's amplifier is plugged into.",
+                 'id="device"', ">Both channels<", ">Left<", ">Right<", 'id="rescan"', 'id="audio"',
+                 "<h2>Tune to your seat</h2>",
+                 "Find where your seat shakes best: play the tone, slide it, and mark three points. "
+                 "Effects are kept between the lowest and highest.",
+                 'id="band"', 'id="tone"', 'id="tone-down"', 'id="tone-up"', 'data-pulse="1"', 'id="sweep"',
+                 'id="tone-rows"'):
+        assert text in setup, text
+    assert setup.index("<h2>Sound card</h2>") < setup.index("<h2>Tune to your seat</h2>")
+    # three numbered steps, lowest first, each keeping its button's id
+    steps = setup[setup.index("<ol"):setup.index("</ol>")]
+    at = [steps.index(f'id="{i}"') for i in ("mark-low", "mark-centre", "mark-high")]
+    assert at == sorted(at)
+    for help_line in ("Where knocking stops at the bottom.",
+                      "Where the seat shakes hardest. Effects are pitched around it.",
+                      "Where the shake turns into a buzz you can hear.", "Start low."):
+        assert help_line in PAGE, help_line
+    # the exact frequency sliders sit in the steps
+    for key in ("band_low", "centre", "band_high"):
+        assert re.search(rf'parent: \$\("#step-\w+"\), id: "{key}"', PAGE), key
+    assert "Choose one under Output" not in PAGE and "Choose one under Sound card" in PAGE
+
+
+def test_recordings_tab():
+    rec = tab_panel("recordings")
+    assert ("Record what the game sends while you fly, then play it back here to adjust the sliders "
+            "without the game running.") in rec
+    assert 'id="record"' in rec and 'id="recordings"' in rec and 'id="rec-note"' in rec
+    paint = lift("paintRecordings")
+    for text in ('"Play"', '"Stop"', '"Delete"', "recordingWhen(", "lengthText(", "megabytes("):
+        assert text in paint, text
+    assert '"Stop recording"' in PAGE and '"Start recording"' in PAGE
+
+
+def test_recording_when():
+    got = run_node(lift("recordingStart") + lift("recordingWhen") + """
+const now = new Date(2026, 11, 5, 14, 0, 0);
+console.log(JSON.stringify([
+  recordingWhen("session-20261205-132512.jsonl", now),
+  recordingWhen("session-20261204-022050.jsonl", now),
+  recordingWhen("session-20261128-090000.jsonl", now),
+  recordingWhen("session-20251231-235900.jsonl", now),
+  recordingWhen("my-flight.jsonl", now),
+]));
+""")
+    assert got == ["Today 13:25", "Yesterday 02:20", "28 Nov 09:00", "31 Dec 2025 23:59", ""]
+
+
+def test_recording_length():
+    got = run_node(lift("recordingStart") + lift("lengthText") + """
+const start = recordingStart("session-20261205-132512.jsonl").getTime() / 1000;
+console.log(JSON.stringify([
+  lengthText(28), lengthText(79.4), lengthText(480), lengthText(5400), lengthText(-3), lengthText(NaN),
+  lengthText(start + 79 - start), recordingStart("my-flight.jsonl"),
+]));
+""")
+    assert got == ["28 s", "79 s", "8 min", "1 h 30 min", "", "", "79 s", None]
+
+
+def test_the_app_says_when_each_recording_was_last_written(tmp_path):
+    # the page's length for a recording is this less the start time in its name
+    import os
+    from shaker import app as app_mod
+    app = app_mod.App(tmp_path)
+    app.captures.mkdir()
+    old, new = app.captures / "session-20261204-022050.jsonl", app.captures / "session-20261205-132512.jsonl"
+    for path, when in ((old, 1_000_000.0), (new, 2_000_000.0)):
+        path.write_text("{}\n", encoding="utf8")
+        os.utime(path, (when, when))
+    assert app.recordings() == [{"name": new.name, "bytes": new.stat().st_size, "modified": 2_000_000.0},
+                                {"name": old.name, "bytes": old.stat().st_size, "modified": 1_000_000.0}]
+
+
+def test_replay_position_moves_to_the_recordings_tab():
+    # the bar says only what is being replayed; the position sits by its recording
+    replaying = re.search(r'setStatus\("live", "Replaying".*', PAGE).group(0)
+    assert "position" not in replaying and " s in" not in replaying
+    assert '" s in"' in PAGE[PAGE.index("// ---------- recordings"):PAGE.index("function setStatus")]
+
+
+def test_app_tab():
+    app = tab_panel("app")
+    for text in ("<h2>App</h2>", 'id="app-version"', 'id="app-check"', "Check for updates every day",
+                 'id="startup-row"', "Start with Windows", "Your sliders and choices, to keep or move to another PC.",
+                 'id="export-settings"', 'id="import-settings"', "Something wrong?", 'id="report-app"',
+                 "<h2>Game connection</h2>", 'id="seen"', 'id="checks"', "<h2>Setup checks</h2>"):
+        assert text in app, text
+    at = [app.index(s) for s in ("<h2>App</h2>", "<h2>Game connection</h2>", "<h2>Setup checks</h2>")]
+    assert at == sorted(at)
+    for text in ("updates a second", "Start SC Shaker before the game", "shipName(game.vehicle)",
+                 "Nothing yet. Start the game and get in a ship.", "game.port"):
+        assert text in PAGE, text
+    # every check is listed, not only the failing ones
+    assert 'c.state !== "ok") kids.push' not in lift("paintChecks")
+    # the App tab's Report a bug counts as a click on Report a bug
+    assert "#report-app" in PAGE[PAGE.index('document.addEventListener("click"'):]
+
+
+def test_up_to_date_only_after_a_check_that_found_nothing():
+    got = run_node(lift("versionLine") + """
+console.log(JSON.stringify([versionLine("0.4.0", false), versionLine("0.4.0", true)]));
+""")
+    assert got == ["SC Shaker 0.4.0", "SC Shaker 0.4.0 is up to date"]
+    assert "versionLine(u.current, upToDate)" in PAGE[PAGE.index("function paintUpdate"):]
+    check = lift("checkNow")
+    assert "upToDate = !u.available" in check
+    # the result note clears after a while, like the Report a bug note
+    assert "setTimeout(" in check and "NOTE_MS" in check
+    assert "const NOTE_MS = 20000;" in PAGE and "setTimeout(clearReport, NOTE_MS)" in PAGE
+
+
+def test_limiter_names_overall_strength():
+    assert "Lower the master" not in PAGE and "Lower Overall strength" in PAGE
+
+
 def test_check_and_update_live_together():
     bar = PAGE[PAGE.index('id="bar"'):]
     bar = bar[:bar.index("</header>")]
     assert 'id="update-line"' in bar
     paint = PAGE[PAGE.index("function paintUpdate"):]
-    paint = paint[:paint.index("\n}\n")]
+    paint = paint[:paint.index("\n}\n")] + lift("versionLine")
     for text in ("Check for updates", "Update now", "What's new", " is ready", " is up to date"):
         assert text in paint
     assert "updates-now" in paint and "updates-note" in paint
