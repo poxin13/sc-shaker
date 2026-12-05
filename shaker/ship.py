@@ -11,6 +11,9 @@ from .signals import VECTOR_ENDS, mag, unit
 
 JOLT_GAP = 0.6           # s; one thump per collision, however long it scrapes
 JOLT_GROW = 0.1          # s; a hit may still build for this long after it starts
+BOOM_GAP = 0.5           # s; the events of one explosion play as one boom
+BOOM_GROW = 0.25         # s; a stronger event this soon adds to the boom
+CRASH_LINK = 0.15        # s; an event 8 this soon after a collision is part of it
 SPIKE_FRAMES = 3         # a collision is over within this many frames; a push
                          # that lasts longer is something else
 SPIKE_WAIT = 0.08        # s; if the ship frames stop mid-spike, play it anyway
@@ -36,6 +39,8 @@ class ShipEffects:
 
         self._last_jolt = 0.0
         self._jolt = 0.0               # strength already played for this hit
+        self._last_boom = -1e9
+        self._boom = 0.0               # strength already played for this explosion
         self._over = 0                 # frames in a row pushed past the thrust
         self._spike = 0.0              # the strongest of them
         self._spike_at = 0.0
@@ -191,8 +196,26 @@ class ShipEffects:
         # ---- discrete events ----
         if props.get("sc.impact.count"):
             force = mag(props, "sc.impact.vector")
-            eng.trigger("impact", 1.0 if force is None
-                        else max(0.3, unit(force, ref["impact"])))
+            level = props.get("sc.impact.a")
+            if level is not None:
+                strength = max(0.3, float(level))
+            elif force is None:
+                strength = 1.0
+            else:
+                strength = max(0.3, unit(force, ref["impact"]))
+            if self._over:
+                # A collision spike is under way: the event belongs to it.
+                self._spike = max(self._spike, strength)
+            elif self._last_jolt and now - self._last_jolt <= CRASH_LINK:
+                if strength > self._jolt:
+                    eng.trigger("impact", strength - self._jolt)
+                    self._jolt = strength
+            elif now - self._last_boom > BOOM_GAP:
+                self._last_boom, self._boom = now, strength
+                eng.trigger("explosion", strength)
+            elif now - self._last_boom < BOOM_GROW and strength > self._boom:
+                eng.trigger("explosion", strength - self._boom)
+                self._boom = strength
 
         if props.get("sc.vehicle.transition.count"):
             eng.trigger("ship", 1.0)

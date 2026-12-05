@@ -21,6 +21,8 @@ EFFECTS: dict[str, dict[str, Any]] = {
                   "hint": "A kick for each shot from the ship's guns."},
     "missile":   {"kind": "hit",   "gain": 0.65, "group": "ship", "label": "Missile launch",
                   "hint": "A clunk as the missile drops, then the rush of it leaving."},
+    "explosion": {"kind": "hit",   "gain": 0.70, "group": "ship", "label": "Explosions",
+                  "hint": "A deep boom when a missile or a ship blows up near you, at the strength the game reports."},
     "impact":    {"kind": "hit",   "gain": 0.80, "group": "ship", "label": "Impacts",
                   "hint": "A heavy thump when the ship hits something."},
     "thrust":    {"kind": "level", "gain": 0.15, "group": "ship", "label": "Thrust",
