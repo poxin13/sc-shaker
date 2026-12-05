@@ -26,18 +26,25 @@
     font-variant-numeric: tabular-nums;
     -webkit-font-smoothing: antialiased;
   }
-  main { max-width: 880px; margin: 0 auto; padding: 28px 24px 64px; }
+  main { max-width: 1880px; margin: 0 auto; padding: 22px 32px 64px; }
 
-  /* ---- masthead ---- */
-  header { display: flex; align-items: baseline; gap: 20px; flex-wrap: wrap; }
+  /* ---- the top bar, on every tab ---- */
+  #bar { display: flex; align-items: center; gap: 10px 18px; flex-wrap: wrap; }
+  #bar .grow { flex: 1 1 0; }
   h1 {
     margin: 0; font-weight: 700; font-size: 34px; line-height: 1;
     font-stretch: 75%; letter-spacing: 0.01em;
   }
-  .status { margin: 0; color: var(--dim); flex: 1 1 300px; }
+  .status { margin: 0; color: var(--dim); }
   .status b { font-weight: 600; color: var(--ink); }
   .status.live b { color: var(--ok); }
   .status.bad b { color: var(--red); }
+  /* the setup chip: a button that reads as a coloured word */
+  .chip { padding: 4px 0; background: none; border: 0; border-radius: 0; color: var(--ok); }
+  .chip:hover { text-decoration: underline; text-underline-offset: 3px; }
+  .chip:active { background: none; }
+  .chip.warn { color: var(--amber); }
+  .chip.fail { color: var(--red); font-weight: 600; }
 
   /* ---- the trace: what the shaker is being sent ---- */
   .trace {
@@ -64,6 +71,18 @@
   .lede { margin: 0 0 14px; color: var(--dim); max-width: 62ch; font-size: 15px; }
   .alert { color: var(--amber); }
   .alert.bad { color: var(--red); }
+
+  /* ---- tabs ---- */
+  .tabs { display: flex; flex-wrap: wrap; gap: 4px; margin: 18px 0 22px; border-bottom: 1px solid var(--rule); }
+  .tabs button {
+    margin-bottom: -1px; padding: 9px 18px; font-size: 17px; color: var(--dim); background: none;
+    border: 1px solid transparent; border-bottom: 0; border-radius: 6px 6px 0 0;
+  }
+  .tabs button:hover { color: var(--ink); border-color: transparent; }
+  .tabs button:active { background: none; }
+  .tabs button[aria-selected=true] { color: var(--ink); background: var(--panel); border-color: var(--rule); }
+  .tabpanel { max-width: 880px; }
+  .tabpanel > :first-child { margin-top: 0; }
 
   .row {
     display: grid; align-items: center; column-gap: 16px;
@@ -141,19 +160,32 @@
   .check b { font-weight: 600; }
   .check p { margin: 2px 0 0; color: var(--dim); font-size: 14px; max-width: 62ch; }
   .checks .note-line { margin: 10px 0 0; min-height: 0; }
-  .report-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 12px; }
-  .report-bar .note-line { margin: 0; min-height: 0; }
-  .report-bar a { color: var(--amber); }
+
+  /* ---- under the bar: the setup banner and the report note ---- */
+  .banner { margin-top: 14px; padding: 0 16px 10px; border: 1px solid var(--red); border-radius: 6px;
+    background: rgba(229, 86, 75, 0.08); }
+  .banner[hidden] { display: none; }
+  .banner .check, .banner .check:first-child { margin-top: 0; padding: 10px 0 0; border-left: 0; }
+  .banner .check b { color: var(--red); }
+  .banner .note-line { margin: 10px 0 0; min-height: 0; }
+  .report-note { margin: 10px 0 0; }
+  .report-note:empty { display: none; }
+  .report-note a { color: var(--amber); }
   #report-text { display: block; width: 100%; box-sizing: border-box; height: 12em; margin-top: 10px;
     padding: 8px; background: var(--well); color: var(--dim); border: 1px solid var(--rule);
     border-radius: 4px; font: 12px/1.4 ui-monospace, Consolas, monospace; }
   #report-text[hidden] { display: none; }
-  .update-line { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin-top: 12px;
-    padding-top: 12px; border-top: 1px solid var(--rule); }
+
+  /* ---- the update cluster, in the bar ---- */
+  .update-line { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
   .update-line[hidden] { display: none; }
-  .update-line p { margin: 0; }
+  .update-line p { margin: 0; color: var(--dim); }
+  .update-line .ready { color: var(--amber); font-weight: 600; }
+  .update-line .go { border-color: var(--amber); color: var(--amber); }
   .update-line a { color: var(--amber); }
-  .update-line .why { flex-basis: 100%; color: var(--dim); font-size: 14px; }
+  .update-line .note-line { margin: 0; min-height: 0; }
+  .update-line .note-line:empty { display: none; }
+  .update-line .why { flex-basis: 100%; font-size: 14px; }
 
   /* ---- row order: handle and move buttons ---- */
   .mover { display: inline-flex; align-items: center; gap: 4px; margin-right: 4px; }
@@ -161,19 +193,6 @@
   .handle { cursor: grab; color: var(--dim); user-select: none; padding: 2px 6px; font-size: 14px; line-height: 1.3; letter-spacing: 0; }
   .handle:active { cursor: grabbing; }
   .row.dragging { opacity: 0.45; }
-
-  /* ---- A/B box ---- */
-  #feel[hidden] { display: none; }
-  .feelrow { display: grid; grid-template-columns: 1fr auto; align-items: center; column-gap: 16px;
-    padding: 11px 0; border-top: 1px solid var(--rule); }
-  .feelrow:last-child { border-bottom: 1px solid var(--rule); }
-  .feelrow .name { font-weight: 600; }
-  .feelrow .hint { display: block; font-weight: 400; font-size: 13.5px; color: var(--dim); line-height: 1.3; }
-  .feelrow .cap { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; padding-top: 8px;
-    color: var(--dim); font-size: 14px; }
-  .feelrow .cap input { width: 4.5em; font: inherit; color: var(--ink); background: var(--well);
-    border: 1px solid var(--rule); border-radius: 4px; padding: 4px 8px; }
-  .feelrow .cap input[type=range] { width: 12em; padding: 0; border: 0; background: none; }
 
   /* ---- tuning: the band strip, with the tone slider lined up under it ---- */
   /* 6px is half the slider thumb: the strip and the tick labels are inset by
@@ -244,122 +263,133 @@
 </head>
 <body>
 <main>
-  <header>
+  <header id="bar">
     <h1>SC Shaker</h1>
     <p class="status" id="game"><b>Starting</b></p>
+    <button id="setup-chip" class="chip" hidden></button>
+    <span class="grow"></span>
+    <div class="update-line" id="update-line" hidden></div>
+    <button id="report">Report a bug</button>
     <button id="mute" class="danger" aria-pressed="false">Mute</button>
   </header>
+  <div class="banner" id="banner" role="alert" hidden></div>
+  <p class="report-note" id="report-note" role="status"></p>
+  <textarea id="report-text" readonly hidden aria-label="Your setup details, to paste into a new issue"></textarea>
 
-  <div class="checks" id="checks" hidden>
-    <div id="check-items"></div>
-    <div class="update-line" id="update-line" hidden></div>
-    <div class="report-bar">
-      <button id="copy-report">Copy report</button>
-      <span class="note-line" id="report-note" role="status"></span>
-    </div>
-    <textarea id="report-text" readonly hidden aria-label="Report to paste into a bug report"></textarea>
+  <div class="tabs" role="tablist" aria-label="Sections">
+    <button role="tab" id="tab-effects" aria-controls="panel-effects" aria-selected="true">Effects</button>
+    <button role="tab" id="tab-setup" aria-controls="panel-setup" aria-selected="false" tabindex="-1">Shaker setup</button>
+    <button role="tab" id="tab-recordings" aria-controls="panel-recordings" aria-selected="false" tabindex="-1">Recordings</button>
+    <button role="tab" id="tab-app" aria-controls="panel-app" aria-selected="false" tabindex="-1">App</button>
   </div>
 
-  <div class="trace" id="trace">
-    <canvas id="scope" aria-label="Live trace of the signal sent to the shaker"></canvas>
-    <p class="note">Signal to the shaker, last second</p>
-    <p class="limit">Limiting. Lower the master or an effect.</p>
+  <div class="tabpanel" role="tabpanel" id="panel-effects" aria-labelledby="tab-effects">
+    <div class="trace" id="trace">
+      <canvas id="scope" aria-label="Live trace of the signal sent to the shaker"></canvas>
+      <p class="note">Signal to the shaker, last second</p>
+      <p class="limit">Limiting. Lower the master or an effect.</p>
+    </div>
+
+    <section>
+      <h2>In a ship</h2>
+      <p class="lede">Each fader sets how strongly that effect reaches the shaker. The green line under a fader shows the effect firing.</p>
+      <div id="effects-ship"></div>
+    </section>
+
+    <section>
+      <h2>On foot and EVA</h2>
+      <div id="effects-foot"></div>
+    </section>
   </div>
 
-  <section id="feel" hidden>
-    <h2>Try new feel (A/B)</h2>
-    <p class="lede">Each switch changes how one thing feels. A is how it felt before, B is the new way. Flip between them while you play and keep the one you like.</p>
-    <div id="feel-rows"></div>
-  </section>
-
-  <section>
-    <h2>Output</h2>
-    <p class="lede" id="audio">Checking sound cards</p>
-    <div class="bar">
-      <select id="device" aria-label="Sound card"></select>
-      <div class="seg" role="group" aria-label="Channel">
-        <button data-ch="both">Both</button><button data-ch="left">Left</button><button data-ch="right">Right</button>
+  <div class="tabpanel" role="tabpanel" id="panel-setup" aria-labelledby="tab-setup" hidden>
+    <section>
+      <h2>Output</h2>
+      <p class="lede" id="audio">Checking sound cards</p>
+      <div class="bar">
+        <select id="device" aria-label="Sound card"></select>
+        <div class="seg" role="group" aria-label="Channel">
+          <button data-ch="both">Both</button><button data-ch="left">Left</button><button data-ch="right">Right</button>
+        </div>
+        <button id="rescan">Rescan sound cards</button>
       </div>
-      <button id="rescan">Rescan sound cards</button>
-    </div>
-    <div id="master-rows"></div>
-  </section>
+      <div id="master-rows"></div>
+    </section>
 
-  <section>
-    <h2>In a ship</h2>
-    <p class="lede">Each fader sets how strongly that effect reaches the shaker. The green line under a fader shows the effect firing.</p>
-    <div id="effects-ship"></div>
-  </section>
-
-  <section>
-    <h2>On foot and EVA</h2>
-    <div id="effects-foot"></div>
-  </section>
-
-  <section>
-    <h2>Shaker tuning</h2>
-    <p class="lede">Play a tone and slide it to find three places on your seat: where the shaker feels strongest, where knocking stops at the bottom, and where the shake turns into a buzz at the top. On the strip, the amber bars are the lowest and highest frequency and the diamond is the strongest. Drag them, or set them from the tone. The tone replaces the effects while it plays.</p>
-    <div class="tuner">
-      <div class="band" id="band">
-        <div class="band-range" id="band-range"></div>
-        <div class="band-cursor" id="band-cursor"></div>
-        <div class="mark" id="mk-low" role="slider" tabindex="0" aria-label="Lowest frequency" data-key="band_low"><span class="tag"></span></div>
-        <div class="mark" id="mk-high" role="slider" tabindex="0" aria-label="Highest frequency" data-key="band_high"><span class="tag"></span></div>
-        <div class="mark centre" id="mk-centre" role="slider" tabindex="0" aria-label="Strongest frequency" data-key="centre"><span class="tag"></span></div>
+    <section>
+      <h2>Shaker tuning</h2>
+      <p class="lede">Play a tone and slide it to find three places on your seat: where the shaker feels strongest, where knocking stops at the bottom, and where the shake turns into a buzz at the top. On the strip, the amber bars are the lowest and highest frequency and the diamond is the strongest. Drag them, or set them from the tone. The tone replaces the effects while it plays.</p>
+      <div class="tuner">
+        <div class="band" id="band">
+          <div class="band-range" id="band-range"></div>
+          <div class="band-cursor" id="band-cursor"></div>
+          <div class="mark" id="mk-low" role="slider" tabindex="0" aria-label="Lowest frequency" data-key="band_low"><span class="tag"></span></div>
+          <div class="mark" id="mk-high" role="slider" tabindex="0" aria-label="Highest frequency" data-key="band_high"><span class="tag"></span></div>
+          <div class="mark centre" id="mk-centre" role="slider" tabindex="0" aria-label="Strongest frequency" data-key="centre"><span class="tag"></span></div>
+        </div>
+        <input type="range" id="tone-hz" min="10" max="120" step="1" value="40" aria-label="Tone frequency">
+        <div class="ticks" id="ticks" aria-hidden="true"></div>
       </div>
-      <input type="range" id="tone-hz" min="10" max="120" step="1" value="40" aria-label="Tone frequency">
-      <div class="ticks" id="ticks" aria-hidden="true"></div>
-    </div>
-    <div class="bar">
-      <button id="tone" aria-pressed="false">Play tone</button>
-      <output id="tone-out" class="readout" for="tone-hz">40 Hz</output>
-      <button id="tone-down" aria-label="One hertz lower">&minus;1 Hz</button>
-      <button id="tone-up" aria-label="One hertz higher">+1 Hz</button>
-      <span class="seg" role="group" aria-label="Tone shape">
-        <button data-pulse="0" aria-pressed="true">Steady</button><button data-pulse="1" aria-pressed="false">Pulsed</button>
-      </span>
-      <button id="sweep" aria-pressed="false">Auto sweep</button>
-    </div>
-    <p class="note-line" id="tone-note" role="status"></p>
-    <div class="bar">
-      <button id="mark-low">Use as lowest</button>
-      <button id="mark-centre">Use as strongest</button>
-      <button id="mark-high">Use as highest</button>
-    </div>
-    <div id="tone-rows"></div>
-    <p class="lede" style="margin-top: 22px">Every effect is kept between the lowest and highest frequency, so nothing outside that range is ever sent to the shaker.</p>
-    <div id="tuning"></div>
-  </section>
+      <div class="bar">
+        <button id="tone" aria-pressed="false">Play tone</button>
+        <output id="tone-out" class="readout" for="tone-hz">40 Hz</output>
+        <button id="tone-down" aria-label="One hertz lower">&minus;1 Hz</button>
+        <button id="tone-up" aria-label="One hertz higher">+1 Hz</button>
+        <span class="seg" role="group" aria-label="Tone shape">
+          <button data-pulse="0" aria-pressed="true">Steady</button><button data-pulse="1" aria-pressed="false">Pulsed</button>
+        </span>
+        <button id="sweep" aria-pressed="false">Auto sweep</button>
+      </div>
+      <p class="note-line" id="tone-note" role="status"></p>
+      <div class="bar">
+        <button id="mark-low">Use as lowest</button>
+        <button id="mark-centre">Use as strongest</button>
+        <button id="mark-high">Use as highest</button>
+      </div>
+      <div id="tone-rows"></div>
+      <p class="lede" style="margin-top: 22px">Every effect is kept between the lowest and highest frequency, so nothing outside that range is ever sent to the shaker.</p>
+      <div id="tuning"></div>
+    </section>
+  </div>
 
-  <section>
-    <h2>Recordings</h2>
-    <p class="lede">Record what the game sends while you play, then replay it here to adjust the faders without the game running.</p>
-    <div class="bar">
-      <button id="record" class="danger" aria-pressed="false">Record session</button>
-      <span id="rec-note" class="sub"></span>
-    </div>
-    <ul class="plain" id="recordings"></ul>
-    <p class="note-line" id="rec-error" role="status"></p>
-  </section>
+  <div class="tabpanel" role="tabpanel" id="panel-recordings" aria-labelledby="tab-recordings" hidden>
+    <section>
+      <h2>Recordings</h2>
+      <p class="lede">Record what the game sends while you play, then replay it here to adjust the faders without the game running.</p>
+      <div class="bar">
+        <button id="record" class="danger" aria-pressed="false">Record session</button>
+        <span id="rec-note" class="sub"></span>
+      </div>
+      <ul class="plain" id="recordings"></ul>
+      <p class="note-line" id="rec-error" role="status"></p>
+    </section>
+  </div>
 
-  <section>
-    <h2>Received from the game</h2>
-    <p class="seen" id="seen">Nothing yet.</p>
-  </section>
+  <div class="tabpanel" role="tabpanel" id="panel-app" aria-labelledby="tab-app" hidden>
+    <section>
+      <h2>App</h2>
+      <div class="bar">
+        <button id="updates-toggle" aria-pressed="true">Check for updates daily: On</button>
+      </div>
+      <div class="bar">
+        <button id="startup-toggle" aria-pressed="false" hidden>Start SC Shaker with Windows: Off</button>
+        <button id="export-settings">Export settings</button>
+        <button id="import-settings">Import settings</button>
+        <input type="file" id="import-file" accept=".json,application/json" hidden>
+        <span class="note-line" id="settings-note" role="status"></span>
+      </div>
+    </section>
 
-  <section>
-    <h2>App</h2>
-    <div class="bar">
-      <button id="updates-toggle" aria-pressed="true">Check for updates daily: On</button>
-    </div>
-    <div class="bar">
-      <button id="startup-toggle" aria-pressed="false" hidden>Start SC Shaker with Windows: Off</button>
-      <button id="export-settings">Export settings</button>
-      <button id="import-settings">Import settings</button>
-      <input type="file" id="import-file" accept=".json,application/json" hidden>
-      <span class="note-line" id="settings-note" role="status"></span>
-    </div>
-  </section>
+    <section>
+      <h2>Received from the game</h2>
+      <p class="seen" id="seen">Nothing yet.</p>
+    </section>
+
+    <section id="checks" hidden>
+      <h2>Setup checks</h2>
+      <div class="checks"><div id="check-items"></div></div>
+    </section>
+  </div>
 </main>
 
 <script>
@@ -370,6 +400,40 @@ const el = (tag, props = {}, ...kids) => {
   for (const kid of kids) node.append(kid);
   return node;
 };
+
+// ---------- tabs ----------
+// The tab shown is remembered in this browser; the first visit opens Effects.
+const TAB_KEY = "scshaker.tab";
+const TABS = ["effects", "setup", "recordings", "app"];
+let shownTab = "effects";
+function pickTab(saved, ids) {
+  return ids.includes(saved) ? saved : "effects";
+}
+function showTab(id, focus = false) {
+  shownTab = id;
+  for (const t of TABS) {
+    const tab = $("#tab-" + t), on = t === id;
+    tab.setAttribute("aria-selected", String(on));
+    tab.tabIndex = on ? 0 : -1;
+    $("#panel-" + t).hidden = !on;
+  }
+  if (focus) $("#tab-" + id).focus();
+  try { localStorage.setItem(TAB_KEY, id); } catch { /* storage is off: the tab is not remembered */ }
+}
+for (const [i, t] of TABS.entries()) {
+  const tab = $("#tab-" + t);
+  tab.addEventListener("click", () => showTab(t));
+  tab.addEventListener("keydown", (e) => {       // arrow keys move along the tabs
+    const n = TABS.length;
+    const to = { ArrowRight: i + 1, ArrowLeft: i - 1 + n, Home: 0, End: n - 1 }[e.key];
+    if (to === undefined) return;
+    e.preventDefault();
+    showTab(TABS[to % n], true);
+  });
+}
+let savedTab = null;
+try { savedTab = localStorage.getItem(TAB_KEY); } catch { /* storage is off */ }
+showTab(pickTab(savedTab, TABS));
 
 // ---------- talking to the app ----------
 const post = (path, body = {}) => fetch(path, {
@@ -522,77 +586,6 @@ function syncOrder(settings) {
     $("#effects-" + group).append(...seq);
   }
 }
-
-// ---------- the A/B box ----------
-const feelRows = [];
-let capHeld = 0;
-let gunHeld = 0;
-function buildFeel(list) {
-  const box = $("#feel-rows");
-  for (const sw of list) {
-    const a = el("button", { type: "button" }, "A"), b = el("button", { type: "button" }, "B");
-    a.setAttribute("aria-label", sw.label + ": A");
-    b.setAttribute("aria-label", sw.label + ": B");
-    const paint = (isB) => {
-      a.setAttribute("aria-pressed", String(!isB));
-      b.setAttribute("aria-pressed", String(isB));
-    };
-    let held = 0;
-    const pick = (isB) => { held = Date.now(); paint(isB); change({ feel_b: { [sw.id]: isB } }); };
-    a.addEventListener("click", () => pick(false));
-    b.addEventListener("click", () => pick(true));
-    const seg = el("span", { className: "seg", role: "group" }, a, b);
-    seg.setAttribute("aria-label", sw.label);
-    const row = el("div", { className: "feelrow" },
-      el("div", { className: "name" }, sw.label, sw.hint ? el("span", { className: "hint" }, sw.hint) : ""),
-      seg);
-    let capInput = null;
-    if (sw.id === "fewer_at_once") {
-      capInput = el("input", { type: "number", id: "hum-cap", min: 1, max: 6, step: 1, value: 3 });
-      row.append(el("div", { className: "cap" },
-        el("label", { htmlFor: "hum-cap" }, "Keep at most"), capInput, "effects humming at once"));
-      capInput.addEventListener("input", () => {
-        const n = Math.round(+capInput.value);
-        if (capInput.value === "" || !(n >= 1 && n <= 6)) return;   // wait for a usable number
-        capHeld = Date.now();
-        change({ hum_cap: n });
-      });
-    }
-    // Steady ducking: how far your own guns dip the hums, apart from hits.
-    let gunInput = null, gunOut = null;
-    const paintGun = (v) => {
-      gunInput.value = v; gunOut.textContent = String(v);
-      gunInput.style.setProperty("--v", v + "%");
-    };
-    if (sw.id === "steady_ducking") {
-      gunInput = el("input", { type: "range", id: "gun-ducking", min: 0, max: 100, step: 1 });
-      gunOut = el("output", {}, "0");
-      row.append(el("div", { className: "cap" },
-        el("label", { htmlFor: "gun-ducking" }, "Your guns dip the hums"), gunInput, gunOut, "%"));
-      paintGun(0);
-      gunInput.addEventListener("input", () => {
-        gunHeld = Date.now();
-        paintGun(Math.round(+gunInput.value));
-        change({ gun_ducking: +gunInput.value / 100 });
-      });
-    }
-    box.append(row);
-    feelRows.push({
-      sync(s) {
-        if (Date.now() - held > 900) paint(!!(s.feel_b || {})[sw.id]);
-        if (capInput && Date.now() - capHeld > 900 && document.activeElement !== capInput
-            && s.hum_cap !== undefined) capInput.value = s.hum_cap;
-        if (gunInput && Date.now() - gunHeld > 900 && s.gun_ducking !== undefined)
-          paintGun(Math.round(s.gun_ducking * 100));
-      },
-    });
-  }
-  $("#feel").hidden = list.length === 0;
-  if (state) for (const f of feelRows) f.sync(state.settings);
-}
-fetch("/api/feel").then((r) => (r.ok ? r.json() : [])).then((list) => {
-  if (Array.isArray(list)) buildFeel(list);
-}).catch(() => {});       // an older app has no A/B switches: the box stays hidden
 
 fader({
   parent: $("#master-rows"), id: "master", label: "Master",
@@ -940,7 +933,7 @@ async function poll() {
   try {
     state = await fetch("/api/state").then((r) => r.json());
   } catch {
-    setStatus("bad", "Not running", "The app has stopped. Start it again and reload this page.");
+    setStatus("bad", "Not running", " The app has stopped. Start it again and reload this page.");
     return;
   }
   // The app loaded new effects while this page was open: its list of faders
@@ -956,7 +949,6 @@ async function poll() {
     }
   }
   syncOrder(settings);
-  for (const f of feelRows) f.sync(settings);
   paintChannels(settings.channels);
   paintMute(settings.muted);
   if (Date.now() - updatesHeld > 900) paintUpdates(settings.check_updates !== false);
@@ -965,13 +957,12 @@ async function poll() {
     loadDevices(settings.device);
   }
 
-  // game line
-  const where = game.in_vehicle ? "In " + (game.vehicle || "a vehicle") + "." : (game.receiving ? "On foot." : "");
-  if (game.error) setStatus("bad", "Cannot listen for the game", game.error);
-  else if (replay.file) setStatus("live", "Replaying", replay.file + ", " + Math.round(replay.position) + " s in.");
-  else if (game.connected && game.receiving) setStatus("live", "Star Citizen connected", game.rate + " events a second. " + where);
-  else if (game.connected) setStatus("live", "Star Citizen connected", "Nothing coming in right now, which is normal in menus.");
-  else setStatus("", "Waiting for Star Citizen", "Start this before the game. A game that is already open connects the next time it sets up D-BOX, or restart it.");
+  // the connection sentence, in the bar (the banner says what is wrong, if anything)
+  const ship = game.in_vehicle ? shipName(game.vehicle) : "";
+  if (game.error) setStatus("bad", "Cannot listen for the game");
+  else if (replay.file) setStatus("live", "Replaying", " " + replay.file + ", " + Math.round(replay.position) + " s in");
+  else if (game.connected) setStatus("live", "Connected to Star Citizen", ship ? ", flying the " + ship : "");
+  else setStatus("", "Waiting for Star Citizen");
 
   // output line
   const line = $("#audio");
@@ -1004,10 +995,14 @@ async function poll() {
     seen.textContent = "Nothing yet.";
   }
 }
-function setStatus(kind, head, rest) {
+function setStatus(kind, head, rest = "") {
   const p = $("#game");
   p.className = "status " + kind;
-  p.replaceChildren(el("b", {}, head), " " + rest);
+  p.replaceChildren(el("b", {}, head), rest);
+}
+// The game's vehicle id made readable: ANVL_Hornet_F7CM_Mk2 is the Hornet F7CM Mk2.
+function shipName(id) {
+  return id ? String(id).replace(/^[A-Z]+_/, "").replaceAll("_", " ") : "";
 }
 setInterval(poll, 160);
 poll();
@@ -1019,8 +1014,10 @@ const FIXES = {
   open_dbox: { label: "Download D-BOX HaptiSync Center 1.4.0", run: () =>
     window.open(DBOX_DOWNLOAD_URL, "_blank", "noopener") },
   setup_connector: { label: "Set up connector", run: setupConnector },
-  choose_device: { label: "Choose a sound card", run: () =>
-    $("#device").scrollIntoView({ behavior: "smooth", block: "center" }) },
+  choose_device: { label: "Choose a sound card", run: () => {
+    showTab("setup");
+    $("#device").scrollIntoView({ behavior: "smooth", block: "center" });
+  } },
 };
 let setupError = "";                      // why the last Set up connector press did not start
 async function setupConnector() {
@@ -1037,9 +1034,24 @@ async function setupConnector() {
 // A different D-BOX connector version is worth saying, but it does not stop
 // "Setup looks good.".
 const NOT_BLOCKING = ["dll"];
+function checkItem(c, waiting) {          // one check with its fix button, as the list and the banner show it
+  const item = el("div", { className: "check " + c.state },
+    el("div", {}, el("b", {}, c.title), el("p", {}, c.detail)));
+  const fix = FIXES[c.fix];
+  if (fix) {
+    const busy = c.fix === "setup_connector" && waiting;
+    const btn = el("button", { disabled: busy }, fix.label);
+    btn.onclick = fix.run;
+    item.append(btn);
+  }
+  return item;
+}
 function paintChecks(data) {
   const waiting = data.setup && data.setup.running;
   const message = data.setup && !data.setup.running && data.setup.message;
+  const note = waiting
+    ? "Waiting for you to accept the Windows prompt… If nothing appears, look for a flashing shield on the taskbar and click it."
+    : setupError || message || "";
   const kids = [];
   const allOk = data.checks.every((c) => c.state === "ok" || NOT_BLOCKING.includes(c.id));
   if (allOk) {
@@ -1047,31 +1059,56 @@ function paintChecks(data) {
     kids.push(el("p", { className: "good" }, "Setup looks good." + (game ? " " + game.detail : "")));
   }
   for (const c of data.checks) {
-    if (c.state === "ok") continue;
-    const item = el("div", { className: "check " + c.state },
-      el("div", {}, el("b", {}, c.title), el("p", {}, c.detail)));
-    const fix = FIXES[c.fix];
-    if (fix) {
-      const busy = c.fix === "setup_connector" && waiting;
-      const btn = el("button", { disabled: busy }, fix.label);
-      btn.onclick = fix.run;
-      item.append(btn);
-    }
-    kids.push(item);
+    if (c.state !== "ok") kids.push(checkItem(c, waiting));
   }
-  if (waiting) {
-    kids.push(el("p", { className: "note-line" }, "Waiting for you to accept the Windows prompt… "
-      + "If nothing appears, look for a flashing shield on the taskbar and click it."));
-  } else if (setupError) kids.push(el("p", { className: "note-line" }, setupError));
-  else if (message) kids.push(el("p", { className: "note-line" }, message));
+  if (note) kids.push(el("p", { className: "note-line" }, note));
   $("#check-items").replaceChildren(...kids);
+  paintSetup(data.checks, waiting, note);
   paintUpdate(data.update);
   paintStartup(data.startup);
   checksEl.hidden = false;
 }
+
+// ---------- the setup chip and the banner, on every tab ----------
+function checkSummary(items) {
+  const fails = items.filter((c) => c.state === "fail").length;
+  if (fails) return { state: "fail", text: fails + (fails === 1 ? " setup problem" : " setup problems") };
+  const warn = items.find((c) => c.state === "warn");
+  if (warn) return { state: "warn", text: warn.title };
+  return { state: "ok", text: "Setup looks good" };
+}
+const chip = $("#setup-chip"), banner = $("#banner");
+let bannerKey = "";                       // what the banner shows now; unchanged means no rebuild
+chip.onclick = () => {
+  showTab("app");
+  checksEl.scrollIntoView({ behavior: "smooth", block: "start" });
+};
+function paintSetup(checks, waiting, note) {
+  const sum = checkSummary(checks.filter((c) => !NOT_BLOCKING.includes(c.id)));
+  chip.className = "chip " + sum.state;
+  chip.textContent = sum.text;
+  chip.hidden = false;
+  // Rebuilt only when it changes: it is an alert, read out each time it is.
+  const fails = checks.filter((c) => c.state === "fail");
+  const key = JSON.stringify([fails, waiting, note]);
+  if (key === bannerKey) return;
+  bannerKey = key;
+  banner.replaceChildren(...fails.map((c) => checkItem(c, waiting)));
+  if (fails.length && note) banner.append(el("p", { className: "note-line" }, note));
+  banner.hidden = fails.length === 0;
+}
+function hideSetup() {                     // an app from before the checklist, or not running
+  checksEl.hidden = true;
+  chip.hidden = true;
+  banner.hidden = true;
+  bannerKey = "";
+  paintUpdate(null);
+}
+
+// ---------- the update cluster, in the bar ----------
 let updating = false;
 let checking = false;
-let updateNote = "";                      // the last Check now result, kept across repaints
+let updateNote = "";                      // the last Check for updates result, kept across repaints
 let updateKey = "";                       // what the line shows now; unchanged means no rebuild
 function paintUpdate(u) {
   const line = $("#update-line");
@@ -1085,25 +1122,21 @@ function paintUpdate(u) {
     line.hidden = false;
     return;
   }
-  const check = el("button", { id: "updates-now", disabled: checking }, "Check now");
-  check.onclick = checkNow;
-  const kids = [
-    el("p", {}, el("b", {}, "SC Shaker " + u.current)),
-    check,
-    el("span", { className: "note-line", id: "updates-note", role: "status" }, updateNote),
-  ];
+  const note = el("span", { className: "note-line", id: "updates-note", role: "status" }, updateNote);
   if (u.available) {
-    const btn = el("button", { disabled: !u.can_apply }, "Update now");
+    const btn = el("button", { className: "go", disabled: !u.can_apply }, "Update now");
     btn.onclick = () => { btn.disabled = true; applyUpdate(); };     // one press, one update
-    kids.push(
-      el("p", {}, el("b", {}, "Version " + u.available.version + " is available"), " — ",
-        el("a", { href: u.available.notes_url, target: "_blank", rel: "noopener" }, "Release notes")),
-      btn);
-  }
-  line.replaceChildren(...kids);
-  if (u.available) {
+    line.replaceChildren(
+      el("p", { className: "ready" }, "Version " + u.available.version + " is ready"),
+      btn,
+      el("a", { href: u.available.notes_url, target: "_blank", rel: "noopener" }, "What's new"),
+      note);
     if (u.reason && !u.can_apply) line.append(el("p", { className: "why" }, u.reason));
     if (u.error) line.append(el("p", { className: "why" }, "The last update failed: " + u.error));
+  } else {
+    const check = el("button", { id: "updates-now", disabled: checking }, "Check for updates");
+    check.onclick = checkNow;
+    line.replaceChildren(el("p", {}, "SC Shaker " + u.current + " is up to date"), check, note);
   }
   line.hidden = false;
 }
@@ -1216,44 +1249,67 @@ $("#import-file").onchange = async (ev) => {
     note.textContent = "Could not import: the app did not accept the file.";
   }
 };
+// ---------- Report a bug ----------
+// The note under the bar goes at the next click elsewhere or after 20 s. When
+// copying fails, the text stays up to be copied by hand until a click elsewhere.
 const ISSUE_URL = "https://github.com/poxin13/sc-shaker/issues/new?template=bug_report.md";
+const reportNote = $("#report-note"), reportBox = $("#report-text");
+let reportTimer = 0;
+function clearReport() {
+  clearTimeout(reportTimer);
+  reportNote.replaceChildren();
+  reportBox.hidden = true;
+}
+function sayReport(...parts) {
+  clearTimeout(reportTimer);
+  reportNote.replaceChildren(...parts);
+  reportTimer = setTimeout(clearReport, 20000);
+}
 async function copyReport() {
-  const note = $("#report-note"), box = $("#report-text");
-  note.replaceChildren("Collecting…");
+  clearReport();
+  reportNote.replaceChildren("Collecting…");
   let text;
   try {
     const r = await fetch("/api/report", { cache: "no-store" });
     if (r.status === 404) {
-      note.replaceChildren("This copy of the app is older than the report. Restart SC Shaker, then try again.");
+      sayReport("This copy of the app is older than the report. Restart SC Shaker, then try again.");
       return;
     }
     if (!r.ok) throw new Error(r.status);
     text = (await r.json()).text;
   } catch (e) {
-    note.replaceChildren("Could not build the report.");
+    sayReport("Could not build the report.");
     return;
   }
-  box.value = text;
-  box.hidden = false;
+  reportBox.value = text;
   let copied = false;
   try {
     await navigator.clipboard.writeText(text);
     copied = true;
   } catch (e) {
-    box.select();
+    reportBox.hidden = false;
+    reportBox.select();
     try { copied = document.execCommand("copy"); } catch (e2) { copied = false; }
   }
-  const link = el("a", { href: ISSUE_URL, target: "_blank", rel: "noopener" }, "new GitHub issue");
-  note.replaceChildren(copied ? "Copied. Paste it into a " : "Select the text below, copy it and paste it into a ", link, ".");
+  const link = el("a", { href: ISSUE_URL, target: "_blank", rel: "noopener" }, "open GitHub");
+  if (copied) {
+    reportBox.hidden = true;
+    sayReport("Copied your setup details. Paste them into a new issue on GitHub: ", link);
+  } else {
+    reportNote.replaceChildren("Select the text below, copy it and paste it into a new issue on GitHub: ", link);
+  }
 }
-$("#copy-report").onclick = copyReport;
+$("#report").onclick = copyReport;
+document.addEventListener("click", (e) => {
+  if (!e.target.closest("#report, #report-note, #report-text")) clearReport();
+});
 async function pollChecks() {
   try {
     const r = await fetch("/api/checks", { cache: "no-store" });
     if (!r.ok) throw new Error(r.status);    // an app from before the checklist
     paintChecks(await r.json());
   } catch (e) {
-    checksEl.hidden = true;
+    hideSetup();
   }
 }
 setInterval(pollChecks, 2000);
@@ -1284,10 +1340,15 @@ function draw(samples) {
   }
   ctx.stroke();
 }
+// It draws only while the Effects tab is shown. Hidden, the canvas has no
+// size, so it is fitted again when it comes back.
 async function trace() {
-  try {
-    draw(await fetch("/api/scope").then((r) => r.json()));
-  } catch { /* the status line already says the app is down */ }
+  if (shownTab === "effects") {
+    if (canvas.width !== Math.round(canvas.clientWidth * (window.devicePixelRatio || 1))) fit();
+    try {
+      draw(await fetch("/api/scope").then((r) => r.json()));
+    } catch { /* the status line already says the app is down */ }
+  }
   setTimeout(trace, document.hidden ? 1000 : 70);
 }
 trace();

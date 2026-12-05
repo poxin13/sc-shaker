@@ -104,7 +104,7 @@ def run_tray(app: App, url: str, on_quit: Callable[[], None]) -> bool:
     menu = pystray.Menu(
         pystray.MenuItem("Open control page", open_page, default=True),
         pystray.MenuItem(game_line, None, enabled=False),
-        pystray.MenuItem("Copy report for a bug report", copy_report),
+        pystray.MenuItem("Report a bug (copies your setup details)", copy_report),
         pystray.Menu.SEPARATOR,
         pystray.MenuItem("Mute", toggle_mute,
                          checked=lambda _item: bool(app.settings.data["muted"])),
