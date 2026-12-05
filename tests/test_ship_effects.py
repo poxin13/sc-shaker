@@ -217,6 +217,13 @@ def test_sustained_turn_is_full_g(rig):
     assert rig.engine.level_at("gforce", rig.t) > 0.95
 
 
+@pytest.mark.parametrize("accel, level", [(20.0, 0.0), (30.0, 0.0), (115.0, 0.25), (200.0, 1.0), (400.0, 1.0)])
+def test_gforce_builds_with_the_g(rig, accel, level):
+    for _ in range(90):                     # five time constants: settled
+        rig.send(ship_frame(demand=accel, actual=accel, speed=150.0))
+    assert rig.engine.level_at("gforce", rig.t) == pytest.approx(level, abs=0.02)
+
+
 def test_crash_frame_does_not_throw_g(rig):
     for i in range(30):
         rig.send(ship_frame(speed=100.0 + i))
@@ -239,7 +246,7 @@ def test_one_nan_frame_does_not_lock_g(rig):
     for _ in range(90):
         rig.send(ship_frame(demand=100.0, actual=100.0, speed=150.0))
     normal = rig.engine.level_at("gforce", rig.t)
-    assert 0.3 < normal < 0.5
+    assert 0.1 < normal < 0.25              # squared curve: (100 - 30) / 170 = 0.41, squared 0.17
     rig.send(ship_frame(demand=100.0, actual=float("nan"), speed=150.0))
     for _ in range(3):
         rig.send(ship_frame(demand=100.0, actual=100.0, speed=150.0))

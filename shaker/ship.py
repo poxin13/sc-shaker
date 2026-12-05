@@ -177,16 +177,17 @@ class ShipEffects:
                 self._release_boom(now)
                 self._over = 0
 
-        # ---- G-force: the acceleration, smoothed. A possible collision is
-        # skipped, and a very long push is clamped, so neither sticks; so is
-        # a value that is not a number, which would stick for good. ----
+        # ---- G-force: the acceleration, smoothed, and squared so it builds
+        # with the G. A possible collision is skipped, and a very long push
+        # is clamped, so neither sticks; so is a value that is not a number,
+        # which would stick for good. ----
         if actual is not None:
             if math.isfinite(actual) and not 0 < self._over <= SPIKE_FRAMES:
                 sample = min(actual, 4.0 * ref["gforce"])
                 self._g += (sample - self._g) * (1.0 - math.exp(-self._frame / GFORCE_TAU))
             if self._qt:
                 self._g = 0.0
-            eng.set_level("gforce", unit(self._g, ref["gforce"], dead=30.0))
+            eng.set_level("gforce", unit(self._g, ref["gforce"], dead=30.0, curve=2.0))
 
         # ---- jump point: the game's own shake, 0..1 ----
         worm = None
