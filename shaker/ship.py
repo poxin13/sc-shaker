@@ -85,10 +85,11 @@ class ShipEffects:
         demand = mag(props, "sc.vehicle.accel")
         speed = mag(props, "sc.vehicle.velocity")
         if demand is not None:
-            # Quantum travel: the frame is frozen, down to the last bit.
+            # Quantum travel: the frame is frozen, down to the last bit. An
+            # all-zero frame is an Arena Commander spawn, not a jump.
             vectors = tuple(v for k, v in props.items()
                             if k.startswith("sc.vehicle.") and k.endswith(VECTOR_ENDS))
-            if vectors == self._qt_frame and speed == 0.0:
+            if vectors == self._qt_frame and speed == 0.0 and any(vectors):
                 self._qt_same += 1
             else:
                 self._qt_frame, self._qt_same = vectors, 0
