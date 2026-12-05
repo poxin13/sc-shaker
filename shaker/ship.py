@@ -216,6 +216,11 @@ class ShipEffects:
             eng.set_level("vtol", 1.0 if whir else 0.0)
             self._vtol = vtol
 
+        # ---- turret: the turn rate, while seated in one ----
+        rate = mag(props, "sc.raw.e11.m38")
+        if rate is not None:
+            eng.set_level("turret", unit(rate, ref["turret_rate"], dead=0.05))
+
         # ---- discrete events ----
         if props.get("sc.impact.count"):
             force = mag(props, "sc.impact.vector")

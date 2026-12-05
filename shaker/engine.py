@@ -90,6 +90,7 @@ LEVEL_PITCH: dict[str, tuple[float, float]] = {
     "maneuver": (46.0, 0.0),
     "quantum":  (32.0, 0.0),
     "vtol":     (36.0, 6.0),
+    "turret":   (40.0, 8.0),
     "wormhole": (30.0, 8.0),
 }
 HARMONIC_FADE = 0.9     # the shared tone's 2nd harmonic fades out from this x band_high
@@ -417,6 +418,8 @@ class Engine:
                     w1, w2 = (0.73 * w for w in _colour(0.225 + 0.075 * math.sin(self._drift)))
                 elif k == "vtol":
                     w1, w2 = _colour(0.25)
+                elif k == "turret":
+                    w1, w2 = _colour(0.20)
                 elif k == "wormhole":
                     # A surge that comes faster as the game's intensity climbs.
                     # Kept well under the buffets that share this fader.

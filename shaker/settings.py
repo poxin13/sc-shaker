@@ -48,6 +48,8 @@ EFFECTS: dict[str, dict[str, Any]] = {
     "vtol":      {"kind": "level", "gain": 0.30, "group": "ship", "label": "VTOL",
                   "hint": "A motor whir while the engines swing for VTOL, and a clunk "
                           "as they lock."},
+    "turret":    {"kind": "level", "gain": 0.30, "group": "ship", "label": "Turret turning",
+                  "hint": "A motor hum that follows how fast you turn a turret."},
     "ship":      {"kind": "hit",   "gain": 0.30, "group": "ship", "label": "Ship events",
                   "hint": "A clunk when you take or leave a seat, or toggle decoupled mode."},
     "weapon":    {"kind": "hit",   "gain": 0.40, "group": "foot", "label": "Hand-held weapons",
@@ -85,6 +87,7 @@ DEFAULTS: dict[str, Any] = {
         "accel": 120.0,      # m/s^2 of thrust (an Arrow: 126, or 195 boosting)
         "speed": 300.0,      # m/s
         "turn_rate": 1.5,    # rad/s of rotation
+        "turret_rate": 1.4,  # rad/s of turret turning
         "recoil": 0.06,
         "impact": 10.0,      # the game's own impact event
         "hit": 15.0,         # size of the game's hit-taken vector (2 to 19 seen)

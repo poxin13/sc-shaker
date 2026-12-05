@@ -130,7 +130,8 @@ def test_loudness_roughly_unchanged(clock, effect):
     {"thrust": 0.8},                        # its harmonic just inside the band
     {"wormhole": 0.8, "maneuver": 0.8},
     {"vtol": 1.0},
-], ids=["thrust", "thrust+maneuver", "thrust-0.8", "wormhole+maneuver", "vtol"])
+    {"turret": 1.0},
+], ids=["thrust", "thrust+maneuver", "thrust-0.8", "wormhole+maneuver", "vtol", "turret"])
 def test_nothing_above_the_band(clock, levels):
     """The page promises that nothing outside the band reaches the shaker."""
     x = play(clock, levels)

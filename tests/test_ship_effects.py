@@ -1,7 +1,9 @@
 import math
+
+import numpy as np
 import pytest
 
-from rig import hit, impact, replay, ship_frame
+from rig import hit, impact, replay, ship_frame, turret
 
 
 def test_all_zero_freeze_is_not_quantum(rig):
@@ -140,3 +142,18 @@ def test_f_vtol_clip(monkeypatch):
         assert e.level_at("vtol", t) == 1.0
     for t in (5.5, 11.5, 20.8):
         assert e.level_at("vtol", t) == 0.0
+
+
+@pytest.mark.parametrize("rate, level", [(1.4, 1.0), (0.45, 0.2963), (0.002, 0.0)])
+def test_turret_level(rig, rate, level):
+    rig.send(turret(rate))
+    assert rig.engine.level_at("turret", rig.t) == pytest.approx(level, abs=1e-3)
+
+
+def test_turret_clips(monkeypatch):
+    slow = [l for _, l in replay("g_turn", monkeypatch).engine.levels["turret"]]
+    assert 0.25 < float(np.median(slow)) < 0.35
+    assert max(l for _, l in replay("g_fast", monkeypatch).engine.levels["turret"]) > 0.95
+    assert max(l for _, l in replay("g_seat", monkeypatch).engine.levels["turret"]) < 0.01
+    assert "turret" not in replay("d_walk", monkeypatch).engine.levels
+
