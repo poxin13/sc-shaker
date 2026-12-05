@@ -45,6 +45,7 @@ class ShipEffects:
         self._jolt = 0.0               # strength already played for this hit
         self._last_boom = -1e9
         self._boom = 0.0               # strength already played for this explosion
+        self._boom_pending = 0.0       # an event 8 a collision spike took in
         self._last_hit = -1e9
         self._over = 0                 # frames in a row pushed past the thrust
         self._spike = 0.0              # the strongest of them
@@ -78,7 +79,9 @@ class ShipEffects:
         if "sc.vehicle.accel.x" in props:
             if now - self._last_frame > SEAT_GAP:
                 # A different seat, maybe a different ship: what the last one
-                # was doing says nothing about this one.
+                # was doing says nothing about this one. An explosion the
+                # last spike took in still plays.
+                self._release_boom(now)
                 self._power = self._gear = self._vtol = None
                 self._gear_moving = False
                 self._over = self._qt_same = 0
@@ -90,6 +93,7 @@ class ShipEffects:
             # ends the flight still gets its thump.
             if self._over <= SPIKE_FRAMES and self._sudden:
                 self.jolted(now)
+            self._release_boom(now)
             self._over = 0
 
         frame = props.get("sc.raw.e0.m93")
@@ -154,6 +158,8 @@ class ShipEffects:
                 self._over += 1
                 self._spike = max(self._spike, strength) if self._over > 1 else strength
                 self._spike_at = now
+                if self._over > SPIKE_FRAMES:
+                    self._release_boom(now)              # too long for a collision
                 if (self._over > SPIKE_FRAMES and now < self._worm_until
                         and now - self._last_worm > WORM_GAP):
                     self._last_worm = now
@@ -164,6 +170,7 @@ class ShipEffects:
                 if (self._over <= SPIKE_FRAMES and self._sudden
                         and not (actual == 0.0 and self._speed == 0.0)):
                     self.jolted(now)
+                self._release_boom(now)
                 self._over = 0
 
         # ---- G-force: the acceleration, smoothed. A possible collision is
@@ -252,19 +259,18 @@ class ShipEffects:
                 strength = 1.0
             else:
                 strength = max(0.3, unit(force, ref["impact"]))
-            if self._over:
-                # A collision spike is under way: the event belongs to it.
+            if 0 < self._over <= SPIKE_FRAMES and self._sudden:
+                # What may be a collision is under way: the event belongs to
+                # it. If the spike turns out to be something else, the event
+                # plays as an explosion after all (_release_boom).
                 self._spike = max(self._spike, strength)
+                self._boom_pending = max(self._boom_pending, strength)
             elif self._last_jolt and now - self._last_jolt <= CRASH_LINK:
                 if strength > self._jolt:
                     eng.trigger("impact", strength - self._jolt)
                     self._jolt = strength
-            elif now - self._last_boom > BOOM_GAP:
-                self._last_boom, self._boom = now, strength
-                eng.trigger("explosion", strength)
-            elif now - self._last_boom < BOOM_GROW and strength > self._boom:
-                eng.trigger("explosion", strength - self._boom)
-                self._boom = strength
+            else:
+                self.exploded(strength, now)
 
         if props.get("sc.hit_taken.count") and now - self._last_hit >= HIT_GAP:
             self._last_hit = now
@@ -280,8 +286,28 @@ class ShipEffects:
                 eng.trigger("ship", 0.6)
             self._decoupled = decoupled
 
+    def exploded(self, strength: float, now: float) -> None:
+        """Play an explosion (event 8): one boom for the 2 or 3 events each
+        explosion sends, topped up by a stronger one that follows soon."""
+        if now - self._last_boom > BOOM_GAP:
+            self._last_boom, self._boom = now, strength
+            self.engine.trigger("explosion", strength)
+        elif now - self._last_boom < BOOM_GROW and strength > self._boom:
+            self.engine.trigger("explosion", strength - self._boom)
+            self._boom = strength
+
+    def _release_boom(self, now: float) -> None:
+        """The spike that took in an event 8 was not a collision after all
+        (too long, or the quantum drive's frame, or it was dropped): the event
+        plays as the explosion it is."""
+        if self._boom_pending:
+            strength, self._boom_pending = self._boom_pending, 0.0
+            self.exploded(strength, now)
+
     def jolted(self, now: float) -> None:
-        """Play the collision whose spike has just ended."""
+        """Play the collision whose spike has just ended, with any event 8 it
+        took in."""
+        self._boom_pending = 0.0
         strength = self._spike
         if now - self._last_jolt > JOLT_GAP:
             self._last_jolt, self._jolt = now, strength

@@ -72,6 +72,41 @@ def test_event8_with_a_collision_belongs_to_it(rig):
     assert sum(s for _, s in rig.engine.fired("impact")) == pytest.approx(1.0)
 
 
+def test_event8_during_a_long_push_is_an_explosion(rig):
+    # Pushed hard for 20 frames: braking or a jump point, not a collision.
+    for _ in range(10):
+        rig.send(ship_frame(speed=50.0))
+    for _ in range(20):
+        rig.send(ship_frame(actual=600.0, speed=50.0))
+    rig.send(impact(intensity=0.8), dt=0.005)
+    rig.send(ship_frame(actual=600.0, speed=50.0))
+    rig.send(ship_frame(speed=50.0))
+    assert [s for _, s in rig.engine.fired("explosion")] == pytest.approx([0.8])
+    assert rig.engine.fired("impact") == []
+
+
+@pytest.mark.parametrize("ending", ["grows long", "quantum frame", "new seat"])
+def test_event8_in_a_spike_that_is_no_collision_is_an_explosion(rig, ending):
+    """An event 8 taken in by a spike still plays if the spike turns out not to
+    be a collision: it goes on past SPIKE_FRAMES, ends on the quantum drive's
+    all-zero frame, or is dropped because the next frame is from a new seat."""
+    for _ in range(10):
+        rig.send(ship_frame(speed=50.0))
+    rig.send(ship_frame(actual=600.0, speed=50.0))
+    rig.send(impact(intensity=0.8), dt=0.005)        # taken in by the spike ...
+    if ending == "grows long":
+        for _ in range(5):                            # ... which goes on
+            rig.send(ship_frame(actual=600.0, speed=50.0))
+        rig.send(ship_frame(speed=50.0))
+    elif ending == "quantum frame":
+        rig.send(ship_frame(speed=0.0))               # ... or ends in exact zeros
+    else:
+        rig.wait(2.0)                                 # ... or nothing comes for a while
+        rig.send(ship_frame(speed=50.0))
+    assert [s for _, s in rig.engine.fired("explosion")] == pytest.approx([0.8])
+    assert rig.engine.fired("impact") == []
+
+
 def test_missile_hit_plays_full_strength(monkeypatch):
     e = replay("missile_hit", monkeypatch).engine
     assert max(s for _, s in e.fired("explosion")) == pytest.approx(1.0)
