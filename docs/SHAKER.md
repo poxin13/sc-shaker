@@ -207,8 +207,10 @@ Recordings are large (expect several hundred MB an hour) and live in `captures\`
 **Delete** beside each one removes it for good, after asking.
 
 `tools/fake_game.py` plays a 27-second scripted session through the real TLS
-connection, with every effect in it once (Footsteps, Heartbeat, G-force and Engine idle only if
-you have switched them on), which is useful for checking the chain end to end. Run it with the app's own Python:
+connection. The effects it covers play once (Footsteps, Heartbeat, G-force and
+Engine idle only if you have switched them on). It does not cover Explosions,
+Hits taken, VTOL, Turret turning, Landings or EVA thrusters. It is useful for
+checking the chain end to end. Run it with the app's own Python:
 
 ```powershell
 & "$env:USERPROFILE\.sc-shaker\venv\Scripts\python.exe" tools\fake_game.py --cert "$env:LOCALAPPDATA\SC Shaker\data\certs\livemotion.crt"

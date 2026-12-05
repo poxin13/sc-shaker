@@ -216,8 +216,10 @@ the app makes its own certificate on its first start. With the app running,
 play a 27-second scripted session through the same encrypted connection the
 game uses. It walks, fires a hand-held burst, takes off, raises the gear, fires
 the ship's guns and a missile, flies a jump point, makes a quantum jump and
-crashes, so every effect plays once. Footsteps and Heartbeat start switched
-off, and so do G-force and Engine idle; turn them on first to feel those too.
+crashes, so the effects it covers play once. It does not cover Explosions,
+Hits taken, VTOL, Turret turning, Landings or EVA thrusters. Footsteps and
+Heartbeat start switched off, and so do G-force and Engine idle; turn them on
+first to feel those too.
 
 ```powershell
 & "$env:USERPROFILE\.sc-shaker\venv\Scripts\python.exe" tools\fake_game.py --cert "$env:LOCALAPPDATA\SC Shaker\data\certs\livemotion.crt"
