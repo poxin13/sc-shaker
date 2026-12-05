@@ -174,9 +174,10 @@ class ShipEffects:
                 self._over = 0
 
         # ---- G-force: the acceleration, smoothed. A possible collision is
-        # skipped, and a very long push is clamped, so neither sticks. ----
+        # skipped, and a very long push is clamped, so neither sticks; so is
+        # a value that is not a number, which would stick for good. ----
         if actual is not None:
-            if not 0 < self._over <= SPIKE_FRAMES:
+            if math.isfinite(actual) and not 0 < self._over <= SPIKE_FRAMES:
                 sample = min(actual, 4.0 * ref["gforce"])
                 self._g += (sample - self._g) * (1.0 - math.exp(-self._frame / GFORCE_TAU))
             if self._qt:
@@ -232,7 +233,9 @@ class ShipEffects:
             was = self._vtol is not None and 0.01 < self._vtol < 0.99
             if moving and not was:
                 self._vtol_left = now
-            if self._vtol is None or vtol != self._vtol:
+            # The first value after a seat change is not a change: a VTOL
+            # parked half way would otherwise whir for a moment.
+            if self._vtol is not None and vtol != self._vtol:
                 self._vtol_changed = now
             if was and not moving:
                 eng.trigger("vtol", 1.0)                         # locked

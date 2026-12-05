@@ -173,6 +173,20 @@ def test_new_seat_does_not_clunk(rig):
     assert rig.engine.fired("vtol") == []
 
 
+def test_vtol_first_seen_half_way_does_not_whir(rig):
+    rig.send(ship_frame(vtol=0.0)); rig.wait(2.0)    # then a new seat
+    for _ in range(30):
+        rig.send(ship_frame(vtol=0.5))
+    assert all(level == 0.0 for _, level in rig.engine.levels["vtol"][1:])
+
+
+def test_vtol_first_seen_half_way_whirs_once_it_moves(rig):
+    rig.send(ship_frame(vtol=0.5))
+    _ramp(rig, 0.5, 1.0, 1.6)
+    assert rig.engine.level_at("vtol", rig.t - 0.5) == 1.0
+    assert len(rig.engine.fired("vtol")) == 1
+
+
 def test_f_vtol_clip(monkeypatch):
     e = replay("f_vtol", monkeypatch).engine
     assert len(e.fired("vtol")) == 4
@@ -219,6 +233,17 @@ def test_long_push_is_clamped_not_stuck(rig):
     for _ in range(120):
         rig.send(ship_frame(speed=200.0))
     assert rig.engine.level_at("gforce", rig.t) < 0.05
+
+
+def test_one_nan_frame_does_not_lock_g(rig):
+    for _ in range(90):
+        rig.send(ship_frame(demand=100.0, actual=100.0, speed=150.0))
+    normal = rig.engine.level_at("gforce", rig.t)
+    assert 0.3 < normal < 0.5
+    rig.send(ship_frame(demand=100.0, actual=float("nan"), speed=150.0))
+    for _ in range(3):
+        rig.send(ship_frame(demand=100.0, actual=100.0, speed=150.0))
+    assert rig.engine.level_at("gforce", rig.t) == pytest.approx(normal, abs=0.01)
 
 
 def test_idle_follows_power(rig):
