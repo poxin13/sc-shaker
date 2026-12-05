@@ -56,6 +56,12 @@ def _connector(i: CheckInputs) -> dict:
     if i.connector.points_here:
         return _item("connector", "ok", "Star Citizen is pointed at this app",
                      "The game will send its motion data here.")
+    folders = i.connector.folders
+    if folders and all(f.aimed(i.port) for f in folders) and not all(f.dll for f in folders):
+        return _item("connector", "fail", "The game's copy of D-BOX's connector is missing",
+                     "Star Citizen loads D-BOX's connector from its own folder, and the "
+                     "file is not there (a D-BOX update can remove it). One button puts "
+                     "it back. Windows will ask you to allow it.", "setup_connector")
     return _item("connector", "fail", "Star Citizen is not pointed at this app yet",
                  "One button changes D-BOX's settings so the game talks to this app. "
                  "Windows will ask you to allow it.", "setup_connector")

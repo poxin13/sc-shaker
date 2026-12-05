@@ -15,6 +15,7 @@ import importlib.util
 import io
 import json
 import logging
+import shutil
 import sys
 import threading
 import xml.etree.ElementTree as ET
@@ -50,10 +51,17 @@ class FolderStatus:
     port: int | None
     cn: str | None
     cert_matches: bool
+    # D-BOX's DLL in this folder. The game loads it from its own folder only,
+    # and a D-BOX update can remove that copy while the config stays ours.
+    dll: bool = True
 
-    def ok(self, port: int) -> bool:
+    def aimed(self, port: int) -> bool:
+        """The config and certificate point at this app (the DLL aside)."""
         return (self.exists and self.host == HOST and self.port == port
                 and self.cn == CN and self.cert_matches)
+
+    def ok(self, port: int) -> bool:
+        return self.aimed(port) and self.dll
 
 
 @dataclass
@@ -87,7 +95,8 @@ def _folder_status(folder: Path, cert_bytes: bytes | None) -> FolderStatus:
                    and (folder / _CERT).read_bytes() == cert_bytes)
     except OSError:
         matches = False
-    return FolderStatus(folder.name, folder.is_dir(), host, port, cn, matches)
+    return FolderStatus(folder.name, folder.is_dir(), host, port, cn, matches,
+                        (folder / _DLL).is_file())
 
 
 def status(port: int | None, cert: Path, livemotion: Path = LIVEMOTION) -> ConnectorStatus:
@@ -142,6 +151,17 @@ def run_apply(cert_dir: Path, port: int,
         return False, ("The D-BOX connector is not installed. Install the D-BOX "
                        "HaptiSync Center first, then set up again.")
     ok, text = _run(mod.apply, ["StarCitizen"], HOST, port, CN)
+    if ok:
+        # Upstream copies the DLL only into a game folder it creates; put back
+        # one that D-BOX removed from a folder that is still there.
+        for name in FOLDERS[1:]:
+            dll = Path(mod.LIVEMOTION) / name / _DLL
+            if not dll.is_file():
+                try:
+                    shutil.copy2(mod.CONNECTOR / _DLL, dll)
+                except OSError as e:
+                    return False, f"{text}\nCould not put back {name}/{_DLL}: {e}".strip()
+                text = f"{text}\n  {name}/\n      {_DLL}: put back from LiveMotionConnector".strip()
     return ok, text or ("Connector set up." if ok else "Setup failed.")
 
 

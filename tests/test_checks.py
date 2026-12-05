@@ -6,7 +6,7 @@ import time
 from pathlib import Path
 
 from shaker.checks import CheckInputs, evaluate
-from shaker.connector import ConnectorStatus
+from shaker.connector import ConnectorStatus, FolderStatus
 from shaker.gamecheck import Channel
 
 CHANNEL = Channel("LIVE", Path("C:/Games/LIVE"), "sc-alpha-4.10.0", "123")
@@ -49,6 +49,24 @@ def test_not_pointing_here():
     c = by_id(inputs(connector=ConnectorStatus(True, True, [], False)))
     assert c["connector"]["state"] == "fail"
     assert c["connector"]["fix"] == "setup_connector"
+
+
+def test_game_folder_missing_the_dll():
+    """Config and certificate point here, but the game's own copy of the DLL is
+    gone: say so, and offer the setup that puts it back."""
+    aimed = dict(exists=True, host="127.0.0.1", port=51666, cn="LiveMotionComm",
+                 cert_matches=True)
+    folders = [FolderStatus("LiveMotionConnector", dll=True, **aimed),
+               FolderStatus("StarCitizen", dll=False, **aimed)]
+    c = by_id(inputs(connected=False,
+                     connector=ConnectorStatus(True, True, folders, False)))
+    assert c["connector"]["state"] == "fail"
+    assert c["connector"]["fix"] == "setup_connector"
+    assert c["connector"]["title"] == "The game's copy of D-BOX's connector is missing"
+    assert c["connector"]["detail"] == (
+        "Star Citizen loads D-BOX's connector from its own folder, and the file is "
+        "not there (a D-BOX update can remove it). One button puts it back. Windows "
+        "will ask you to allow it.")
 
 
 def test_modified_dll_is_only_a_warning():

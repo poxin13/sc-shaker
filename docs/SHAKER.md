@@ -84,7 +84,10 @@ clipboard, to paste into a bug report. The tray icon has the same thing,
 
 Installing or updating D-BOX's own Star Citizen haptic code in HaptiSync Center
 resets the connector: it re-creates D-BOX's Star Citizen folder and removes SC
-Shaker's settings there. Afterwards press **Set up connector** again.
+Shaker's settings there. Afterwards press **Set up connector** again. It can
+also remove the D-BOX library from that folder, possibly only at the next
+Windows restart; the game then never connects, and the checklist says "The
+game's copy of D-BOX's connector is missing". The same button puts it back.
 
 What the connector setup changes, for the curious (this follows upstream's
 `docs/MANUAL.md`). It needs D-BOX HaptiSync Center to be installed, since
@@ -92,8 +95,8 @@ that is where D-BOX's `dbxLive64.dll` comes from; the file is not in this
 repository. It changes two folders under `C:\ProgramData\D-BOX\Gaming\LiveMotion\`,
 and nothing in the game's own folder:
 
-- `StarCitizen\` is created if it is missing, holding a copy of the D-BOX
-  library the game loads.
+- `StarCitizen\` is created if it is missing, and the D-BOX library the game
+  loads is copied into it from `LiveMotionConnector\` if it is not there.
 - In both folders, `LiveMotionConnector.config` and `livemotion.crt` are
   written, so the library dials this app (port 51666) instead of D-BOX's
   Motion Engine (port 61666). Originals are kept beside them as
