@@ -149,3 +149,17 @@ def test_update_with_a_test_build_patch_keeps_options(tmp_path):
     d = s.data
     assert d["hum_cap"] == 0 and d["size_pitch"] is True and d["cut_through"] is False
     assert d["effects"]["gforce"]["gain"] == 0.7 and "feel_b" not in d
+
+
+def test_hum_low_default_and_clamped(tmp_path):
+    s = Settings(tmp_path / "shaker.json")
+    assert s.data["hum_low"] == 0.0
+    for given, kept in ((27, 27.0), (-5, 0.0), (500, 120.0), ("x", 120.0), (None, 120.0)):
+        s.update({"hum_low": given})
+        assert s.data["hum_low"] == kept
+
+
+def test_files_without_hum_low_load_with_zero(tmp_path):
+    p = tmp_path / "shaker.json"
+    p.write_text(json.dumps({"band_low": 24, "centre": 29}))
+    assert Settings(p).data["hum_low"] == 0.0

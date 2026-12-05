@@ -129,6 +129,7 @@ DEFAULTS: dict[str, Any] = {
     "band_low": 22.0,        # Hz; every effect is kept inside this band
     "band_high": 70.0,
     "centre": 31.0,          # Hz; effect pitches are centred on this
+    "hum_low": 0.0,          # Hz; the steady hums never play below this (0 = band_low)
     "ducking": 0.65,         # how far hits push the continuous rumble down
     "gun_ducking": 0.0,      # ... and your own guns
     "heartbeat_min_bpm": 96.0,
@@ -221,6 +222,8 @@ class Settings:
                 d["tone_pulsed"] = bool(patch["tone_pulsed"])
             if "centre" in patch:
                 d["centre"] = _clamp(patch["centre"], 20.0, 80.0, d["centre"])
+            if "hum_low" in patch:
+                d["hum_low"] = _clamp(patch["hum_low"], 0.0, 120.0, d["hum_low"])
             lo = _clamp(patch.get("band_low", d["band_low"]), 10.0, 120.0, d["band_low"])
             hi = _clamp(patch.get("band_high", d["band_high"]), 20.0, 200.0, d["band_high"])
             if hi < lo + 5.0:  # keep a usable band whichever end moved

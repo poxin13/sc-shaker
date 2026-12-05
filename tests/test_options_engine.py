@@ -382,3 +382,49 @@ def test_rough_thrust_follows_audible_thrust(clock, how, settled):
     for _ in range(200):
         run(clock, e, {"maneuver": 0.8, "thrust": 1.0}, N / SR); freqs.append(e._bed.freq)
     assert np.std(freqs[settled:]) < 0.01
+
+
+@pytest.mark.parametrize("hum_low, band_low, centre, want", [
+    (0.0, 24.0, 29.0, 24.0),
+    (27.0, 24.0, 29.0, 27.0),
+    (35.0, 24.0, 29.0, 29.0),
+    (20.0, 24.0, 29.0, 24.0),
+])
+def test_hum_floor(hum_low, band_low, centre, want):
+    s = {"hum_low": hum_low, "band_low": band_low, "centre": centre}
+    assert engine.hum_floor(s) == want
+
+
+def test_hum_floor_without_the_key_is_band_low():
+    assert engine.hum_floor({"band_low": 24.0, "centre": 29.0}) == 24.0
+
+
+def _hum_settings():
+    s = owner_settings()
+    s.update(band_low=24.0, centre=29.0, hum_low=27.0)
+    return s
+
+
+def test_steady_hums_keep_to_their_floor_and_thuds_go_lower(clock):
+    s = _hum_settings()
+    e = engine.Engine(s, SR); freqs = []
+    for _ in range(200):
+        run(clock, e, {"gforce": 1.0, "thrust": 1.0}, N / SR); freqs.append(e._bed.freq)
+    assert min(freqs) >= 27.0 - 1e-6
+    boom = _first_voice(engine.Engine(s, SR), "explosion", 1.0)
+    assert boom.f1 < 27.0
+
+
+def test_hum_low_above_the_centre_is_held_at_the_centre(clock):
+    s = _hum_settings(); s["hum_low"] = 60.0
+    e = engine.Engine(s, SR)
+    run(clock, e, {"gforce": 1.0}, 1.0)
+    assert e._bed.freq >= 29.0 - 1e-6
+
+
+def test_hum_low_zero_is_bit_identical_to_absent(clock):
+    a = owner_settings(); a["hum_low"] = 0.0
+    b = owner_settings(); b.pop("hum_low", None)
+    xa = run(clock, engine.Engine(a, SR), {"thrust": 1.0, "gforce": 1.0}, 1.0)
+    xb = run(clock, engine.Engine(b, SR), {"thrust": 1.0, "gforce": 1.0}, 1.0)
+    assert np.array_equal(xa, xb)

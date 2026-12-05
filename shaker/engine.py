@@ -186,6 +186,16 @@ class _Osc:
         return np.sin(self.phases(freq, n, sr))
 
 
+def hum_floor(s: dict) -> float:
+    """The lowest pitch the steady hums play: the stored hum_low, held between
+    band_low and the centre. 0 (or anything at or under band_low) means band_low."""
+    lo = float(s["band_low"])
+    hum = float(s.get("hum_low", 0.0) or 0.0)
+    if hum > lo:
+        return max(lo, min(hum, float(s["centre"])))
+    return lo
+
+
 def _ramp(a: float, b: float, n: int) -> np.ndarray | float:
     if a == b:
         return a
@@ -398,6 +408,7 @@ class Engine:
         sr = self.sr
         s = self.s
         lo, hi = float(s["band_low"]), float(s["band_high"])
+        hum_lo = hum_floor(s)
         block = n / sr
 
         # Pitches are written around NOMINAL_CENTRE and moved to wherever this
@@ -558,12 +569,12 @@ class Engine:
             self._rough = 0.0                   # exactly off again, so A is exact
         cont = np.zeros(n)
         if weight or any(a or b for a, b in self._part.values()):
-            f = band(self._bed_hz)
+            f = min(max(self._bed_hz * shift, hum_lo), hi)
             if self._rough != 0.0 and self._gain("thrust") > 0.0:
                 # Only as rough as thrust is audible: nothing while it is
                 # switched off or stepped aside by the cap.
                 depth = ROUGH_DEPTH * self._level["thrust"] * cap_gain["thrust"]
-                f = min(max(f + depth * self._rough, lo), hi)
+                f = min(max(f + depth * self._rough, hum_lo), hi)
             phase = self._bed.phases(f, n, sr)
             fund, second = np.sin(phase), np.sin(2.0 * phase)
             # Nothing outside the band is ever sent to the shaker (the page
