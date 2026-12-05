@@ -58,6 +58,32 @@ That recording also showed what a collision is not. Braking hard from
 1,400 m/s, the pull into the jump point and the tunnel's turbulence all push
 the ship harder than its thrusters asked, for 12 frames or more at a time. The
 three real collisions on record each lasted one frame.
+
+Recordings of 2026-12-04 and 05, in Arena Commander (ship, on-foot tests in the
+style of Star Marine, and an ANVL Asgard turret), identified more:
+
+    event 7   a hit on your ship. Vector m38 is the strength (2 to 19), m42 and
+              m43 the direction (yaw, pitch). Arrives in bursts of up to about
+              10 a second. Mapped here as sc.hit_taken.count.
+    event 8   m39 (sc.impact.a) is the game's own intensity for an explosion,
+              0.4 to 1.0. Event 8 arrives 2 or 3 times within 0.2 s for each
+              explosion. Upstream saw it with a crash too.
+    event 11  turret turn rate: vector m38, rad/s (0.45 slow, 1.4 fast). Sent
+              every frame, but only while in a turret.
+    e3 m42    VTOL position, 0 to 1, taking 3.2 s each way.
+    e12       m39 is 1 while off the ground, m40 is 1 in zero-g, m45 is 2 in
+              EVA (0 walking), m9 is the character's velocity (z is vertical,
+              and is the landing speed), m42 is the suit thruster push (3.5
+              thrusting, 8 to 17 braking), m47 is the heart rate.
+    e16       footsteps: m38 is which foot, m39 is 0 for foot down and 1 for the
+              push-off 0.07 s later, m40 is the step strength.
+
+An Arena Commander spawn freezes the ship frame with every vector exactly zero.
+A real quantum freeze keeps non-zero vectors, so an all-zero freeze is not
+quantum travel.
+
+The game sends nothing for fall damage, and nothing for G-force or engine idle;
+both are derived here.
 """
 from __future__ import annotations
 

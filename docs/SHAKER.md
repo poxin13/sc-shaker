@@ -191,7 +191,7 @@ without a change.
 
 The defaults (22 to 70 Hz, centred on 31), like the starting position of every
 fader, are what felt right on a Dayton BST-1 under one seat; treat them as a
-starting point. Footsteps and Heartbeat start switched off. A shaker's rated
+starting point. Footsteps, Heartbeat, G-force and Engine idle start switched off. A shaker's rated
 range is measured unmounted; what you feel depends on the seat it is bolted
 to, and on how low your amplifier goes.
 
@@ -207,7 +207,7 @@ Recordings are large (expect several hundred MB an hour) and live in `captures\`
 **Delete** beside each one removes it for good, after asking.
 
 `tools/fake_game.py` plays a 27-second scripted session through the real TLS
-connection, with every effect in it once (Footsteps and Heartbeat only if
+connection, with every effect in it once (Footsteps, Heartbeat, G-force and Engine idle only if
 you have switched them on), which is useful for checking the chain end to end. Run it with the app's own Python:
 
 ```powershell
@@ -299,8 +299,21 @@ That recording also showed that hard braking from high speed and the pull of a
 jump point push the ship harder than its thrusters asked, for many frames in a
 row. A collision is now only a spike that is over within three frames.
 
-Being shot at and ground vehicles have not been identified. The game also
-flags boosting, which nothing here uses yet.
+Recordings on 2026-12-04 and 05, in Arena Commander, on foot and in an ANVL
+Asgard turret, identified hits on your ship (event 7, with a strength and a
+direction), the game's own intensity for an explosion (event 8), the turret's
+turn rate (event 11), the VTOL position, and what the on-foot event (12) holds:
+off the ground, zero-g, EVA, velocity, suit thruster push and heart rate. Which
+foot is stepping, and how hard, comes from event 16. G-force and engine idle
+are worked out here from the ship's motion; the game sends nothing for them,
+nor for fall damage. The game also flags boosting, which nothing here uses yet.
+
+Still not recorded: ground vehicles (waiting for the 5.0 changes), grenade
+throws, and being hit while on foot. No real quantum jump has been recorded
+since the Arena Commander spawn fix. A spawn freezes the ship frame with every
+value exactly zero, and the fix treats only a freeze with non-zero values as
+quantum travel. A real jump is covered by tests built by hand, not by a
+recording.
 The "Received from the game" list on the page shows which event
 types your own sessions produce; unnamed ones there are the candidates for new
 effects. To identify one, record a session doing one distinct thing at a time

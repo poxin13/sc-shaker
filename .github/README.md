@@ -28,8 +28,13 @@ What you feel:
 |---|---|
 | Ship guns, one kick per shot | Hand-held weapon recoil |
 | Missile launch | Footsteps (off until you switch it on) |
-| Collisions and hard landings, sized by the hit | Heartbeat (off until you switch it on) |
+| Explosions, sized by the game's own intensity | Heartbeat (off until you switch it on) |
+| Hits taken | Landings, harder the further you fell |
+| Collisions and hard landings, sized by the hit | EVA thrusters |
 | Thrust, speed and maneuvering | |
+| VTOL nozzles tilting | |
+| Turret turning, by how fast you turn | |
+| G-force and engine idle (off until you switch them on) | |
 | Landing gear travelling and locking | |
 | Quantum travel: the drive winding up, the jump, dropping out | |
 | Jump points: the pull at the gate and the tunnel's buffeting | |
@@ -212,7 +217,7 @@ play a 27-second scripted session through the same encrypted connection the
 game uses. It walks, fires a hand-held burst, takes off, raises the gear, fires
 the ship's guns and a missile, flies a jump point, makes a quantum jump and
 crashes, so every effect plays once. Footsteps and Heartbeat start switched
-off; turn them on first to feel those too.
+off, and so do G-force and Engine idle; turn them on first to feel those too.
 
 ```powershell
 & "$env:USERPROFILE\.sc-shaker\venv\Scripts\python.exe" tools\fake_game.py --cert "$env:LOCALAPPDATA\SC Shaker\data\certs\livemotion.crt"
@@ -235,7 +240,7 @@ with"; expect to adjust them for your own shaker and seat.
 - This is a hobby project, not affiliated with or approved by Cloud Imperium
   Games or D-BOX. See the warning at the top of this page.
 - The effect mapping comes from a handful of recordings in light fighters.
-  Being shot at and ground vehicles are not identified yet.
+  Ground vehicles are not identified yet.
 - Day-to-day use, tuning and the full list of limits are in
   [docs/SHAKER.md](../docs/SHAKER.md).
 
