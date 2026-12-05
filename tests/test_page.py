@@ -43,3 +43,26 @@ def test_page_script_parses():
         path.write_text(script, encoding="utf8")
         done = subprocess.run([node, "--check", str(path)], capture_output=True, text=True)
     assert done.returncode == 0, done.stderr
+
+
+def test_merge_keeps_lists_as_lists():
+    node = shutil.which("node")
+    if not node:
+        pytest.skip("node is not installed")
+    src = re.search(r"function merge\(into, from\) \{.*?\n\}\n", PAGE, re.S).group(0)
+    js = src + """
+const first = merge({}, {order: {ship: ["a", "b"]}});
+const one = JSON.stringify(first);
+const second = merge(first, {order: {foot: ["c"]}});
+const two = JSON.stringify(second);
+merge(second, {order: {ship: ["b", "a"]}});
+console.log(JSON.stringify([one, two, JSON.stringify(second), Array.isArray(second.order.ship)]));
+"""
+    done = subprocess.run([node, "-e", js], capture_output=True, text=True)
+    assert done.returncode == 0, done.stderr
+    import json
+    one, two, three, is_list = json.loads(done.stdout)
+    assert json.loads(one) == {"order": {"ship": ["a", "b"]}}
+    assert json.loads(two) == {"order": {"ship": ["a", "b"], "foot": ["c"]}}
+    assert json.loads(three) == {"order": {"ship": ["b", "a"], "foot": ["c"]}}
+    assert is_list is True
