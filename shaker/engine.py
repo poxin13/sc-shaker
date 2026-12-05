@@ -87,7 +87,7 @@ LEVEL_PITCH: dict[str, tuple[float, float]] = {
     "quantum":  (32.0, 0.0),
     "wormhole": (30.0, 8.0),
 }
-HARMONIC_FADE = 1.25    # the shared tone's 2nd harmonic is gone by this x band_high
+HARMONIC_FADE = 0.9     # the shared tone's 2nd harmonic fades out from this x band_high
 QUANTUM_DRIFT_HZ = 0.2  # how slowly the colour of the quantum hum drifts
 
 
@@ -391,10 +391,10 @@ class Engine:
             f = band(self._bed_hz)
             phase = self._bed.phases(f, n, sr)
             fund, second = np.sin(phase), np.sin(2.0 * phase)
-            # Far above the band a harmonic only wastes amplifier power, so it
-            # fades out as it climbs from band_high to HARMONIC_FADE x band_high.
-            fade = (HARMONIC_FADE - 1.0) * hi
-            keep = min(1.0, max(0.0, (HARMONIC_FADE * hi - 2.0 * f) / fade))
+            # Nothing outside the band is ever sent to the shaker (the page
+            # promises it), so the harmonic fades out as it climbs from
+            # HARMONIC_FADE x band_high and is gone by band_high itself.
+            keep = min(1.0, max(0.0, (hi - 2.0 * f) / ((1.0 - HARMONIC_FADE) * hi)))
             for k in LEVELS:
                 level, amp, prev = self._level[k], self._amp[k], self._part[k]
                 if amp == 0.0 and prev == (0.0, 0.0):

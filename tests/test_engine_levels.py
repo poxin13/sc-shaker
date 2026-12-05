@@ -124,16 +124,35 @@ def test_loudness_roughly_unchanged(clock, effect):
     assert 0.7 * OLD_RMS[effect] <= rms <= 1.3 * OLD_RMS[effect]
 
 
-@pytest.mark.parametrize("effects", [(k,) for k in engine.LEVELS] + [engine.LEVELS],
-                         ids=list(engine.LEVELS) + ["all"])
-def test_no_click_on_level_jump(clock, effects):
+@pytest.mark.parametrize("levels", [
+    {"thrust": 1.0},
+    {"thrust": 1.0, "maneuver": 0.8},
+    {"thrust": 0.8},                        # its harmonic just inside the band
+    {"wormhole": 0.8, "maneuver": 0.8},
+], ids=["thrust", "thrust+maneuver", "thrust-0.8", "wormhole+maneuver"])
+def test_nothing_above_the_band(clock, levels):
+    """The page promises that nothing outside the band reaches the shaker."""
+    x = play(clock, levels)
+    power = np.abs(np.fft.rfft(x * np.hanning(len(x)))) ** 2
+    f = np.fft.rfftfreq(len(x), 1.0 / SR)
+    above = power[f > owner_settings()["band_high"] + 1.0].sum()
+    assert above < 0.005 * power.sum()
+
+
+@pytest.mark.parametrize("jumping, steady",
+                         [((k,), ()) for k in engine.LEVELS]
+                         + [(engine.LEVELS, ()), (("thrust",), ("speed",))],
+                         ids=list(engine.LEVELS) + ["all", "thrust-over-speed"])
+def test_no_click_on_level_jump(clock, jumping, steady):
     """Levels jump 0 -> 1 and 1 -> 0 from one block to the next: held on for
-    half a second, then on for a single block."""
+    half a second, then on for a single block. Thrust coming and going over a
+    steady speed hum also moves the pitch of the tone they share."""
     e = engine.Engine(owner_settings(), SR)
     out = []
     for block in range(200):
         level = 1.0 if 50 <= block < 100 or block == 150 else 0.0
-        out.append(run(clock, e, dict.fromkeys(effects, level), N / SR))
+        levels = {**dict.fromkeys(steady, 1.0), **dict.fromkeys(jumping, level)}
+        out.append(run(clock, e, levels, N / SR))
     x = np.concatenate(out)
     assert np.max(np.abs(x)) > 0.05                 # it did play
     assert np.max(np.abs(np.diff(x))) < 0.05
@@ -151,10 +170,15 @@ def test_each_meter_shows_its_own_effect(clock):
 def test_test_button_plays_a_level_effect(clock, effect):
     """Test holds the effect at 0.8 for 1.5 s, as if the game had asked for it.
     (Effects with a hit sound of their own fire that too, so they are left out.)"""
+    def rms(x):
+        return float(np.sqrt(np.mean(x ** 2)))
+
+    held = run(clock, engine.Engine(owner_settings(), SR), {effect: 0.8}, 1.6)
     tested = engine.Engine(owner_settings(), SR)
     tested.test(effect)
-    x = run(clock, tested, {}, 1.4)
-    held = run(clock, engine.Engine(owner_settings(), SR), {effect: 0.8}, 1.4)
-    assert np.sqrt(np.mean(x ** 2)) > 0.05
-    np.testing.assert_allclose(x, held)
-    assert not run(clock, tested, {}, 1.0)[-N:].any()      # over after 1.5 s
+    x = run(clock, tested, {}, 2.2)                     # straight on, one clock
+    playing, after = slice(0, int(1.48 * SR)), slice(int(1.55 * SR), int(1.6 * SR))
+    assert rms(held[playing]) > 0.05
+    np.testing.assert_allclose(x[playing], held[playing])     # at 0.8 ...
+    assert rms(x[after]) < 0.7 * rms(held[after])             # ... for 1.5 s ...
+    assert not x[-N:].any()                                   # ... then the fade
