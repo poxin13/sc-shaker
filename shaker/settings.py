@@ -63,6 +63,8 @@ EFFECTS: dict[str, dict[str, Any]] = {
     "footstep":  {"kind": "hit",   "gain": 0.19, "group": "foot", "label": "Footsteps",
                   "on": False,
                   "hint": "A light tap for each step."},
+    "landing":   {"kind": "hit",   "gain": 0.50, "group": "foot", "label": "Landings",
+                  "hint": "A thump when you land after a jump or a fall, harder the further you fell."},
     "heartbeat": {"kind": "hit",   "gain": 0.22, "group": "foot", "label": "Heartbeat",
                   "on": False,
                   "hint": "Your character's pulse, once it climbs past the threshold. "
@@ -99,6 +101,7 @@ DEFAULTS: dict[str, Any] = {
         "hit": 15.0,         # size of the game's hit-taken vector (2 to 19 seen)
         "bump": 100.0,       # m/s^2 beyond what the thrusters asked for: a collision
         "gforce": 200.0,     # m/s^2 of sustained acceleration: a hard turn reads about 206
+        "landing": 12.0,     # m/s of downward speed on touchdown for a full-strength landing
         "wreck": 40.0,       # m/s lost in one frame for a full-strength impact
     },
 }

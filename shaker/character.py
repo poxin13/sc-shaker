@@ -1,4 +1,4 @@
-"""The on-foot effects: footsteps and the heartbeat."""
+"""The on-foot effects: footsteps, landings and the heartbeat."""
 from __future__ import annotations
 
 from typing import Any
@@ -6,18 +6,31 @@ from typing import Any
 from .engine import Engine
 from .signals import unit
 
+LAND_MIN = 1.5  # m/s of downward speed below which a touchdown is silent
+
+
+def _num(value: Any) -> float | None:
+    try:
+        return float(value)
+    except (TypeError, ValueError):
+        return None
+
 
 class CharacterEffects:
     def __init__(self, engine: Engine, settings: dict[str, Any]) -> None:
         self.engine = engine
         self.s = settings
         self.heart_rate: float | None = None
+        self._air = 0  # the last "off the ground" value seen
 
     def update(self, props: dict[str, Any], now: float, seated: bool) -> None:
         eng = self.engine
 
         if props.get("sc.actor.footstep.count"):
             eng.trigger("footstep", 1.0)
+
+        if "sc.raw.e12.m39" in props:
+            self._landing(props, seated)
 
         rate = props.get("sc.actor.heart_rate")
         if rate is None:
@@ -31,3 +44,19 @@ class CharacterEffects:
                 eng.trigger("heartbeat", 0.7)
             elif bpm >= floor:
                 eng.trigger("heartbeat", 0.4 + 0.6 * unit(bpm - floor, 60.0))
+
+    def _landing(self, props: dict[str, Any], seated: bool) -> None:
+        if seated:
+            self._air = 0
+            return
+        try:
+            air = int(props["sc.raw.e12.m39"])
+        except (TypeError, ValueError):
+            return
+        if self._air == 1 and air == 0:
+            vz = _num(props.get("sc.raw.e12.m9.z"))
+            speed = max(0.0, -vz) if vz is not None else 0.0
+            if speed >= LAND_MIN:
+                ref = float(self.s["reference"]["landing"])
+                self.engine.trigger("landing", 0.25 + 0.75 * unit(speed, ref, dead=LAND_MIN))
+        self._air = air
