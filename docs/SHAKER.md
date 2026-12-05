@@ -119,9 +119,10 @@ python tools/patch_connector.py --restore
 
 ### Updates
 
-The page shows a line with **Update now** when a new version is on GitHub. The
-app checks once a day; **Check for updates daily** in the App block switches
-that off, and **Check now** checks on demand. The update check and the
+The line at the top of the page shows the version and **Check now**, which
+checks on demand, with **Update now** beside them when a new version is on
+GitHub. The app checks once a day; **Check for updates daily** in the App block
+switches that off. The update check and the
 installer talk only to GitHub, the official Python package on NuGet and PyPI.
 There is no telemetry.
 
@@ -240,7 +241,7 @@ so you can flip it while an effect is playing.
 5. **Rough thrust.** The pitch of the tone wanders by up to about 2 Hz with
    thrust. It stays inside the band.
 6. **Incoming hits cut through.** Your own gun kicks play at 30% while a hit
-   taken, an explosion or an impact is ringing.
+   taken, an explosion or an impact is ringing, or while the hit rumble runs.
 7. **Calmer sustained fire.** Full strength for the first 0.3 s of a burst, then
    easing to 40% over the next second, at most about 12 kicks a second. It
    resets after 0.5 s without a shot.
@@ -259,7 +260,10 @@ ones stay depends on the order of the rows in that section and on how strongly
 each is playing. Drag a row up or down, or use its **▲** and **▼** buttons, to
 set the order. Rows higher up win. A hum that is already playing gets a 1.5x
 head start, so two close ones do not trade places all the time. A hum you are
-testing always plays.
+testing always plays. A hum that is switched off takes no place; one that is
+only turned down keeps its place. The hit rumble (switch 1) counts as a hum at
+the place of the **Hits taken** row, so moving that row sets the rumble's
+priority.
 
 ### Updates
 

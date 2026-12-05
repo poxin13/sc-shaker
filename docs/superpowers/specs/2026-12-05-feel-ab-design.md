@@ -89,16 +89,16 @@ cover those).
 
 1. **One switch per idea, on the control page, live (chosen).** Tells the owner
    which change helps; flips mid-flight or mid-replay.
-2. One switch for all eight: simpler, but a mixed result can't be untangled.
+2. One switch for all nine: simpler, but a mixed result can't be untangled.
 3. Two separate builds: can't be compared within the same moment of flight.
 
 ## Design
 
 ### Switches
 
-A settings entry `feel_b`: eight booleans, all false, saved in shaker.json
+A settings entry `feel_b`: nine booleans, all false, saved in shaker.json
 and merged like every other setting (unknown keys ignored, missing keys
-default). The control page gets a box "Try new feel (A/B)" with eight rows:
+default). The control page gets a box "Try new feel (A/B)" with nine rows:
 the name, an A | B control, and one line saying what B does. Changes apply on
 the next audio block or event, like the faders.
 
@@ -112,6 +112,8 @@ the next audio block or event, like the faders.
 2. **Bigger feels deeper** (engine): for `hit_taken`, `explosion` and `impact`
    voices, every pitch is multiplied by `1.15 - 0.30 x strength` before the
    band clamp (weakest about 15% higher than today, strongest about 15% lower).
+   A top-up of a growing explosion or impact is pitched by the new total, not
+   by the difference it adds.
 3. **G-force drops the tone** (engine): G-force's pull on the shared tone's
    pitch counts three times as strongly, and its target falls with G:
    `32 Hz - 12 Hz x level` (written around the 40 Hz nominal centre, so the
@@ -120,11 +122,13 @@ the next audio block or event, like the faders.
    7 Hz swell.
 5. **Rough thrust** (engine): the shared tone's pitch gets a random offset that
    moves to a new random target every 1/8 s and glides there, with depth
-   `±2 Hz x thrust level`; the band clamp still applies. It is one oscillator,
-   so it cannot beat.
+   `±2 Hz x thrust level`, counted only while thrust is heard (nothing while
+   it is switched off or stepped aside by switch 8); the band clamp still
+   applies. It is one oscillator, so it cannot beat.
 6. **Incoming hits cut through** (engine): while a `hit_taken`, `explosion` or
    `impact` voice is sounding, and for 0.15 s after its trigger, new
-   `shipgun` and `weapon` kicks play at 30% strength.
+   `shipgun` and `weapon` kicks play at 30% strength. A hit rumble (switch 1)
+   that can be heard counts too, since only its first hit thuds.
 7. **Calmer sustained fire** (telemetry): kick strength is full for the first
    0.3 s of a burst, then eases to 40% over the next second, and recovers after
    0.5 s without a shot; kicks are at least 0.08 s apart (at most about 12 a
@@ -138,7 +142,8 @@ the next audio block or event, like the faders.
    top scores keep playing; the others glide out over about 0.4 s and glide
    back the same way when there is room. The hit rumble counts as a hum, at
    the Hits taken row's place. `level` is how hard the game drives the
-   effect, not the fader, so turning a fader down doesn't change priority.
+   effect, not the fader, so turning a fader down doesn't change priority;
+   a hum that is switched off (for the rumble: Hits taken) takes no place.
 
 9. **Steady ducking** (engine + one telemetry rule): how far a thud pushes
    the hums depends on what it is:
@@ -227,8 +232,9 @@ daily-check switch stays in the App section.
 
 The test build installs into the owner's normal SC Shaker with the installer's
 `-Source` option and starts from the usual shortcut. Its version is `0.3.0.1`
-(the installer accepts it; the update check treats it as unknown, so it offers
-nothing while testing). Going back is a normal reinstall of 0.3.0. The best
+(the installer accepts it; the update check reads four-part versions, so it
+counts as newer than 0.3.0 and older than 0.3.1, and nothing is offered while
+0.3.0 is the latest release). Going back is a normal reinstall of 0.3.0. The best
 desk test is the control page's **Replay** of the 7.5-minute Hornet session,
 flipping switches around 3:20, the busiest stretch.
 
