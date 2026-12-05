@@ -14,7 +14,8 @@ from typing import Any
 
 # The effects, in the order the UI shows them. `kind` decides how the engine
 # renders it: "hit" effects are one-shot thumps, "level" effects are continuous.
-# `group` is the heading it sits under: "ship" (in a ship) or "foot" (on foot).
+# `group` is the heading it sits under: "ship" (in a ship) or "foot" (on foot);
+# `panel` is the column it sits in on the Effects tab.
 # An effect starts switched on unless it says `"on": False`.
 EFFECTS: dict[str, dict[str, Any]] = {
     "shipgun": {"kind": "hit", "gain": 0.35, "group": "ship", "panel": "weapons",
@@ -138,8 +139,7 @@ DEFAULTS: dict[str, Any] = {
     "steady_maneuver": True, # a plain tone for turning, without the flutter
     "rough_thrust": True,    # thrust gets an engine-like roughness
     "cut_through": False,    # your own gun kicks step back while you are being hit
-    "hum_cap": 0,            # most continuous effects per section; 0 is no limit
-                             # (a hum under test always plays)
+    "hum_cap": 0,            # most continuous effects per section; 0 is no limit (a hum under test always plays)
     "order": copy.deepcopy(DEFAULT_ORDER),
     "effects": {k: {"gain": v["gain"], "on": v.get("on", True)} for k, v in EFFECTS.items()},
     # What counts as "full strength" for each telemetry signal. These are
@@ -188,13 +188,13 @@ class Settings:
         except (OSError, json.JSONDecodeError):
             return
         if isinstance(stored, dict):
-            if "feel_b" in stored:  # a test build's file: its options start from the defaults
-                stored = {k: v for k, v in stored.items()
-                          if k not in OPTIONS and k not in ("hum_cap", "feel_b")}
             self.update(stored, save=False)
 
     def update(self, patch: dict[str, Any], save: bool = True) -> None:
         """Merge a partial dict, ignoring unknown keys and clamping values."""
+        if "feel_b" in patch:  # a test build's file: its options keep their current values
+            patch = {k: v for k, v in patch.items()
+                     if k not in OPTIONS and k not in ("hum_cap", "feel_b")}
         with self._lock:
             d = self.data
             if "device" in patch:

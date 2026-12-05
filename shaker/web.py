@@ -172,7 +172,7 @@ def make_handler(app: App, loopback_only: bool):
                 running = app.setup_job.state()["running"]
                 return self._json({"ok": False, "error": "it is already waiting for the "
                                    "Windows prompt" if running else "this app is not "
-                                   "listening for the game (see the checklist)"})
+                                   "listening for the game (see Setup checks on the App tab)"})
             if path == "/api/update/check":
                 app.updates.check_now()
                 return self._json(app.update_info())

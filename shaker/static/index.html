@@ -771,11 +771,14 @@ $("#opts-flight").prepend(hinted("hum_cap", "Keep at most",
 const bpmIn = el("input", { type: "number", id: "heartbeat-bpm", className: "num", min: 0, max: 200, step: 1 });
 bpmIn.setAttribute("aria-label", "Starts at, beats per minute");
 let bpmHeld = 0;
-bpmIn.addEventListener("input", () => {
+bpmIn.addEventListener("input", () => { bpmHeld = Date.now(); });
+bpmIn.addEventListener("change", () => {   // on blur or Enter, not on each keystroke
   const v = bpmIn.valueAsNumber;
-  if (!Number.isFinite(v)) return;          // half typed or cleared: wait for a number
+  if (!Number.isFinite(v)) return;          // cleared: wait for a number
+  const bpm = Math.min(200, Math.max(0, Math.round(v)));
   bpmHeld = Date.now();
-  change({ heartbeat_min_bpm: Math.min(200, Math.max(0, Math.round(v))) });
+  bpmIn.value = String(bpm);
+  change({ heartbeat_min_bpm: bpm });
 });
 options.push({
   sync(s) {
@@ -1589,9 +1592,9 @@ $("#import-file").onchange = async (ev) => {
   try {
     const r = await post("/api/settings", data);
     if (!r.ok) throw new Error(r.status);
-    note.textContent = "Settings imported";
+    note.textContent = "Settings loaded";
   } catch (e) {
-    note.textContent = "Could not import: the app did not accept the file.";
+    note.textContent = "Could not load: the app did not accept the file.";
   }
 };
 // ---------- Report a bug ----------

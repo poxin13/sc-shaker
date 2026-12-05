@@ -232,7 +232,7 @@ class Engine:
         self._duck_env = 0.0
         self._duck = 1.0
         self._duck_hold_until = 0.0
-        self._gun_env = 0.0             # steady_ducking: your own guns' dip, apart
+        self._gun_env = 0.0             # your own guns' dip, apart
         self._gun_hold_until = 0.0
         self._burst_until = 0.0                   # a voice made before this is in a burst
         self._last_thud_at = -1e9

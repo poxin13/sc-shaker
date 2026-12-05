@@ -92,7 +92,7 @@ resets the connector: it re-creates D-BOX's Star Citizen folder and removes SC
 Shaker's settings there. Afterwards press **Set up connector** again. It can
 also remove the D-BOX library from that folder, possibly only at the next
 Windows restart; the game then never connects, and the setup checks say "The
-game's copy of D-BOX's connector is missing" (they notice it since 0.4.0). The same button puts it back.
+game's copy of D-BOX's connector is missing" (SC Shaker 0.4.0 and later notice this). The same button puts it back.
 
 What the connector setup changes, for the curious (this follows upstream's
 `docs/MANUAL.md`). It needs D-BOX HaptiSync Center to be installed, since
@@ -246,7 +246,7 @@ four tabs; the last one you used is remembered.
   Landing gear, Seats and flight mode), with the **Mix** sliders under it.
   *On foot and EVA* (Your weapons, Footsteps, Jump landings, Suit thrusters,
   Heartbeat). Each row has a slider, **On/Off** and **Test**; point at the
-  effect's name to see what you will feel. On a 1920 x 1080 screen it fits
+  effect's name to see what you will feel. On a 1920 x 1080 screen at 100% display scaling it fits
   without scrolling.
 - **Shaker setup**: **Sound card** (the output, **Send to** both channels, left
   or right, and **Look for sound cards again**) and **Tune to your seat** (see
@@ -267,7 +267,7 @@ These sit next to the slider they change. They were tested as an A/B box in the
   explosions and collisions are pitched by strength, about 15% higher for the
   weakest and 15% lower for the strongest.
 - **Incoming hits cut through** (Weapons and hits, off). Your own gun kicks play
-  at 30% while a hit taken, an explosion or a collision is ringing.
+  at 30% while an incoming hit, an explosion or a collision is ringing.
 - **Drops the tone** (G-force, on). Pulling G slides the shared tone down
   towards the bottom of the band. There is little room when the bottom of the
   band is close to the centre.

@@ -140,3 +140,12 @@ def test_meta_has_panels_and_the_feel_endpoint_is_gone(tmp_path, monkeypatch):
     assert meta and all(item["panel"] in ("weapons", "flight", "systems", "foot") for item in meta)
     assert not hasattr(app, "feel_meta")
     assert _get(app, "/api/feel") == 404
+
+
+def test_update_with_a_test_build_patch_keeps_options(tmp_path):
+    s = Settings(tmp_path / "shaker.json")
+    s.update({"feel_b": {"size_pitch": False}, "hum_cap": 3, "size_pitch": False,
+              "cut_through": True, "effects": {"gforce": {"gain": 0.7}}})
+    d = s.data
+    assert d["hum_cap"] == 0 and d["size_pitch"] is True and d["cut_through"] is False
+    assert d["effects"]["gforce"]["gain"] == 0.7 and "feel_b" not in d
