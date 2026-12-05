@@ -106,15 +106,6 @@ mapping.EVENT_NAMES.update({5: "ship_gun_shot", 6: "missile_launch",
 SHOT_GAP = 0.020         # s; shortest time between two weapon kicks (an
                          # Arrow's fast guns fire every 28 ms)
 
-# Switch calm_fire: sustained fire settles instead of hammering. A shot more
-# than CALM_RESET after the last one played starts a burst; shots are at least
-# CALM_GAP apart; the kick holds full strength for CALM_FULL of the burst, then
-# eases over CALM_EASE s down to CALM_FLOOR of full.
-CALM_FULL = 0.3
-CALM_EASE = 1.0
-CALM_FLOOR = 0.4
-CALM_RESET = 0.5
-CALM_GAP = 0.08
 LOG_EVERY = 60.0         # s; an event that keeps failing is logged once a minute
 
 log = logging.getLogger("shaker")
@@ -136,7 +127,6 @@ class TelemetrySink:
 
         self._recoil = 0.0
         self._last_shot = 0.0
-        self._burst_start = 0.0        # when the current burst of shots began
         self._log_after = 0.0          # no failure is logged again before this
 
     @property
@@ -185,11 +175,8 @@ class TelemetrySink:
 
         # Ship guns post one event per shot per gun. Guns firing together land
         # within a few milliseconds of each other and count as one kick.
-        calm = self._calm()
-        gap = CALM_GAP if calm else SHOT_GAP
-        if props.get("sc.weapon.ship_shot.count") and now - self._last_shot > gap:
-            eng.trigger("shipgun" if seated else "weapon",
-                        0.75 * self._calm_scale(now) if calm else 0.75)
+        if props.get("sc.weapon.ship_shot.count") and now - self._last_shot > SHOT_GAP:
+            eng.trigger("shipgun" if seated else "weapon", 0.75)
             self._last_shot = now
         if props.get("sc.weapon.missile.count"):
             eng.trigger("missile", 1.0)
@@ -203,27 +190,13 @@ class TelemetrySink:
             full = ref["recoil"]
             flagged = bool(props.get("sc.weapon.shot_fired"))
             jumped = recoil > self._recoil * 1.25 + 0.15 * full
-            if not seated and (flagged or jumped) and now - self._last_shot > gap:
+            if not seated and (flagged or jumped) and now - self._last_shot > SHOT_GAP:
                 strength = max(0.35, unit(recoil, full))
-                eng.trigger("weapon", strength * self._calm_scale(now) if calm else strength)
+                eng.trigger("weapon", strength)
                 self._last_shot = now
             self._recoil = recoil
 
         self.character.update(props, now, seated)
-
-    def _calm(self) -> bool:
-        fb = self.s.get("feel_b")
-        return bool(fb.get("calm_fire")) if isinstance(fb, dict) else False
-
-    def _calm_scale(self, now: float) -> float:
-        """Strength multiplier for a shot about to play (switch calm_fire).
-        A shot long after the last played one starts a new burst."""
-        if now - self._last_shot > CALM_RESET:
-            self._burst_start = now
-        t = now - self._burst_start
-        if t <= CALM_FULL:
-            return 1.0
-        return max(CALM_FLOOR, 1.0 - (1.0 - CALM_FLOOR) * (t - CALM_FULL) / CALM_EASE)
 
     def status(self) -> dict[str, Any]:
         now = time.monotonic()

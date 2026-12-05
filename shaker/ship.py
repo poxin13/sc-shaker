@@ -30,8 +30,6 @@ GEAR_TICK = 0.11         # s between motor ticks while the gear travels
 GEAR_MAX = 12.0          # s; no gear takes longer than this
 VTOL_MAX = 12.0          # s; no VTOL swing takes longer than this
 GFORCE_TAU = 0.3         # s; how slowly the G-force rumble follows the acceleration
-RUMBLE_PER_HIT = 0.25    # s of rumble each hit adds, times its strength (switch hit_rumble)
-RUMBLE_MAX = 1.5         # s; the most a burst of hits can bank
 VTOL_STILL = 0.25        # s; a value that has not moved this long is parked
 
 # The game's jump point shakes, and how much of each to play. The approach and
@@ -50,7 +48,6 @@ class ShipEffects:
         self._boom = 0.0               # strength already played for this explosion
         self._boom_pending = 0.0       # an event 8 a collision spike took in
         self._last_hit = -1e9
-        self._rumble_end = -1e9        # the hit rumble plays until then
         self._over = 0                 # frames in a row pushed past the thrust
         self._spike = 0.0              # the strongest of them
         self._spike_at = 0.0
@@ -90,9 +87,6 @@ class ShipEffects:
                 self._gear_moving = False
                 self._over = self._qt_same = 0
                 self._g = 0.0
-                if self._rumble_end > now - 0.1:
-                    self._rumble_end = now
-                    eng.set_level("rumble", 0.0)
                 self._qt, self._qt_frame = False, None
             self._last_frame = now
         elif self._over and now - self._spike_at > SPIKE_WAIT:
@@ -100,13 +94,9 @@ class ShipEffects:
             # ends the flight still gets its thump.
             if self._over <= SPIKE_FRAMES and self._sudden:
                 self.jolted(now)
-                fb = self.s.get("feel_b")
-                if isinstance(fb, dict) and fb.get("steady_ducking"):
-                    # Switch steady_ducking: a crash that ends the flight
-                    # leaves nothing to hum.
-                    for k in hums("ship"):
-                        eng.set_level(k, 0.0)
-                    self._rumble_end = -1e9
+                # A crash that ends the flight leaves nothing to hum.
+                for k in hums("ship"):
+                    eng.set_level(k, 0.0)
             self._release_boom(now)
             self._over = 0
 
@@ -283,27 +273,11 @@ class ShipEffects:
             else:
                 self.exploded(strength, now)
 
-        fb = self.s.get("feel_b")
-        rumble = bool(fb.get("hit_rumble")) if isinstance(fb, dict) else False
-        if props.get("sc.hit_taken.count") and rumble:
-            # Switch hit_rumble: the first hit thuds, the ones that follow
-            # while it runs bank rumble time instead of thudding again.
-            size = mag(props, "sc.raw.e7.m38")
-            st = 1.0 if size is None else max(0.25, unit(size, ref["hit_taken"]))
-            if now >= self._rumble_end:
-                if now - self._last_hit >= HIT_GAP:
-                    self._last_hit = now
-                    eng.trigger("hit_taken", st)
-                self._rumble_end = now
-            self._rumble_end = min(max(self._rumble_end, now) + RUMBLE_PER_HIT * st,
-                                   now + RUMBLE_MAX)
-        elif props.get("sc.hit_taken.count") and now - self._last_hit >= HIT_GAP:
+        if props.get("sc.hit_taken.count") and now - self._last_hit >= HIT_GAP:
             self._last_hit = now
             size = mag(props, "sc.raw.e7.m38")
             eng.trigger("hit_taken", 1.0 if size is None
                         else max(0.25, unit(size, ref["hit_taken"])))
-        if rumble and self._rumble_end > now - 0.1:
-            eng.set_level("rumble", max(0.0, self._rumble_end - now) / RUMBLE_MAX)
 
         if props.get("sc.vehicle.transition.count"):
             eng.trigger("ship", 1.0)
