@@ -59,6 +59,19 @@ class _Recorder(scserver.Recorder):
             self._fh = None
 
 
+class _Service(scserver.LiveMotionService):
+    """The upstream service, noting when the game last opened its stream (it
+    does that each time it sets up D-BOX), for the checklist."""
+
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
+        super().__init__(*args, **kwargs)
+        self.last_open: float | None = None       # epoch seconds
+
+    def LiveMotionStream(self, request_iterator, context):
+        self.last_open = time.time()
+        yield from super().LiveMotionStream(request_iterator, context)
+
+
 class App:
     def __init__(self, root: pathlib.Path | None = None) -> None:
         self.root = root or data_dir()
@@ -67,7 +80,7 @@ class App:
         self.build = 1                 # goes up on every reload; the page watches it
         self._reload_lock = threading.Lock()
         # The sink stands in for upstream's UDP aggregator: same update() call.
-        self.service = scserver.LiveMotionService(_Recorder(None), agg=self.sink)
+        self.service = _Service(_Recorder(None), agg=self.sink)
         self._grpc: grpc.Server | None = None
         self.game_port: int | None = None
         self.game_error: str | None = None
@@ -153,8 +166,11 @@ class App:
             if not bound:
                 raise RuntimeError("bind failed")
         except Exception as e:
-            self.game_error = (f"Port {port} is not available ({e}). Close whatever "
-                               f"else is using it, or pick another with --port.")
+            log.error("could not listen on %s: %s", addr, e)
+            self.game_error = (f"Another program is using port {port}, the one the game "
+                               f"connects to. Most often it is a second copy of SC "
+                               f"Shaker. Close it, then quit SC Shaker from its tray "
+                               f"icon and start it again.")
             return False
         server.start()
         self._grpc, self.game_port, self.game_error = server, port, None
@@ -173,20 +189,17 @@ class App:
     def checks(self) -> dict[str, Any]:
         """The setup checklist, plus the state of the connector setup job."""
         connector = connector_mod.status(
-            self.game_port or 0, self.root / "certs" / "livemotion.crt",
-            self._livemotion)
+            self.game_port, self.root / "certs" / "livemotion.crt", self._livemotion)
         watch = self.game_watch.snapshot()
         channels = watch["channels"]
         channel = next((c for c in channels if c.name == watch["last_dbox_channel"]),
                        channels[0] if channels else None)
-        last_event = None
-        if self.sink.last_event:
-            last_event = time.time() - (time.monotonic() - self.sink.last_event)
         items = checks_mod.evaluate(checks_mod.CheckInputs(
             connector=connector, port=self.game_port, port_error=self.game_error,
             audio=self.audio.status(), connected=self.service._clients > 0,
             game_running=watch["running"], app_started=self.started_wall,
-            last_dbox=watch["last_dbox"], last_event=last_event, channel=channel))
+            last_dbox=watch["last_dbox"], last_connect=self.service.last_open,
+            channel=channel))
         return {"checks": items, "ok": all(c["state"] != "fail" for c in items),
                 "setup": self.setup_job.state(), "update": self.update_info(),
                 "startup": startup_mod.is_enabled()}

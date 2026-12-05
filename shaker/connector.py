@@ -14,6 +14,7 @@ import ctypes
 import importlib.util
 import io
 import json
+import logging
 import sys
 import threading
 import xml.etree.ElementTree as ET
@@ -34,6 +35,11 @@ _CERT = "livemotion.crt"
 ERROR_CANCELLED = 1223
 TIMEOUT_S = 120
 CANCEL_MESSAGE = "Windows did not allow it. Press Set up connector again and choose Yes."
+SETUP_DONE = "Connector set up. Start (or restart) Star Citizen."
+WAITING_MESSAGE = ("Waiting for you to accept the Windows prompt. If nothing appears, "
+                   "look for a flashing shield on the taskbar and click it.")
+
+log = logging.getLogger("shaker.connector")
 
 
 @dataclass
@@ -84,8 +90,9 @@ def _folder_status(folder: Path, cert_bytes: bytes | None) -> FolderStatus:
     return FolderStatus(folder.name, folder.is_dir(), host, port, cn, matches)
 
 
-def status(port: int, cert: Path, livemotion: Path = LIVEMOTION) -> ConnectorStatus:
-    """Read the connector files now; nothing is cached."""
+def status(port: int | None, cert: Path, livemotion: Path = LIVEMOTION) -> ConnectorStatus:
+    """Read the connector files now; nothing is cached. Without a port (the
+    app could not open one) the connector cannot point here."""
     dll = livemotion / "LiveMotionConnector" / _DLL
     installed = dll.is_file()
     genuine = None
@@ -100,7 +107,8 @@ def status(port: int, cert: Path, livemotion: Path = LIVEMOTION) -> ConnectorSta
         cert_bytes = None
     folders = [_folder_status(livemotion / n, cert_bytes) for n in FOLDERS]
     return ConnectorStatus(installed, genuine, folders,
-                           installed and all(f.ok(port) for f in folders))
+                           installed and port is not None
+                           and all(f.ok(port) for f in folders))
 
 
 def _run(fn, *args) -> tuple[bool, str]:
@@ -181,7 +189,8 @@ def run_restore(cert_dir: Path | None = None,
 
 
 def main(argv: list[str] | None = None) -> int:
-    """The elevated helper: do the work, write {"ok", "message"} to --result."""
+    """The elevated helper: do the work, write {"ok", "message", "output"} to
+    --result. `message` is for people; `output` is upstream's own report."""
     ap = argparse.ArgumentParser(prog="python -m shaker.connector")
     ap.add_argument("action", choices=("apply", "restore"))
     ap.add_argument("--port", type=int)
@@ -199,8 +208,12 @@ def main(argv: list[str] | None = None) -> int:
             ok, msg = run_restore(args.cert_dir, args.livemotion)
     except Exception as e:                    # always leave a result behind
         ok, msg = False, f"{type(e).__name__}: {e}"
+    output = msg
+    if ok and args.action == "apply":
+        msg = SETUP_DONE
     args.result.parent.mkdir(parents=True, exist_ok=True)
-    args.result.write_text(json.dumps({"ok": ok, "message": msg}), encoding="utf8")
+    args.result.write_text(json.dumps({"ok": ok, "message": msg, "output": output}),
+                           encoding="utf8")
     return 0 if ok else 1
 
 
@@ -222,6 +235,15 @@ class _SHELLEXECUTEINFOW(ctypes.Structure):
 _SEE_MASK_NOCLOSEPROCESS = 0x40
 
 
+def _shell32():
+    """shell32 with its own copy of the last error, read right after the call
+    (ctypes.windll's GetLastError can be overwritten by then)."""
+    shell32 = ctypes.WinDLL("shell32", use_last_error=True)
+    shell32.ShellExecuteExW.argtypes = [ctypes.POINTER(_SHELLEXECUTEINFOW)]
+    shell32.ShellExecuteExW.restype = wintypes.BOOL
+    return shell32
+
+
 def _shell_execute_runas(exe: str, params: str, directory: str) -> int:
     """Start `exe` elevated (one UAC prompt). Returns the process handle;
     raises OSError (winerror 1223 when the user says No)."""
@@ -231,8 +253,8 @@ def _shell_execute_runas(exe: str, params: str, directory: str) -> int:
     info.lpVerb, info.lpFile = "runas", exe
     info.lpParameters, info.lpDirectory = params, directory
     info.nShow = 0
-    if not ctypes.windll.shell32.ShellExecuteExW(ctypes.byref(info)):
-        raise ctypes.WinError()
+    if not _shell32().ShellExecuteExW(ctypes.byref(info)):
+        raise ctypes.WinError(ctypes.get_last_error())
     return info.hProcess or 0
 
 
@@ -271,7 +293,7 @@ class SetupJob:
             if self._running:
                 return
             self._running, self._ok = True, None
-            self._message = "Waiting for the Windows prompt..."
+            self._message = WAITING_MESSAGE
         threading.Thread(target=self._run, args=(port, cert_dir, result),
                          name="shaker-connector-setup", daemon=True).start()
 
@@ -294,10 +316,14 @@ class SetupJob:
                 return self._finish(False, "The setup took too long and was given up.")
             try:
                 data = json.loads(result.read_text(encoding="utf8"))
-                return self._finish(bool(data.get("ok")), str(data.get("message", "")))
+                ok, message = bool(data.get("ok")), str(data.get("message", ""))
+                output = data.get("output")
             except (OSError, ValueError, AttributeError):
                 return self._finish(False, "The setup stopped without a result. "
                                            "Press Set up connector to try again.")
+            log.info("connector setup %s:\n%s", "done" if ok else "failed",
+                     output or message)
+            return self._finish(ok, message)
         except Exception as e:                # never leave it at running
             self._finish(False, f"Setup failed: {e}")
 

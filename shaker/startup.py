@@ -35,12 +35,15 @@ def startup_folder() -> Path:
     return base / "Microsoft" / "Windows" / "Start Menu" / "Programs" / "Startup"
 
 
-def launch_target(code_root: Path, home: Path) -> tuple[Path, str, Path]:
-    """What the shortcut runs: program, arguments, working folder. The private
-    Python gets -E -s, as the installer's shortcuts do."""
+def launch_target(code_root: Path, home: Path) -> tuple[Path, str, Path, Path]:
+    """What the shortcut runs: program, arguments, working folder, and its
+    icon. The private Python gets -E -s, and the icon is the install folder's
+    own (it outlives version folders), as with the installer's shortcuts."""
     if install_kind(code_root) == "installer":
-        return home / "python" / "pythonw.exe", f'-E -s "{home / "launch.pyw"}"', home
-    return code_root / "run-shaker.bat", "", code_root
+        return (home / "python" / "pythonw.exe", f'-E -s "{home / "launch.pyw"}"', home,
+                home / "shaker.ico")
+    return (code_root / "run-shaker.bat", "", code_root,
+            code_root / "shaker" / "static" / "shaker.ico")
 
 
 def is_enabled(folder: Path | None = None) -> bool:
@@ -52,12 +55,12 @@ def set_enabled(on: bool, folder: Path | None = None) -> None:
     if not on:
         link.unlink(missing_ok=True)
         return
-    target, args, workdir = launch_target(CODE_ROOT, install_home())
+    target, args, workdir, icon = launch_target(CODE_ROOT, install_home())
     link.parent.mkdir(parents=True, exist_ok=True)
     env = {**os.environ,
            "SHAKER_LNK": str(link), "SHAKER_TARGET": str(target),
            "SHAKER_ARGS": args, "SHAKER_WORKDIR": str(workdir),
-           "SHAKER_ICON": str(CODE_ROOT / "shaker" / "static" / "shaker.ico")}
+           "SHAKER_ICON": str(icon)}
     subprocess.run(
         ["powershell", "-NoProfile", "-NonInteractive", "-Command", _MAKE_LINK],
         env=env, check=True, capture_output=True, timeout=30,

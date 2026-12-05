@@ -37,13 +37,14 @@ def installer_layout(root: Path) -> tuple[Path, Path]:
 
 def test_launch_target(tmp_path):
     home, code = installer_layout(tmp_path)
-    exe, args, workdir = startup.launch_target(code, home)
+    exe, args, workdir, icon = startup.launch_target(code, home)
     assert exe == home / "python" / "pythonw.exe"
     assert args == f'-E -s "{home / "launch.pyw"}"' and " " in args and "Ü" in args
     assert workdir == home
+    assert icon == home / "shaker.ico"           # outlives the version folders
     git = tmp_path / "clone"
-    exe, args, workdir = startup.launch_target(git, tmp_path / "home")
-    assert (exe, args, workdir) == (git / "run-shaker.bat", "", git)
+    assert startup.launch_target(git, tmp_path / "home") == (
+        git / "run-shaker.bat", "", git, git / "shaker" / "static" / "shaker.ico")
 
 
 def test_startup_round_trip(tmp_path):
@@ -67,7 +68,7 @@ def test_shortcut_with_apostrophe_in_the_path(tmp_path, monkeypatch):
     assert Path(link["target"]) == home / "python" / "pythonw.exe"
     assert link["args"] == f'-E -s "{home / "launch.pyw"}"'
     assert Path(link["workdir"]) == home
-    assert link["icon"].startswith(str(code / "shaker" / "static" / "shaker.ico"))
+    assert link["icon"] == f"{home / 'shaker.ico'},0"
     assert link["style"] == "7"                        # minimised
 
 

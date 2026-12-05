@@ -92,7 +92,7 @@ def collect_facts(app) -> dict[str, Any]:
     """Everything the report says, read from the app now."""
     state = app.state()
     watch = app.game_watch.snapshot()
-    conn = connector_mod.status(app.game_port or 0, app.root / "certs" / "livemotion.crt",
+    conn = connector_mod.status(app.game_port, app.root / "certs" / "livemotion.crt",
                                 app._livemotion)
     log = _read_log(app.root)
     return {
@@ -102,7 +102,7 @@ def collect_facts(app) -> dict[str, Any]:
         "python": platform.python_version(),
         "checks": app.checks()["checks"],
         "connector": {"installed": conn.installed, "dll_genuine": conn.dll_genuine,
-                      "points_here": conn.points_here,
+                      "points_here": conn.points_here if app.game_port else None,
                       "folders": [vars(f) for f in conn.folders]},
         "connections": parse_connections(log),
         "seen": state["seen"],

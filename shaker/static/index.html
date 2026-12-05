@@ -850,33 +850,51 @@ const DBOX_DOWNLOAD_URL = "https://www.d-box.com/hubfs/Software-Downloads/HSC_Re
 const FIXES = {
   open_dbox: { label: "Download D-BOX HaptiSync Center 1.4.0", run: () =>
     window.open(DBOX_DOWNLOAD_URL, "_blank", "noopener") },
-  setup_connector: { label: "Set up connector", run: () => post("/api/connector/setup").then(pollChecks) },
+  setup_connector: { label: "Set up connector", run: setupConnector },
   choose_device: { label: "Choose a sound card", run: () =>
     $("#device").scrollIntoView({ behavior: "smooth", block: "center" }) },
 };
+let setupError = "";                      // why the last Set up connector press did not start
+async function setupConnector() {
+  setupError = "";
+  try {
+    const r = await post("/api/connector/setup");
+    const body = await r.json();
+    if (!r.ok || !body.ok) setupError = "Could not start the setup: " + (body.error || r.status) + ".";
+  } catch (e) {
+    setupError = "Could not reach SC Shaker. Check that it is still running, then try again.";
+  }
+  pollChecks();
+}
+// A different D-BOX connector version is worth saying, but it does not stop
+// "Setup looks good.".
+const NOT_BLOCKING = ["dll"];
 function paintChecks(data) {
   const waiting = data.setup && data.setup.running;
   const message = data.setup && !data.setup.running && data.setup.message;
   const kids = [];
-  const allOk = data.checks.every((c) => c.state === "ok");
+  const allOk = data.checks.every((c) => c.state === "ok" || NOT_BLOCKING.includes(c.id));
   if (allOk) {
-    kids.push(el("p", { className: "good" }, "Setup looks good."));
-  } else {
-    for (const c of data.checks) {
-      if (c.state === "ok") continue;
-      const item = el("div", { className: "check " + c.state },
-        el("div", {}, el("b", {}, c.title), el("p", {}, c.detail)));
-      const fix = FIXES[c.fix];
-      if (fix) {
-        const busy = c.fix === "setup_connector" && waiting;
-        const btn = el("button", { disabled: busy }, fix.label);
-        btn.onclick = fix.run;
-        item.append(btn);
-      }
-      kids.push(item);
-    }
+    const game = data.checks.find((c) => c.id === "game" && c.state === "ok");
+    kids.push(el("p", { className: "good" }, "Setup looks good." + (game ? " " + game.detail : "")));
   }
-  if (waiting) kids.push(el("p", { className: "note-line" }, "Waiting for you to accept the Windows prompt…"));
+  for (const c of data.checks) {
+    if (c.state === "ok") continue;
+    const item = el("div", { className: "check " + c.state },
+      el("div", {}, el("b", {}, c.title), el("p", {}, c.detail)));
+    const fix = FIXES[c.fix];
+    if (fix) {
+      const busy = c.fix === "setup_connector" && waiting;
+      const btn = el("button", { disabled: busy }, fix.label);
+      btn.onclick = fix.run;
+      item.append(btn);
+    }
+    kids.push(item);
+  }
+  if (waiting) {
+    kids.push(el("p", { className: "note-line" }, "Waiting for you to accept the Windows prompt… "
+      + "If nothing appears, look for a flashing shield on the taskbar and click it."));
+  } else if (setupError) kids.push(el("p", { className: "note-line" }, setupError));
   else if (message) kids.push(el("p", { className: "note-line" }, message));
   $("#check-items").replaceChildren(...kids);
   paintUpdate(data.update);

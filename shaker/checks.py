@@ -13,6 +13,10 @@ from dataclasses import dataclass
 from .connector import ConnectorStatus
 from .gamecheck import Channel
 
+# The game opens its stream and logs its D-BOX setup within a moment of each
+# other; a connection this close before the logged setup still counts.
+CONNECT_SLACK_S = 10.0
+
 
 @dataclass
 class CheckInputs:
@@ -23,8 +27,8 @@ class CheckInputs:
     connected: bool
     game_running: bool
     app_started: float              # epoch seconds, as are the next two
-    last_dbox: float | None
-    last_event: float | None
+    last_dbox: float | None         # the game's last D-BOX setup, from Game.log
+    last_connect: float | None      # when the game last opened its stream here
     channel: Channel | None
 
 
@@ -45,6 +49,10 @@ def _connector(i: CheckInputs) -> dict:
     if not i.connector.installed:
         return _item("connector", "fail", "Star Citizen is not pointed at this app yet",
                      "Install D-BOX HaptiSync Center first, then this can be set up.")
+    if i.port is None:
+        return _item("connector", "warn", "The connector cannot be checked yet",
+                     "This app is not listening for the game (see below), so there "
+                     "is nothing to point the game at yet.")
     if i.connector.points_here:
         return _item("connector", "ok", "Star Citizen is pointed at this app",
                      "The game will send its motion data here.")
@@ -54,13 +62,13 @@ def _connector(i: CheckInputs) -> dict:
 
 
 def _dll(i: CheckInputs) -> dict:
-    title = "D-BOX's program file is the original"
+    """Only ever a warning: the page still says "Setup looks good." with it."""
     if i.connector.dll_genuine is False:
-        return _item("dll", "warn", "D-BOX's program file has been changed",
-                     "It is not the file D-BOX ships. This may be fine if you changed "
-                     "it on purpose; if the game never connects, reinstall D-BOX "
-                     "HaptiSync Center.")
-    return _item("dll", "ok", title, "Nothing unusual found.")
+        return _item("dll", "warn", "D-BOX's connector is a different version",
+                     "A different version of D-BOX's connector than the one SC Shaker "
+                     "was tested with (HaptiSync Center 1.4.0). It may still work.")
+    return _item("dll", "ok", "D-BOX's connector is the tested version",
+                 "The one from HaptiSync Center 1.4.0.")
 
 
 def _port(i: CheckInputs) -> dict:
@@ -88,11 +96,10 @@ def _sound(i: CheckInputs) -> dict:
 
 def _game(i: CheckInputs) -> dict:
     if i.connected:
-        where = ""
+        detail = "Connected."
         if i.channel is not None:
-            where = f" ({i.channel.name}, {i.channel.branch or 'unknown version'})"
-        return _item("game", "ok", "Star Citizen is connected",
-                     f"The game is sending motion data{where}.")
+            detail = f"Connected: {i.channel.name}, {i.channel.branch or 'unknown version'}."
+        return _item("game", "ok", "Star Citizen is connected", detail)
     title = "Star Citizen is not connected"
     if not i.game_running:
         return _item("game", "warn", title, "Start the game when you are ready.")
@@ -101,7 +108,7 @@ def _game(i: CheckInputs) -> dict:
                      "The game is running but has not set up D-BOX since this app "
                      "started. It connects the next time the game sets up D-BOX; "
                      "restarting the game is the sure way.")
-    if i.last_event is None or i.last_event < i.last_dbox:
+    if i.last_connect is None or i.last_connect < i.last_dbox - CONNECT_SLACK_S:
         return _item("game", "fail", title,
                      "The game tried to connect but could not reach this app. Check "
                      "that the connector item above is ticked, then restart the game.")

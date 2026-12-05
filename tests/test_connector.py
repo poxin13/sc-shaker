@@ -257,17 +257,65 @@ def run_for_real(tree, seen):
     return launch
 
 
-def test_setup_job_command_line_patches_for_real(tmp_path, tree, certs, monkeypatch):
+def test_setup_job_command_line_patches_for_real(tmp_path, tree, certs, monkeypatch, caplog):
     install_dbox(tree)
     result = tmp_path / "data" / "connector-result.json"
     seen = {}
     monkeypatch.setattr(connector, "_shell_execute_runas", run_for_real(tree, seen))
     job = SetupJob()
-    job.start(PORT, certs, result)
-    st = _wait_done(job, 60)
-    assert st["running"] is False and st["ok"] is True, (st, seen)
+    with caplog.at_level("INFO", logger="shaker.connector"):
+        job.start(PORT, certs, result)
+        st = _wait_done(job, 60)
+    assert st == {"running": False, "ok": True,
+                  "message": "Connector set up. Start (or restart) Star Citizen."}, seen
     assert seen["exe"].lower().endswith("pythonw.exe") and seen["returncode"] == 0
     assert status(PORT, certs / "livemotion.crt", tree).points_here is True
+    # Upstream's own report goes to the log, not the page.
+    assert "installed our certificate" in caplog.text
+
+
+def test_waiting_message_points_at_the_taskbar(tmp_path, certs, monkeypatch):
+    started = []
+    monkeypatch.setattr(connector, "_shell_execute_runas",
+                        lambda exe, params, directory: started.append(1) or 0)
+    monkeypatch.setattr(connector, "_wait_process", lambda h, t: time.sleep(0.3) or True)
+    job = SetupJob()
+    job.start(PORT, certs, tmp_path / "result.json")
+    st = job.state()
+    assert st["running"] is True and "flashing shield on the taskbar" in st["message"]
+    _wait_done(job)
+
+
+class _FakeShell32:
+    """ShellExecuteExW failing with `error`, as Windows reports it."""
+
+    def __init__(self, error):
+        self.error = error
+
+    def ShellExecuteExW(self, info):
+        import ctypes
+        ctypes.set_last_error(self.error)
+        return 0
+
+
+def test_a_declined_prompt_is_read_from_the_last_error(tmp_path, certs, monkeypatch):
+    monkeypatch.setattr(connector, "_shell32", lambda: _FakeShell32(connector.ERROR_CANCELLED))
+    with pytest.raises(OSError) as err:
+        connector._shell_execute_runas("python.exe", "", str(tmp_path))
+    assert err.value.winerror == connector.ERROR_CANCELLED
+    job = SetupJob()
+    job.start(PORT, certs, tmp_path / "result.json")
+    assert _wait_done(job)["message"] == connector.CANCEL_MESSAGE
+
+    monkeypatch.setattr(connector, "_shell32", lambda: _FakeShell32(2))    # file not found
+    job.start(PORT, certs, tmp_path / "result.json")
+    assert _wait_done(job)["message"].startswith("Could not start the setup")
+
+
+def test_no_port_never_points_here(tree, certs):
+    install_dbox(tree)
+    assert run_apply(certs, PORT, livemotion=tree)[0]
+    assert status(None, certs / "livemotion.crt", tree).points_here is False
 
 
 def test_setup_job_success_and_timeout(tmp_path, certs, monkeypatch):
