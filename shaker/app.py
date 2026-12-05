@@ -1,6 +1,7 @@
 """Wires the pieces together: game server, engine, sound card, recordings.
 
-The game connects once, while it loads, and does not come back if this process
+The game connects each time it sets up D-BOX (at load, and when you enter the
+universe), and was not seen coming back within minutes if this process
 restarts. So the part that holds that connection (the gRPC service) is kept
 apart from the part that changes while effects are being tuned (settings,
 engine, telemetry mapping, sound output). `App.reload()` re-imports the second

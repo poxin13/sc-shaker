@@ -803,7 +803,7 @@ async function poll() {
   else if (replay.file) setStatus("live", "Replaying", replay.file + ", " + Math.round(replay.position) + " s in.");
   else if (game.connected && game.receiving) setStatus("live", "Star Citizen connected", game.rate + " events a second. " + where);
   else if (game.connected) setStatus("live", "Star Citizen connected", "Nothing coming in right now, which is normal in menus.");
-  else setStatus("", "Waiting for Star Citizen", "It connects while loading. If the game was already open, restart it.");
+  else setStatus("", "Waiting for Star Citizen", "Start this before the game. A game that is already open connects the next time it sets up D-BOX, or restart it.");
 
   // output line
   const line = $("#audio");

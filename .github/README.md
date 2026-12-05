@@ -70,14 +70,18 @@ the protocol works, [docs/MANUAL.md](../docs/MANUAL.md) for its setup.
 
 ## What you need
 
-- Windows 10 or 11, and Star Citizen
-- The **D-BOX HaptiSync Center** (a free download from D-BOX; tested with
-  version 1.4.0). It supplies `dbxLive64.dll`, the connector the game loads. That file is D-BOX's and is
-  not in this repository. None of D-BOX's programs need to be running afterwards.
-- **Python 3.11 or newer**, on your PATH
-- **Git for Windows**, for Git Bash and the OpenSSL that comes with it
+- Windows 10 or 11 (64-bit), and Star Citizen
+- The **D-BOX HaptiSync Center**, a free download from D-BOX. It supplies
+  `dbxLive64.dll`, the connector the game loads. That file is D-BOX's and is
+  not in this repository. None of D-BOX's programs need to be running
+  afterwards. Download version 1.4.0, the one this was tested with:
+  [HSC_1.4.0_setup.exe](https://www.d-box.com/hubfs/Software-Downloads/HSC_Releases/HSC_1.4.0_setup.exe).
+  Newer versions have not been tried.
 - A bass shaker and amplifier on a sound output of their own. A cheap USB
   sound card is ideal, so game audio stays on your normal one.
+
+You do not need to install Python or Git. The installer brings its own copy of
+Python and keeps everything in one folder.
 
 ### Tested with
 
@@ -98,16 +102,86 @@ is the one upstream's tool recognises.
 
 ## Install
 
+1. Install the D-BOX HaptiSync Center (link above). You don't need to open it.
+2. Download **`Install-SC-Shaker.bat`** from the
+   [latest release](https://github.com/poxin13/sc-shaker/releases/latest) and
+   double-click it. Or, if you prefer, paste this into PowerShell:
+
+   ```powershell
+   irm https://github.com/poxin13/sc-shaker/releases/latest/download/install.ps1 | iex
+   ```
+
+3. Follow the setup checklist at the top of the page that opens. It shows what
+   is still missing and has a button for each fix: **Set up connector**
+   (Windows asks for permission once) and **Choose a sound card**.
+4. Turn the amplifier right down, press **Test** on Impacts, and bring the
+   amplifier up until that thump is as strong as you ever want it.
+5. Start Star Citizen. The page's top line reads "Star Citizen connected".
+
+**Windows may warn about the .bat file.** A downloaded file from a publisher
+Windows doesn't know shows "Windows protected your PC". The file is a short,
+readable script that downloads and runs `install.ps1` from the same release, so
+you can open it in Notepad first. To go ahead, choose **More info**, then
+**Run anyway**. The PowerShell one-liner above is the alternative.
+
+It installs into `%LOCALAPPDATA%\SC Shaker` and adds **SC Shaker** to the
+Desktop and Start Menu. It needs no administrator rights; the only
+administrator step is the connector, behind a Windows prompt. Your settings,
+certificates, recordings and log are in `%LOCALAPPDATA%\SC Shaker\data`.
+
+**Start SC Shaker before the game, to be safe.** The game connects each time it
+sets up D-BOX (its `Game.log` says "DBOX successfully initialized"), not only at
+launch. A game that was already running connects the next time it sets up
+D-BOX, usually when you load into the universe. Restarting the game is the
+sure way.
+
+> [!IMPORTANT]
+> Installing or updating D-BOX's own Star Citizen haptic code in HaptiSync
+> Center resets the connector: it re-creates D-BOX's Star Citizen folder and
+> removes SC Shaker's settings there. Afterwards press **Set up connector** in
+> the checklist again.
+
+### What it talks to
+
+The app and installer contact only GitHub (the update check and downloads), the
+official Python package on NuGet (the installer) and PyPI (installing the app's
+Python packages). There is no telemetry. The daily update check can be switched
+off on the control page.
+
+## Updating
+
+The control page tells you when a new version is out; press **Update now**.
+Running the installer again also updates it and keeps your settings.
+
+## Uninstall
+
+Choose **Uninstall SC Shaker** in the Start Menu, or remove it under Apps &
+features. It asks whether to keep your settings and recordings, and if it had
+changed D-BOX's connector settings it asks Windows for permission to put them
+back.
+
+## Reporting a problem
+
+Open a [New issue](https://github.com/poxin13/sc-shaker/issues/new/choose) and
+pick **Bug report**. It lists what to include. The most useful part is the
+report: on the control page press **Copy report**, or right-click the tray icon
+and choose **Copy report for a bug report**, and paste it into the issue.
+
+## Developers: running from a git clone
+
+This is the manual route, for working on the code.
+
 1. Install the D-BOX HaptiSync Center. You don't need to open it.
-2. Clone this repository.
-3. In **Git Bash**, from the repository folder, create the certificate the
+2. Install **Python 3.11 or newer** (on your PATH) and **Git for Windows**.
+3. Clone this repository.
+4. In **Git Bash**, from the repository folder, create the certificate the
    game's connector will trust:
 
    ```bash
    sh scripts/make_cert.sh
    ```
 
-4. In an **administrator** terminal, from the repository folder, point the
+5. In an **administrator** terminal, from the repository folder, point the
    connector at this app:
 
    ```powershell
@@ -117,19 +191,22 @@ is the one upstream's tool recognises.
    This changes two text files under `C:\ProgramData\D-BOX\Gaming\LiveMotion\`
    and keeps the originals beside them. Nothing in the Star Citizen folder is
    touched.
-5. Double-click `run-shaker.bat`. The first start spends about a minute
+6. Double-click `run-shaker.bat`. The first start spends about a minute
    installing Python packages into `%USERPROFILE%\.sc-shaker`, then puts an
    icon in the notification area and opens the control page.
    `make-shortcut.bat` adds a Desktop shortcut.
-6. On the control page, choose the sound card your amplifier is on. Turn the
-   amplifier right down, press **Test** on Impacts, and bring the amplifier up
-   until that thump is as strong as you ever want it.
-7. Start Star Citizen. **The app has to be running first**: the game connects
-   once while it loads. The page's top line reads "Star Citizen connected".
 
-## Try it without the game
+A clone uses the same data folder as the installed app
+(`%LOCALAPPDATA%\SC Shaker\data`) and moves its old files there on the first
+start. To undo the connector change, run as administrator:
 
-Steps 2, 3 and 5 are enough for this; no D-BOX software or game needed. With
+```powershell
+python tools/patch_connector.py --restore
+```
+
+### Try it without the game
+
+Steps 4 and 6 are enough for this; no D-BOX software or game needed. With
 the app running, play a 27-second scripted session through the same encrypted
 connection the game uses. It walks, fires a hand-held burst, takes off, raises
 the gear, fires the ship's guns and a missile, flies a jump point, makes a
@@ -147,15 +224,6 @@ and the frequency band are the ones that felt right on the rig under "Tested
 with"; expect to adjust them for your own shaker and seat.
 
 <img src="../docs/control-page.png" alt="The SC Shaker control page: an output picker, a master fader, a fader with on/off and test buttons for each effect, and the shaker tuning controls" width="700">
-
-## Undo
-
-```powershell
-python tools/patch_connector.py --restore
-```
-
-Run that as administrator to put D-BOX's files back, then delete
-`%USERPROFILE%\.sc-shaker` and the shortcut.
 
 ## Good to know
 

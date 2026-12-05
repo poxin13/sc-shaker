@@ -4,6 +4,10 @@ rem folder. Run it again if this folder is ever moved.
 rem
 rem   make-shortcut.bat            Desktop shortcut
 rem   make-shortcut.bat startup    also start SC Shaker when you sign in to Windows
+rem
+rem This is for a git clone. If you installed with Install-SC-Shaker.bat, the
+rem installer made the shortcuts; use the "Start SC Shaker with Windows" switch at
+rem the bottom of the control page instead.
 setlocal
 set "HERE=%~dp0"
 set "WHERE=Desktop"

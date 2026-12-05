@@ -2,6 +2,10 @@
 rem Start SC Shaker with no console window. It shows an icon in the notification
 rem area; starting it again opens the control page of the copy already running.
 rem
+rem Settings, certificates, recordings and the log live in the shared data folder
+rem (%LOCALAPPDATA%\SC Shaker\data), the same one the installed app uses. Files from
+rem an older clone are moved there on the first start.
+rem
 rem Python packages live under %USERPROFILE%\.sc-shaker, outside this folder, so
 rem this folder can be moved. They are installed on the first start and again
 rem whenever shaker\requirements.txt changes.

@@ -9,11 +9,9 @@
 
 name: build
 
+# Manual only. This workflow builds and publishes upstream's sc-api bundle when a
+# version tag is pushed, and that must never become an SC Shaker release.
 on:
-  push:
-    branches: [main]
-    tags: ['v*']
-  pull_request:
   workflow_dispatch:
 
 permissions:

@@ -14,12 +14,16 @@ allows the game's D-BOX integration to be used this way, and until there is an
 answer it should be treated as something that could put an account at risk.
 The warning at the top of the [README](../.github/README.md) says more.
 
-## Run it
+## Install and run
 
-Double-click the **SC Shaker** shortcut on the Desktop (`make-shortcut.bat`
-creates it), or `run-shaker.bat`. The first start opens a setup window for about
-a minute while Python packages are installed under `%USERPROFILE%\.sc-shaker`.
-After that it starts at once, with no window.
+Install with `Install-SC-Shaker.bat` from the latest release (steps, the
+Windows warning about the file and the PowerShell alternative are in the
+[README](../.github/README.md#install)). It installs to
+`%LOCALAPPDATA%\SC Shaker` and adds **SC Shaker** to the Desktop and Start Menu.
+Double-click that to start it; the first start opens the control page. If you
+run from a git clone instead, use `run-shaker.bat` (the Desktop shortcut comes
+from `make-shortcut.bat`); the first start of a clone installs Python packages
+under `%USERPROFILE%\.sc-shaker`, which takes about a minute.
 
 The icon in the notification area is the sign that it is running:
 
@@ -33,10 +37,13 @@ Double-click the icon for the control page at <http://127.0.0.1:8765/>.
 Right-click it for Mute and Quit. Opening the shortcut while the app is already
 running opens the control page instead of starting a second copy.
 
-**Start the app before the game.** The game connects once, while it loads, and
-does not try again. If the game was already open, restart it. The same goes for
-quitting and restarting the app mid-game: the game did not come back within
-three minutes when this was tried, so leave the app running while you play.
+**Start the app before the game, to be safe.** The game connects each time it
+sets up D-BOX (its `Game.log` shows "DBOX successfully initialized"), not only at
+launch. A game that was already running connects the next time it sets up
+D-BOX, usually when you load into the universe; restarting the game is the sure
+way. Quitting and restarting the app mid-game is not safe: the game did not come
+back within three minutes when this was tried, so leave the app running while
+you play.
 
 To pick up a change without losing the game, right-click the tray icon and
 choose **Reload settings file**. That loads `shaker.json` and the effect code
@@ -46,28 +53,42 @@ a mistake in it, the reload is refused and the old code keeps running. Changes
 to `app.py`, `web.py`, `tray.py` or `__main__.py` still need a full restart.
 `POST /api/reload` does the same from a script.
 
-To start it with Windows instead, run `make-shortcut.bat startup`. To undo
-that, delete "SC Shaker" from the folder that `shell:startup` opens.
+To start it with Windows, use the **Start SC Shaker with Windows** switch in the
+App block at the bottom of the control page. (From a git clone, run
+`make-shortcut.bat startup` instead; to undo that, delete "SC Shaker" from the
+folder that `shell:startup` opens.)
 
-If this folder is moved, run `make-shortcut.bat` again.
+If a git clone's folder is moved, run `make-shortcut.bat` again.
 
 D-BOX's own programs (HaptiSync Center, Motion Engine) do not need to be
 running. This app answers the game in their place.
 
-### One-time setup
+### Setup checklist
 
-Already done on the machine this was built on, which has D-BOX HaptiSync Center
-1.4.0 (its `dbxLive64.dll` is version 2.0.0.20040). From an administrator prompt:
+The top of the control page has a checklist. It shows only what still needs
+doing, each with a button, and reads "Setup looks good." when nothing does:
 
-```bash
-sh scripts/make_cert.sh
-python tools/patch_connector.py --apply --app-key StarCitizen --port 51666
-```
+- **Download D-BOX HaptiSync Center 1.4.0**, if the connector is missing. The
+  link is
+  <https://www.d-box.com/hubfs/Software-Downloads/HSC_Releases/HSC_1.4.0_setup.exe>.
+  1.4.0 is the version this was tested with; newer ones are untested.
+- **Set up connector** creates the certificate and points D-BOX's connector at
+  this app. Windows asks for permission (administrator) once.
+- **Choose a sound card**.
 
-This follows upstream's `docs/MANUAL.md`. `--apply` needs the D-BOX HaptiSync
-Center to be installed, since that is where D-BOX's `dbxLive64.dll` comes from;
-the file is not in this repository. It changes two folders under
-`C:\ProgramData\D-BOX\Gaming\LiveMotion\`, and nothing in the game's own folder:
+**Copy report** in the same block puts a short description of your setup on the
+clipboard, to paste into a bug report. The tray icon has the same thing,
+**Copy report for a bug report**.
+
+Installing or updating D-BOX's own Star Citizen haptic code in HaptiSync Center
+resets the connector: it re-creates D-BOX's Star Citizen folder and removes SC
+Shaker's settings there. Afterwards press **Set up connector** again.
+
+What the connector setup changes, for the curious (this follows upstream's
+`docs/MANUAL.md`). It needs D-BOX HaptiSync Center to be installed, since
+that is where D-BOX's `dbxLive64.dll` comes from; the file is not in this
+repository. It changes two folders under `C:\ProgramData\D-BOX\Gaming\LiveMotion\`,
+and nothing in the game's own folder:
 
 - `StarCitizen\` is created, holding the D-BOX library the game loads.
 - `LiveMotionConnector\` has its `LiveMotionConnector.config` and
@@ -78,11 +99,45 @@ the file is not in this repository. It changes two folders under
 `--provision` alone is not enough: the library reads its address and
 certificate from `LiveMotionConnector\`, not from `StarCitizen\`.
 
-To put D-BOX back as it was, from an administrator prompt:
+From a git clone, the same can be done by hand from an administrator prompt:
+
+```bash
+sh scripts/make_cert.sh
+python tools/patch_connector.py --apply --app-key StarCitizen --port 51666
+```
+
+To put D-BOX back as it was: uninstall (below), or from an administrator prompt
+in a clone:
 
 ```bash
 python tools/patch_connector.py --restore
 ```
+
+### Updates
+
+The page shows a line with **Update now** when a new version is on GitHub. The
+app checks once a day; **Check for updates daily** in the App block switches
+that off, and **Check now** checks on demand. The update check and the
+installer talk only to GitHub, the official Python package on NuGet and PyPI.
+There is no telemetry.
+
+### Export and import settings
+
+**Export settings** in the App block saves your faders and tuning as a file;
+**Import settings** loads one, for moving to another machine or keeping a
+known-good setup.
+
+### Uninstall
+
+Use **Uninstall SC Shaker** in the Start Menu, or Apps & features. It asks
+whether to keep your settings and recordings. If it changed D-BOX's connector
+settings, it asks Windows for permission to put them back.
+
+### Where your files are
+
+Everything the app keeps is in `%LOCALAPPDATA%\SC Shaker\data`: `shaker.json`
+(settings), `certs\`, `captures\` (recordings) and `shaker.log`. A git clone
+uses the same folder and moves its old files there on its first start.
 
 ## First power-up
 
@@ -143,7 +198,7 @@ page's highest frequency, or it will thin out the upper effects.
 Press **Record session**, play for a while, stop the recording, and then
 **Replay** it from the list. The recording is fed through the effects at its
 original pace, so you can move faders and hear the result at your desk.
-Recordings are large (expect several hundred MB an hour) and live in `captures/`;
+Recordings are large (expect several hundred MB an hour) and live in `captures\` in the data folder;
 **Delete** beside each one removes it for good, after asking.
 
 `tools/fake_game.py` plays a 27-second scripted session through the real TLS
@@ -154,12 +209,12 @@ you have switched them on), which is useful for checking the chain end to end. R
 & "$env:USERPROFILE\.sc-shaker\venv\Scripts\python.exe" tools\fake_game.py
 ```
 
-Do it while the game is not connected, or the two streams mix.
+(That path is the git clone's Python.) Do it while the game is not connected, or the two streams mix.
 
 ## Settings
 
-Everything on the page is saved to `shaker.json` beside this repository's
-`scapi/` folder. One block is not on the page:
+Everything on the page is saved to `shaker.json` in the data folder
+(`%LOCALAPPDATA%\SC Shaker\data`). One block is not on the page:
 
 ```json
 "reference": { "accel": 120, "speed": 300, "turn_rate": 1.5, "recoil": 0.06,
@@ -184,10 +239,10 @@ the tray icon; do not move a fader in between, or the page saves over your edit.
 | `--ui-host 0.0.0.0` | let a tablet or phone on your network open the page |
 | `--open` | open the control page on start (it opens by itself on the very first start) |
 | `--no-tray` | no notification-area icon; run in a console until Ctrl+C |
-| `--replay FILE` | replay a recording from `captures/` on start |
+| `--replay FILE` | replay a recording from the data folder's `captures\` on start |
 
 Flags given to `run-shaker.bat` are passed on. The app logs to `shaker.log` in
-this folder.
+the data folder.
 
 ## What is not known yet
 
