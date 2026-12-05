@@ -31,10 +31,11 @@ What you feel:
 | Explosions, sized by the game's own intensity | Heartbeat (off until you switch it on) |
 | Incoming hits | Jump landings, harder the further you fell |
 | Collisions and hard landings, sized by the hit | Suit thrusters |
-| Thrust, speed and turning | |
+| Thrust and turning | |
 | VTOL nozzles tilting | |
 | Turret turning, by how fast you turn | |
 | G-force in hard turns and burns | |
+| Speed (off until you switch it on) | |
 | Engine idle (off until you switch it on) | |
 | Landing gear travelling and locking | |
 | Quantum travel: the drive winding up, the jump, dropping out | |
@@ -42,9 +43,11 @@ What you feel:
 | Power up and down | |
 | Taking or leaving a seat | |
 
-Each effect has its own slider and on/off switch on a local control page, along
-with a sound card picker, a live tone to tune to your seat (to find what your
-shaker and seat respond to), and session recording so you can tune at your desk.
+Each effect has its own slider and on/off switch on a local control page (point
+at the **?** after an effect's name to see what you will feel), along with a
+sound card picker, a live tone to tune to your seat (to find what your shaker
+and seat respond to, and where the steady hums should start), and session
+recording so you can tune at your desk.
 The picture above is the control page during the scripted test session
 described under [Try it without the game](#try-it-without-the-game); the whole
 page is shown [further down](#the-control-page).
@@ -219,9 +222,9 @@ play a 27-second scripted session through the same encrypted connection the
 game uses. It walks, fires a hand-held burst, takes off, raises the gear, fires
 the ship's guns and a missile, flies a jump point, makes a quantum jump and
 crashes, so the effects it covers play once. It does not cover Explosions,
-Incoming hits, VTOL thrusters, Turret turning, Jump landings or Suit thrusters. Footsteps,
-Heartbeat and Engine idle start switched off; turn them on first to feel those
-too.
+Incoming hits, VTOL thrusters, Turret turning, Jump landings or Suit thrusters.
+Speed, Engine idle, Footsteps and Heartbeat start switched off; turn them on
+first to feel those too.
 
 ```powershell
 & "$env:USERPROFILE\.sc-shaker\venv\Scripts\python.exe" tools\fake_game.py --cert "$env:LOCALAPPDATA\SC Shaker\data\certs\livemotion.crt"
@@ -229,11 +232,19 @@ too.
 
 ## The control page
 
-This is a fresh install once a sound card has been chosen. The slider positions
-and the frequency band are the ones that felt right on the rig under "Tested
-with"; expect to adjust them for your own shaker and seat.
+This is a fresh install once a sound card has been chosen. The slider levels
+are the ones tuned on the rig under "Tested with", checked with a phone lying on
+the seat. The frequency band is only a starting point. Expect to adjust both
+for your own shaker and seat.
 
 <img src="../docs/control-page.png" alt="The SC Shaker control page: a top bar with the connection, setup and update status, four tabs (Effects, Shaker setup, Recordings, App), and on the Effects tab a slider with On/Off and Test buttons for each effect" width="700">
+
+The **Shaker setup** tab picks the sound card and tunes the page to your seat in
+four steps, with a live tone: the lowest frequency, where the steady hums start,
+the strongest and the highest. Hits and explosions use the whole range; G-force,
+thrust and the other steady hums stay at or above where they start.
+
+<img src="../docs/shaker-setup.png" alt="The Shaker setup tab: the sound card and where to send the signal, then Tune to your seat with the tuning tone, its volume, and four numbered steps (lowest frequency, where steady hums start, strongest, highest), each with a button to set it from the tone and a strip showing the marks" width="700">
 
 ## Good to know
 
