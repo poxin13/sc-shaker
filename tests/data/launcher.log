@@ -1,0 +1,5 @@
+[2026-12-04 03:00:01.120] [info] Launcher starting
+[2026-12-04 03:00:02.340] [info] settings {"libraryFolder":"@@LIBRARY@@","channel":"LIVE"}
+[2026-12-04 03:00:03.001] [info] scanning libraries: C:\\Nowhere\\Roberts Space Industries,C:\\Nowhere\\Roberts Space Industries\\StarCitizen
+[2026-12-04 03:00:04.500] [info] again {"libraryFolder":"@@LIBRARY_UPPER@@"}
+[2026-12-04 03:00:05.000] [info] unrelated {"installDir":"C:\\Nowhere\\Other\\Game"}
