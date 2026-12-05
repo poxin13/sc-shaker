@@ -20,7 +20,9 @@ def install_home() -> Path:
     env = os.environ.get("SC_SHAKER_HOME")
     if env:
         return Path(env)
-    return Path(os.environ["LOCALAPPDATA"]) / "SC Shaker"
+    local = os.environ.get("LOCALAPPDATA")
+    base = Path(local) if local else Path.home() / "AppData" / "Local"
+    return base / "SC Shaker"
 
 
 def data_dir(home: Path | None = None) -> Path:
@@ -40,18 +42,31 @@ def install_kind(code_root: Path = CODE_ROOT) -> str:
     return "folder"
 
 
-def migrate_legacy(code_root: Path, data: Path) -> list[str]:
+def migrate_legacy(code_root: Path, data: Path,
+                   failed: list[str] | None = None) -> list[str]:
     """Move settings, certificate, recordings and log from the code folder.
 
     Does nothing when the data folder already has settings. Returns the names
-    moved.
+    moved. A move that fails (a file held open by an older copy still running)
+    is skipped, its partial copy removed so the next start retries, and
+    "name: error" is appended to `failed` if given.
     """
     if (data / "shaker.json").exists():
         return []
     moved: list[str] = []
     for name in _LEGACY:
         src, dst = code_root / name, data / name
-        if src.exists() and not dst.exists():
+        if not src.exists() or dst.exists():
+            continue
+        try:
             shutil.move(str(src), str(dst))
             moved.append(name)
+        except OSError as e:
+            if src.exists() and dst.exists():
+                if dst.is_dir():
+                    shutil.rmtree(dst, ignore_errors=True)
+                else:
+                    dst.unlink(missing_ok=True)
+            if failed is not None:
+                failed.append(f"{name}: {e}")
     return moved

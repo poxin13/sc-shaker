@@ -58,7 +58,8 @@ def main(argv: list[str] | None = None) -> int:
     args = ap.parse_args(argv)
 
     root = data_dir()
-    moved = migrate_legacy(CODE_ROOT, root)     # before the log file is opened
+    failed: list[str] = []
+    moved = migrate_legacy(CODE_ROOT, root, failed)     # before the log file is opened
     handlers: list[logging.Handler] = [logging.handlers.RotatingFileHandler(
         root / "shaker.log", maxBytes=512_000, backupCount=1, encoding="utf8")]
     if sys.stderr is not None:              # absent when started without a console
@@ -67,6 +68,8 @@ def main(argv: list[str] | None = None) -> int:
         level=logging.DEBUG if args.verbose else logging.INFO, handlers=handlers,
         format="%(asctime)s %(levelname)-5s %(message)s", datefmt="%H:%M:%S")
     log = logging.getLogger("shaker")
+    for problem in failed:
+        log.warning("could not move %s", problem)
     if moved:
         log.info("moved %s from %s to %s", ", ".join(moved), CODE_ROOT, root)
 

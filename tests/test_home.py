@@ -62,3 +62,29 @@ def test_migrate_nothing_to_move(tmp_path):
     code.mkdir()
     data.mkdir()
     assert migrate_legacy(code, data) == []
+
+
+def test_migrate_survives_failed_move(tmp_path, monkeypatch):
+    import shutil
+
+    code, data = tmp_path / "code", tmp_path / "data"
+    code.mkdir()
+    data.mkdir()
+    (code / "shaker.json").write_text("{}")
+    (code / "shaker.log").write_text("held open")
+    real_move = shutil.move
+
+    def flaky(src, dst, *a, **kw):
+        if str(src).endswith("shaker.log"):
+            open(dst, "w").close()          # a partial copy, then the failure
+            raise PermissionError("in use")
+        return real_move(src, dst, *a, **kw)
+
+    monkeypatch.setattr(shutil, "move", flaky)
+    failed: list[str] = []
+    moved = migrate_legacy(code, data, failed)
+
+    assert moved == ["shaker.json"]
+    assert len(failed) == 1 and failed[0].startswith("shaker.log: ")
+    assert (code / "shaker.log").read_text() == "held open"
+    assert not (data / "shaker.log").exists()       # partial copy removed

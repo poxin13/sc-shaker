@@ -24,9 +24,9 @@ from scapi.mapping import EVENT_NAMES, map_event
 
 from . import audio as audio_mod
 from . import engine as engine_mod
-from .home import data_dir
 from . import settings as settings_mod
 from . import telemetry as telemetry_mod
+from .home import data_dir
 
 # In dependency order: each imports names from the ones before it.
 RELOADABLE = (settings_mod, engine_mod, telemetry_mod, audio_mod)
