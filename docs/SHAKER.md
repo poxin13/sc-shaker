@@ -72,8 +72,9 @@ doing, each with a button, and reads "Setup looks good." when nothing does:
   link is
   <https://www.d-box.com/hubfs/Software-Downloads/HSC_Releases/HSC_1.4.0_setup.exe>.
   1.4.0 is the version this was tested with; newer ones are untested.
-- **Set up connector** creates the certificate and points D-BOX's connector at
-  this app. Windows asks for permission (administrator) once.
+- **Set up connector** points D-BOX's connector at this app and its
+  certificate (the app makes the certificate itself on its first start).
+  Windows asks for permission (administrator) once.
 - **Choose a sound card**.
 
 **Copy report** in the same block puts a short description of your setup on the
@@ -90,11 +91,13 @@ that is where D-BOX's `dbxLive64.dll` comes from; the file is not in this
 repository. It changes two folders under `C:\ProgramData\D-BOX\Gaming\LiveMotion\`,
 and nothing in the game's own folder:
 
-- `StarCitizen\` is created, holding the D-BOX library the game loads.
-- `LiveMotionConnector\` has its `LiveMotionConnector.config` and
-  `livemotion.crt` replaced, so the library dials this app (port 51666) instead
-  of D-BOX's Motion Engine (port 61666). The originals are kept beside them as
-  `*.sc-api-backup`.
+- `StarCitizen\` is created if it is missing, holding a copy of the D-BOX
+  library the game loads.
+- In both folders, `LiveMotionConnector.config` and `livemotion.crt` are
+  written, so the library dials this app (port 51666) instead of D-BOX's
+  Motion Engine (port 61666). Originals are kept beside them as
+  `*.sc-api-backup`. Uninstalling puts those back and removes SC Shaker's two
+  files wherever there was no original; D-BOX's own files stay.
 
 `--provision` alone is not enough: the library reads its address and
 certificate from `LiveMotionConnector\`, not from `StarCitizen\`.
@@ -137,7 +140,9 @@ settings, it asks Windows for permission to put them back.
 
 Everything the app keeps is in `%LOCALAPPDATA%\SC Shaker\data`: `shaker.json`
 (settings), `certs\`, `captures\` (recordings) and `shaker.log`. A git clone
-uses the same folder and moves its old files there on its first start.
+uses the same folder and moves its old files there on its first start (from
+another drive, it copies them, then deletes the originals); `shaker.log` says
+what was moved.
 
 ## First power-up
 
@@ -206,10 +211,11 @@ connection, with every effect in it once (Footsteps and Heartbeat only if
 you have switched them on), which is useful for checking the chain end to end. Run it with the app's own Python:
 
 ```powershell
-& "$env:USERPROFILE\.sc-shaker\venv\Scripts\python.exe" tools\fake_game.py
+& "$env:USERPROFILE\.sc-shaker\venv\Scripts\python.exe" tools\fake_game.py --cert "$env:LOCALAPPDATA\SC Shaker\data\certs\livemotion.crt"
 ```
 
-(That path is the git clone's Python.) Do it while the game is not connected, or the two streams mix.
+(That path is the git clone's Python; `--cert` is the app's certificate in the
+data folder.) Do it while the game is not connected, or the two streams mix.
 
 ## Settings
 
@@ -243,6 +249,23 @@ the tray icon; do not move a fader in between, or the page saves over your edit.
 
 Flags given to `run-shaker.bat` are passed on. The app logs to `shaker.log` in
 the data folder.
+
+## Making a release
+
+Releases are made by hand, as drafts the owner looks over and publishes. The
+GitHub Actions workflow never publishes anything.
+
+1. `__version__` in `shaker/__init__.py` is the new version, and the tag is
+   `v` plus exactly that (`v0.2.0` for `0.2.0`). The installer refuses a
+   release whose code says another version.
+2. Push the tag, then create the draft release for it with
+   `installer/install.ps1` and `installer/Install-SC-Shaker.bat` attached
+   (`gh release create v0.2.0 --draft installer/install.ps1 installer/Install-SC-Shaker.bat`).
+   GitHub adds the source zip that the installer and **Update now** download.
+3. If `shaker/requirements.txt` raises the minimum version of a package the
+   app already has loaded while it runs, the release notes must say to run the
+   installer again, not **Update now**: the running app holds those files open,
+   and the installer closes it before installing.
 
 ## What is not known yet
 

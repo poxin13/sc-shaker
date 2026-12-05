@@ -206,15 +206,16 @@ python tools/patch_connector.py --restore
 
 ### Try it without the game
 
-Steps 4 and 6 are enough for this; no D-BOX software or game needed. With
-the app running, play a 27-second scripted session through the same encrypted
-connection the game uses. It walks, fires a hand-held burst, takes off, raises
-the gear, fires the ship's guns and a missile, flies a jump point, makes a
-quantum jump and crashes, so every effect plays once. Footsteps and Heartbeat
-start switched off; turn them on first to feel those too.
+Steps 2, 3 and 6 are enough for this; no D-BOX software or game needed, and
+the app makes its own certificate on its first start. With the app running,
+play a 27-second scripted session through the same encrypted connection the
+game uses. It walks, fires a hand-held burst, takes off, raises the gear, fires
+the ship's guns and a missile, flies a jump point, makes a quantum jump and
+crashes, so every effect plays once. Footsteps and Heartbeat start switched
+off; turn them on first to feel those too.
 
 ```powershell
-& "$env:USERPROFILE\.sc-shaker\venv\Scripts\python.exe" tools\fake_game.py
+& "$env:USERPROFILE\.sc-shaker\venv\Scripts\python.exe" tools\fake_game.py --cert "$env:LOCALAPPDATA\SC Shaker\data\certs\livemotion.crt"
 ```
 
 ## The control page

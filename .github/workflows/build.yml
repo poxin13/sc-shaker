@@ -9,8 +9,11 @@
 
 name: build
 
-# Manual only. This workflow builds and publishes upstream's sc-api bundle when a
-# version tag is pushed, and that must never become an SC Shaker release.
+# Manual only: it runs when started by hand from the Actions tab, never on a
+# push, a tag or a pull request. It builds upstream's sc-api server and SimHub
+# plugin; the job that would publish them as a GitHub release is switched off
+# (see `release` below), because an sc-api bundle must never become an SC
+# Shaker release. SC Shaker's releases are made by hand.
 on:
   workflow_dispatch:
 
@@ -169,10 +172,12 @@ jobs:
           path: build/ScApi.SimHub.dll
           if-no-files-found: error
 
+  # Switched off: this would publish upstream's sc-api bundle as a release of
+  # this repository. Kept only so the file stays close to upstream's.
   release:
     name: Release bundle
     needs: [api, plugin]
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: false
     runs-on: windows-latest
     permissions:
       contents: write
