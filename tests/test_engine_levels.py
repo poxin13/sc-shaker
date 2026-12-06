@@ -28,8 +28,10 @@ OLD_RMS = {
     "speed": 0.2825,
     "maneuver": 0.1797,
     "quantum_hum": 0.2080,
-    "wormhole": 0.0414,
-    "wormhole_tunnel": 0.0414,
+    # The jump point surges were 0.0414 until 0.4.1 made them about as strong
+    # as the other hums, once the gate and the tunnel had a slider each.
+    "wormhole": 0.1658,
+    "wormhole_tunnel": 0.1658,
 }
 
 

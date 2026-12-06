@@ -129,12 +129,17 @@ STEADY_SWELL = math.sqrt(0.55 ** 2 + 0.45 ** 2 / 2)   # RMS of the flutter, so s
 TURN_DEPTH_TIME = 0.1   # s; how long the maneuver flutter takes to fade in or out
 HARMONIC_FADE = 0.9     # the shared tone's 2nd harmonic fades out from this x band_high
 QUANTUM_DRIFT_HZ = 0.2  # how slowly the colour of the quantum hum drifts
+# The jump point surges, against the other hums: about as strong at the same
+# slider position, now that the gate and the tunnel each have a slider. Their
+# buffets push the surge down like a collision, so each jolt still stands out.
+SURGE = 1.2
 ROUGH_STEP = 0.125      # s; how often rough thrust picks a new pitch to wander to
 ROUGH_DEPTH = 2.0       # Hz; how far at full thrust (option rough_thrust)
 G_DROP_PITCH = (32.0, -12.0)   # option g_drop: G-force pulls the tone down
 G_DROP_WEIGHT = 3.0
 # The continuous effects dip for the whole burst, not hit by hit.
-DUCK_FULL = ("explosion", "impact", "hit_taken", "landing")   # these duck at full weight
+DUCK_FULL = ("explosion", "impact", "hit_taken", "landing",   # these duck at full weight
+             "wormhole", "wormhole_tunnel")                    # (the jump point buffets)
 DUCK_LIGHT = 0.3        # every other one-shot ducks at this share of its level
 GUNS = ("shipgun", "weapon")   # your own guns: they dip by the gun_ducking setting instead
 DUCK_HOLD = 0.15        # s; the dip holds this long after a peak
@@ -607,9 +612,8 @@ class Engine:
                     w1, w2 = _colour(0.20)
                 elif k in self._surge:
                     # A surge that comes faster as the game's intensity climbs.
-                    # Kept well under the buffets that share this fader.
                     swell = 0.55 + 0.45 * self._surge[k].render(1.3 + 1.7 * level, n, sr)
-                    w1, w2 = 0.3 * 0.75, 0.3 * 0.25
+                    w1, w2 = SURGE * 0.75, SURGE * 0.25
                 elif k == "maneuver":
                     # A 7 Hz flutter; the LFO runs either way to keep its phase.
                     lfo = self._turn_lfo.render(7.0, n, sr)

@@ -8,7 +8,7 @@ import pytest
 from rig import ship_frame
 from shaker import engine
 from shaker.settings import DEFAULTS, EFFECTS, Settings, effect_order
-from test_engine_levels import SR, owner_settings, run
+from test_engine_levels import SR, N, owner_settings, run
 
 APPROACH, ENTRY, TUNNEL = "sc.raw.e4.m54", "sc.raw.e4.m55", "sc.raw.e4.m56"
 
@@ -96,3 +96,23 @@ def test_moving_jump_points_leaves_the_tunnel_alone(tmp_path):
 def test_a_saved_order_without_the_tunnel_puts_it_after_jump_points():
     order = effect_order({"order": {"ship": ["wormhole", "shipgun"]}}, "ship")
     assert order[:3] == ["wormhole", "wormhole_tunnel", "shipgun"]
+
+
+@pytest.mark.parametrize("surge", ["wormhole", "wormhole_tunnel"])
+def test_a_jump_surge_is_about_as_strong_as_the_other_hums(clock, surge):
+    def strength(effect):
+        x = run(clock, engine.Engine(owner_settings(), SR), {effect: 0.8}, 3.0)[SR:]
+        return float(np.sqrt(np.mean(x ** 2)))
+    assert 0.6 <= strength(surge) / strength("quantum_hum") <= 1.25
+
+
+@pytest.mark.parametrize("buffet", ["wormhole", "wormhole_tunnel"])
+def test_a_buffet_pushes_the_surge_down_like_a_collision(clock, buffet):
+    e = engine.Engine(owner_settings(), SR)
+    run(clock, e, {buffet: 0.8}, 1.0)
+    e.trigger(buffet, 0.6)
+    dips = []
+    for _ in range(int(0.2 * SR / N)):
+        run(clock, e, {buffet: 0.8}, N / SR)
+        dips.append(e._duck)
+    assert min(dips) < 0.8

@@ -263,7 +263,9 @@ four tabs; the last one you used is remembered.
   starts and the thump as you drop out; Quantum hum is the hum in between, so it
   can be turned down or off on its own. Jump points is the gate (the pull as you
   near it, the moment you enter, and coming out the far side); Jump tunnel is
-  everything inside, its surge and its buffets. Each row has a slider, **On/Off** and **Test**; point at the
+  everything inside, its surge and its buffets. The long steady parts (Quantum
+  hum, Jump tunnel) each have a slider, so they can be turned down without
+  losing the moments around them. Each row has a slider, **On/Off** and **Test**; point at the
   **?** after the effect's name to see what you will feel. On a 1920 x 1080 screen at 100% display scaling it fits
   without scrolling.
 - **Shaker setup**: **Sound card** (the output, **Send to** both channels, left
