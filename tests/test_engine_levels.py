@@ -29,6 +29,7 @@ OLD_RMS = {
     "maneuver": 0.1797,
     "quantum_hum": 0.2080,
     "wormhole": 0.0414,
+    "wormhole_tunnel": 0.0414,
 }
 
 

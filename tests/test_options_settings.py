@@ -106,7 +106,7 @@ def test_options_in_a_new_file_are_kept(tmp_path):
 def test_every_effect_has_a_panel():
     panels = {k: v["panel"] for k, v in EFFECTS.items()}
     assert {k for k, p in panels.items() if p == "weapons"} == {"shipgun", "missile", "explosion", "impact", "hit_taken", "turret"}
-    assert {k for k, p in panels.items() if p == "flight"} == {"gforce", "maneuver", "thrust", "speed", "vtol", "quantum", "quantum_hum", "wormhole"}
+    assert {k for k, p in panels.items() if p == "flight"} == {"gforce", "maneuver", "thrust", "speed", "vtol", "quantum", "quantum_hum", "wormhole", "wormhole_tunnel"}
     assert {k for k, p in panels.items() if p == "systems"} == {"idle", "power", "gear", "ship"}
     assert {k for k, p in panels.items() if p == "foot"} == {k for k, v in EFFECTS.items() if v["group"] == "foot"}
 
@@ -169,7 +169,7 @@ def test_defaults_are_the_slider_levels_tuned_on_the_tested_rig():
     from shaker.settings import DEFAULTS as d
     levels = {"shipgun": 0.35, "missile": 0.75, "explosion": 0.60, "impact": 0.85, "hit_taken": 0.90,
               "thrust": 0.22, "speed": 0.08, "maneuver": 0.20, "gforce": 0.30, "idle": 0.18,
-              "quantum": 0.15, "quantum_hum": 0.15, "wormhole": 0.40, "power": 0.25, "gear": 0.50, "vtol": 0.20,
+              "quantum": 0.15, "quantum_hum": 0.15, "wormhole": 0.40, "wormhole_tunnel": 0.40, "power": 0.25, "gear": 0.50, "vtol": 0.20,
               "turret": 0.15, "ship": 0.35, "weapon": 0.55, "footstep": 0.19, "landing": 0.35,
               "eva": 0.15, "heartbeat": 0.22}
     assert {k: v["gain"] for k, v in d["effects"].items()} == levels

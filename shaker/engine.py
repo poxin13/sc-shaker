@@ -75,8 +75,10 @@ HITS: dict[str, list[tuple[float, float, float, float, float, float]]] = {
                   (1.10, 58.0, 36.0, 0.040, 0.090, 0.70)],    # systems latch
     "power.off": [(0.00, 58.0, 36.0, 0.040, 0.080, 0.60),     # contactor
                   (0.03, 50.0, 22.0, 0.600, 0.700, 1.00)],    # spooling down
-    # The buffets belong to Jump points, a continuous effect, and share its fader.
-    "wormhole":  [(0.00, 48.0, 28.0, 0.070, 0.200, 0.90)],    # a buffet in the tunnel
+    # A buffet: a shove at a jump point's mouth (Jump points) or in its tunnel
+    # (Jump tunnel), on the fader of the continuous effect it happens in.
+    "wormhole":  [(0.00, 48.0, 28.0, 0.070, 0.200, 0.90)],
+    "wormhole_tunnel": [(0.00, 48.0, 28.0, 0.070, 0.200, 0.90)],
     # Quantum travel: the thumps only; the hum in between is Quantum hum.
     "quantum":   [(0.00, 24.0, 58.0, 0.450, 0.550, 1.00),     # the drive winding up
                   (0.42, 56.0, 30.0, 0.060, 0.200, 0.80)],    # and letting go
@@ -120,6 +122,7 @@ LEVEL_PITCH: dict[str, tuple[float, float]] = {
     "turret":   (40.0, 8.0),
     "eva":      (44.0, 6.0),
     "wormhole": (30.0, 8.0),
+    "wormhole_tunnel": (30.0, 8.0),
 }
 PITCHED_BY_SIZE = ("hit_taken", "explosion", "impact")   # option size_pitch
 STEADY_SWELL = math.sqrt(0.55 ** 2 + 0.45 ** 2 / 2)   # RMS of the flutter, so steady is as loud
@@ -234,7 +237,7 @@ class Engine:
         self._part = {k: (0.0, 0.0) for k in LEVELS}   # fundamental, harmonic; last block
         self._turn_lfo = _Osc()
         self._turn_depth = 1.0                    # 1 = flutter, 0 = steady (option steady_maneuver)
-        self._worm_lfo = _Osc()
+        self._surge = {"wormhole": _Osc(), "wormhole_tunnel": _Osc()}   # each its own
         self._drift = 0.0                         # phase of the quantum hum's colour
         self._rng = random.Random(7)              # rough thrust; seeded so tests repeat
         self._rough = 0.0                         # -1..1, the wander so far
@@ -602,10 +605,10 @@ class Engine:
                     w1, w2 = _colour(0.25)
                 elif k == "turret":
                     w1, w2 = _colour(0.20)
-                elif k == "wormhole":
+                elif k in self._surge:
                     # A surge that comes faster as the game's intensity climbs.
                     # Kept well under the buffets that share this fader.
-                    swell = 0.55 + 0.45 * self._worm_lfo.render(1.3 + 1.7 * level, n, sr)
+                    swell = 0.55 + 0.45 * self._surge[k].render(1.3 + 1.7 * level, n, sr)
                     w1, w2 = 0.3 * 0.75, 0.3 * 0.25
                 elif k == "maneuver":
                     # A 7 Hz flutter; the LFO runs either way to keep its phase.

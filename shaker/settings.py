@@ -56,7 +56,10 @@ EFFECTS: dict[str, dict[str, Any]] = {
         "hint": "A steady hum for as long as you are in quantum travel."},
     "wormhole": {"kind": "level", "gain": 0.40, "group": "ship", "panel": "flight",
         "label": "Jump points",
-        "hint": "The pull at a jump point and the buffeting inside the tunnel."},
+        "hint": "The pull as you near a jump point, the moment you enter, and coming out the far side."},
+    "wormhole_tunnel": {"kind": "level", "gain": 0.40, "group": "ship", "panel": "flight",
+        "label": "Jump tunnel",
+        "hint": "The surge inside the jump tunnel, and the buffets as it shoves the ship."},
     "power": {"kind": "hit", "gain": 0.25, "group": "ship", "panel": "systems",
         "label": "Power up and down",
         "hint": "A rising rumble as the ship powers up, a falling one as it shuts down."},
@@ -95,7 +98,7 @@ OPTIONS: tuple[str, ...] = ("size_pitch", "g_drop", "steady_maneuver", "rough_th
 # Most important first, per section. Used when "hum_cap" limits the hums.
 DEFAULT_ORDER: dict[str, list[str]] = {
     "ship": ["shipgun", "missile", "explosion", "impact", "hit_taken", "gforce", "maneuver",
-             "thrust", "vtol", "turret", "quantum", "quantum_hum", "wormhole", "speed", "idle", "power",
+             "thrust", "vtol", "turret", "quantum", "quantum_hum", "wormhole", "wormhole_tunnel", "speed", "idle", "power",
              "gear", "ship"],
     "foot": [k for k, v in EFFECTS.items() if v["group"] == "foot"],
 }
@@ -103,7 +106,7 @@ DEFAULT_ORDER: dict[str, list[str]] = {
 
 # An effect that was split out of another, and the one it came from. A saved
 # file from before the split gives it the old effect's slider and place.
-SPLIT_FROM: dict[str, str] = {"quantum_hum": "quantum"}
+SPLIT_FROM: dict[str, str] = {"quantum_hum": "quantum", "wormhole_tunnel": "wormhole"}
 
 
 def effect_order(settings: dict[str, Any], group: str) -> list[str]:

@@ -256,12 +256,14 @@ four tabs; the last one you used is remembered.
 - **Effects**: the live signal to the shaker, then four columns. *Weapons and
   hits* (Ship guns, Missile launches, Explosions, Collisions, Incoming hits,
   Turret turning). *Flight* (G-force, Turning, Thrust, Speed, VTOL thrusters,
-  Quantum travel, Quantum hum, Jump points). *Ship systems* (Engine idle, Power
+  Quantum travel, Quantum hum, Jump points, Jump tunnel). *Ship systems* (Engine idle, Power
   up and down, Landing gear, Seats and flight mode), with *On foot and EVA*
   (Your weapons, Footsteps, Jump landings, Suit thrusters, Heartbeat) under it.
   **Mix** is the last column. Quantum travel is the drive winding up as the jump
   starts and the thump as you drop out; Quantum hum is the hum in between, so it
-  can be turned down or off on its own. Each row has a slider, **On/Off** and **Test**; point at the
+  can be turned down or off on its own. Jump points is the gate (the pull as you
+  near it, the moment you enter, and coming out the far side); Jump tunnel is
+  everything inside, its surge and its buffets. Each row has a slider, **On/Off** and **Test**; point at the
   **?** after the effect's name to see what you will feel. On a 1920 x 1080 screen at 100% display scaling it fits
   without scrolling.
 - **Shaker setup**: **Sound card** (the output, **Send to** both channels, left
@@ -309,7 +311,7 @@ start, so two close ones do not trade places all the time. A hum you are
 testing always plays. A hum that is switched off takes no place; one that is
 only turned down keeps its place. The list holds the ship hums (G-force,
 Turning, Thrust, VTOL thrusters, Turret turning, Quantum hum, Jump points,
-Speed, Engine idle). On foot there is one hum (Suit thrusters), so no list.
+Jump tunnel, Speed, Engine idle). On foot there is one hum (Suit thrusters), so no list.
 
 ### The Mix sliders
 
@@ -414,7 +416,8 @@ the game's own impact event (8) turned up again in the recordings of
 
 A fourth recording, in an Origin M80, covered a jump point and a quantum jump.
 The game sends its own shake strength for a jump point (the approach, the
-entry, the tunnel and the exit), and the Jump points effect follows it. Quantum
+entry, the tunnel and the exit): Jump points follows the approach, the entry
+and the exit, and Jump tunnel follows the tunnel. Quantum
 travel has no signal of its own: it is recognised by the ship frame freezing
 for the length of the jump, so the effect starts about a quarter of a second
 after the drive engages, and the spool-up before that cannot be felt. Both

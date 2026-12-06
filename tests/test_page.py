@@ -461,4 +461,4 @@ console.log(JSON.stringify([one, two, JSON.stringify(second), Array.isArray(seco
 
 
 def test_the_quantum_hum_sits_under_quantum_travel():
-    assert '"vtol", "quantum", "quantum_hum", "wormhole"' in PAGE
+    assert '"vtol", "quantum", "quantum_hum", "wormhole", "wormhole_tunnel"' in PAGE

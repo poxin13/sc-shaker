@@ -32,9 +32,21 @@ VTOL_MAX = 12.0          # s; no VTOL swing takes longer than this
 GFORCE_TAU = 0.3         # s; how slowly the G-force rumble follows the acceleration
 VTOL_STILL = 0.25        # s; a value that has not moved this long is parked
 
-# The game's jump point shakes, and how much of each to play. The approach and
-# the exit are turned down a little against the tunnel.
-_WORM_FIELDS = (("sc.raw.e4.m54", 0.7), ("sc.raw.e4.m55", 0.8), ("sc.raw.e4.m56", 1.0))
+# The game's jump point shakes, and how much of each to play: the gate (the
+# approach and exit, then the moment of entry) on Jump points, the tunnel on
+# Jump tunnel. The gate is turned down a little against the tunnel.
+_GATE_FIELDS = (("sc.raw.e4.m54", 0.7), ("sc.raw.e4.m55", 0.8))
+_TUNNEL_FIELDS = (("sc.raw.e4.m56", 1.0),)
+
+
+def _shake(props: dict, fields: tuple) -> float | None:
+    """The strongest of `fields`, weighted; None if the frame has none of them."""
+    out = None
+    for key, weight in fields:
+        value = num(props.get(key))
+        if value is not None:
+            out = max(out or 0.0, weight * value)
+    return out
 
 
 class ShipEffects:
@@ -56,6 +68,7 @@ class ShipEffects:
         self._actual = 0.0             # the ship's acceleration, last frame
         self._worm_until = 0.0         # in or at a jump point until then
         self._last_worm = 0.0
+        self._worm_buffet = "wormhole" # who a buffet belongs to: the gate or "wormhole_tunnel"
         self._qt = False               # in quantum travel
         self._qt_frame: tuple | None = None
         self._qt_same = 0
@@ -167,7 +180,7 @@ class ShipEffects:
                 if (self._over > SPIKE_FRAMES and now < self._worm_until
                         and now - self._last_worm > WORM_GAP):
                     self._last_worm = now
-                    eng.trigger("wormhole", min(WORM_MAX, strength))
+                    eng.trigger(self._worm_buffet, min(WORM_MAX, strength))
             elif self._over:
                 # A frame of exact zeros is the quantum drive taking hold, which
                 # throws one wild frame of its own on the way in.
@@ -190,15 +203,15 @@ class ShipEffects:
             eng.set_level("gforce", unit(self._g, ref["gforce"], dead=30.0, curve=2.0))
 
         # ---- jump point: the game's own shake, 0..1 ----
-        worm = None
-        for key, weight in _WORM_FIELDS:
-            value = num(props.get(key))
-            if value is not None:
-                worm = max(worm or 0.0, weight * value)
-        if worm is not None:
-            if worm > 0.02:
+        gate, tunnel = _shake(props, _GATE_FIELDS), _shake(props, _TUNNEL_FIELDS)
+        if gate is not None or tunnel is not None:
+            if max(gate or 0.0, tunnel or 0.0) > 0.02:
                 self._worm_until = now + WORM_HOLD
-            eng.set_level("wormhole", worm)
+                self._worm_buffet = "wormhole_tunnel" if (tunnel or 0.0) >= (gate or 0.0) else "wormhole"
+        if gate is not None:
+            eng.set_level("wormhole", gate)
+        if tunnel is not None:
+            eng.set_level("wormhole_tunnel", tunnel)
 
         # ---- ship power: 0 off, 1 on ----
         power = props.get("sc.raw.e3.m4")

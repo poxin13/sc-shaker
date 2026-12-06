@@ -920,7 +920,7 @@ winBtn.addEventListener("click", () => {
 // ---------- the effects, from the app ----------
 // Each goes in its panel's column. Flight puts the rows with an option first,
 // as the design lays them out; the other columns keep the app's order.
-const ROW_ORDER = ["gforce", "maneuver", "thrust", "speed", "vtol", "quantum", "quantum_hum", "wormhole"];
+const ROW_ORDER = ["gforce", "maneuver", "thrust", "speed", "vtol", "quantum", "quantum_hum", "wormhole", "wormhole_tunnel"];
 const rank = (fx) => { const i = ROW_ORDER.indexOf(fx.id); return i < 0 ? ROW_ORDER.length : i; };
 fetch("/api/meta").then((r) => r.json()).then((meta) => {
   for (const fx of meta.slice().sort((a, b) => rank(a) - rank(b))) {
