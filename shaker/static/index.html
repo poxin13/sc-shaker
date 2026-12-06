@@ -419,17 +419,17 @@
           <p class="lede">In a ship.</p>
           <div id="rows-systems"></div>
         </section>
+        <section class="panel" id="foot">
+          <h2>On foot and EVA</h2>
+          <p class="lede">Your own weapons, steps and suit thrusters.</p>
+          <div id="rows-foot"></div>
+        </section>
+      </div>
+      <div class="col" id="col-mix">
         <section class="panel" id="mix">
           <h2>Mix</h2>
           <p class="lede">How everything plays together.</p>
           <div id="rows-mix"></div>
-        </section>
-      </div>
-      <div class="col" id="col-foot">
-        <section class="panel">
-          <h2>On foot and EVA</h2>
-          <p class="lede">Your own weapons, steps and suit thrusters.</p>
-          <div id="rows-foot"></div>
         </section>
       </div>
     </div>
@@ -920,7 +920,7 @@ winBtn.addEventListener("click", () => {
 // ---------- the effects, from the app ----------
 // Each goes in its panel's column. Flight puts the rows with an option first,
 // as the design lays them out; the other columns keep the app's order.
-const ROW_ORDER = ["gforce", "maneuver", "thrust", "speed", "vtol", "quantum", "wormhole"];
+const ROW_ORDER = ["gforce", "maneuver", "thrust", "speed", "vtol", "quantum", "quantum_hum", "wormhole"];
 const rank = (fx) => { const i = ROW_ORDER.indexOf(fx.id); return i < 0 ? ROW_ORDER.length : i; };
 fetch("/api/meta").then((r) => r.json()).then((meta) => {
   for (const fx of meta.slice().sort((a, b) => rank(a) - rank(b))) {

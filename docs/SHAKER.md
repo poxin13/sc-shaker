@@ -256,10 +256,12 @@ four tabs; the last one you used is remembered.
 - **Effects**: the live signal to the shaker, then four columns. *Weapons and
   hits* (Ship guns, Missile launches, Explosions, Collisions, Incoming hits,
   Turret turning). *Flight* (G-force, Turning, Thrust, Speed, VTOL thrusters,
-  Quantum travel, Jump points). *Ship systems* (Engine idle, Power up and down,
-  Landing gear, Seats and flight mode), with the **Mix** sliders under it.
-  *On foot and EVA* (Your weapons, Footsteps, Jump landings, Suit thrusters,
-  Heartbeat). Each row has a slider, **On/Off** and **Test**; point at the
+  Quantum travel, Quantum hum, Jump points). *Ship systems* (Engine idle, Power
+  up and down, Landing gear, Seats and flight mode), with *On foot and EVA*
+  (Your weapons, Footsteps, Jump landings, Suit thrusters, Heartbeat) under it.
+  **Mix** is the last column. Quantum travel is the drive winding up as the jump
+  starts and the thump as you drop out; Quantum hum is the hum in between, so it
+  can be turned down or off on its own. Each row has a slider, **On/Off** and **Test**; point at the
   **?** after the effect's name to see what you will feel. On a 1920 x 1080 screen at 100% display scaling it fits
   without scrolling.
 - **Shaker setup**: **Sound card** (the output, **Send to** both channels, left
@@ -306,7 +308,7 @@ a lower one is much stronger: a hum that is already playing gets a 1.5x head
 start, so two close ones do not trade places all the time. A hum you are
 testing always plays. A hum that is switched off takes no place; one that is
 only turned down keeps its place. The list holds the ship hums (G-force,
-Turning, Thrust, VTOL thrusters, Turret turning, Quantum travel, Jump points,
+Turning, Thrust, VTOL thrusters, Turret turning, Quantum hum, Jump points,
 Speed, Engine idle). On foot there is one hum (Suit thrusters), so no list.
 
 ### The Mix sliders
@@ -432,11 +434,12 @@ are worked out here from the ship's motion; the game sends nothing for them,
 nor for fall damage. The game also flags boosting, which nothing here uses yet.
 
 Still not recorded: ground vehicles (waiting for the 5.0 changes), grenade
-throws, and being hit while on foot. No real quantum jump has been recorded
-since the Arena Commander spawn fix. A spawn freezes the ship frame with every
-value exactly zero, and the fix treats only a freeze with non-zero values as
-quantum travel. A real jump is covered by tests built by hand, not by a
-recording.
+throws, and being hit while on foot. A spawn freezes the ship frame with every
+value exactly zero, and only a freeze with non-zero values counts as quantum
+travel. A real quantum jump recorded after that fix (about 94 s of travel)
+played the wind-up as the jump started, the hum throughout, and the drop-out
+on arrival. The game sends nothing while the drive spools up, so the wind-up
+plays as the jump itself begins.
 
 The **Game connection** list on the App tab shows which event
 types your own sessions produce; unnamed ones there are the candidates for new

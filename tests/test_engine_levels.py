@@ -27,7 +27,7 @@ OLD_RMS = {
     "thrust": 0.1633,
     "speed": 0.2825,
     "maneuver": 0.1797,
-    "quantum": 0.2080,
+    "quantum_hum": 0.2080,
     "wormhole": 0.0414,
 }
 
@@ -103,7 +103,7 @@ def test_speed_alone_is_steady(clock):
 
 
 def test_quantum_hum_is_steady(clock):
-    assert swing(envelope(play(clock, {"quantum": 1.0}))) < 0.10
+    assert swing(envelope(play(clock, {"quantum_hum": 1.0}))) < 0.10
 
 
 def test_wormhole_keeps_its_surge(clock):
@@ -194,7 +194,7 @@ def test_each_meter_shows_its_own_effect(clock):
     run(clock, e, {"speed": 0.8, "thrust": 0.8}, 1.0)
     assert e.activity["speed"] == pytest.approx(0.8 * 0.5, rel=0.05)   # not the sum
     assert e.activity["thrust"] > 0.1
-    assert e.activity["quantum"] == 0.0
+    assert e.activity["quantum_hum"] == 0.0
 
 
 @pytest.mark.parametrize("effect", [k for k in engine.LEVELS if k not in engine.HITS])

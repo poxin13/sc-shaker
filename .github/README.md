@@ -38,7 +38,7 @@ What you feel:
 | Speed (off until you switch it on) | |
 | Engine idle (off until you switch it on) | |
 | Landing gear travelling and locking | |
-| Quantum travel: the drive winding up, the jump, dropping out | |
+| Quantum travel: the drive winding up and dropping out, with the hum in between on a slider of its own | |
 | Jump points: the pull at the gate and the tunnel's buffeting | |
 | Power up and down | |
 | Taking or leaving a seat | |

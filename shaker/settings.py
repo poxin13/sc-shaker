@@ -48,9 +48,12 @@ EFFECTS: dict[str, dict[str, Any]] = {
     "idle": {"kind": "level", "gain": 0.18, "group": "ship", "panel": "systems", "on": False,
         "label": "Engine idle",
         "hint": "A low, steady hum while the ship is powered."},
-    "quantum": {"kind": "level", "gain": 0.15, "group": "ship", "panel": "flight",
+    "quantum": {"kind": "hit", "gain": 0.15, "group": "ship", "panel": "flight",
         "label": "Quantum travel",
-        "hint": "The drive winding up, a hum for the jump, and a thump as you drop out."},
+        "hint": "The drive winding up as the jump starts, and a thump as you drop out."},
+    "quantum_hum": {"kind": "level", "gain": 0.15, "group": "ship", "panel": "flight",
+        "label": "Quantum hum",
+        "hint": "A steady hum for as long as you are in quantum travel."},
     "wormhole": {"kind": "level", "gain": 0.40, "group": "ship", "panel": "flight",
         "label": "Jump points",
         "hint": "The pull at a jump point and the buffeting inside the tunnel."},
@@ -92,19 +95,25 @@ OPTIONS: tuple[str, ...] = ("size_pitch", "g_drop", "steady_maneuver", "rough_th
 # Most important first, per section. Used when "hum_cap" limits the hums.
 DEFAULT_ORDER: dict[str, list[str]] = {
     "ship": ["shipgun", "missile", "explosion", "impact", "hit_taken", "gforce", "maneuver",
-             "thrust", "vtol", "turret", "quantum", "wormhole", "speed", "idle", "power",
+             "thrust", "vtol", "turret", "quantum", "quantum_hum", "wormhole", "speed", "idle", "power",
              "gear", "ship"],
     "foot": [k for k, v in EFFECTS.items() if v["group"] == "foot"],
 }
 
 
+# An effect that was split out of another, and the one it came from. A saved
+# file from before the split gives it the old effect's slider and place.
+SPLIT_FROM: dict[str, str] = {"quantum_hum": "quantum"}
+
+
 def effect_order(settings: dict[str, Any], group: str) -> list[str]:
     """The saved priority order of a section, complete and without strangers.
 
-    Unknown ids and repeats are dropped; ids the saved list lacks follow in the
-    default order, and any the default order lacks too (a new effect, or a
-    section without one) come last, in EFFECTS order. A section with no
-    effects gives an empty list.
+    Unknown ids and repeats are dropped; an effect split out of another goes
+    right after it; other ids the saved list lacks follow in the default order,
+    and any the default order lacks too (a new effect, or a section without
+    one) come last, in EFFECTS order. A section with no effects gives an empty
+    list.
     """
     saved = (settings.get("order") or {}).get(group)
     members = {k for k, v in EFFECTS.items() if v["group"] == group}
@@ -112,6 +121,10 @@ def effect_order(settings: dict[str, Any], group: str) -> list[str]:
     for k in saved if isinstance(saved, list) else []:
         if isinstance(k, str) and k in members and k not in out:
             out.append(k)
+    if out:
+        for new, old in SPLIT_FROM.items():
+            if new in members and new not in out and old in out:
+                out.insert(out.index(old) + 1, new)
     out += [k for k in DEFAULT_ORDER.get(group, []) if k not in out]
     out += [k for k in EFFECTS if k in members and k not in out]
     return out
@@ -251,6 +264,12 @@ class Settings:
 
             effects = patch.get("effects")
             if isinstance(effects, dict):
+                # A whole settings file from before a split: the new effect
+                # starts where the one it came from was. A patch from the page
+                # names one effect, never all of them.
+                for new, old in SPLIT_FROM.items():
+                    if new not in effects and set(EFFECTS) - set(SPLIT_FROM) <= set(effects):
+                        effects = {**effects, new: effects[old]}
                 for name, val in effects.items():
                     if name in d["effects"] and isinstance(val, dict):
                         cur = d["effects"][name]

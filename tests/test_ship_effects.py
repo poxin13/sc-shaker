@@ -10,7 +10,7 @@ def test_all_zero_freeze_is_not_quantum(rig):
     for _ in range(40):
         rig.send(ship_frame(orientation=(0.0, 0.0, 0.0), power=1))
     assert rig.engine.fired("quantum") == []
-    assert rig.engine.level_at("quantum", rig.t) == 0.0
+    assert rig.engine.level_at("quantum_hum", rig.t) == 0.0
 
 
 def test_freeze_after_flying_is_quantum(rig):
@@ -19,7 +19,7 @@ def test_freeze_after_flying_is_quantum(rig):
     for _ in range(30):
         rig.send(ship_frame(speed=0.0, demand=20.0))   # identical frames, speed exactly 0
     assert len(rig.engine.fired("quantum")) == 1
-    assert rig.engine.level_at("quantum", rig.t) == 1.0
+    assert rig.engine.level_at("quantum_hum", rig.t) == 1.0
 
 
 def test_sitting_down_mid_jump_still_hums(rig):
@@ -32,7 +32,7 @@ def test_sitting_down_mid_jump_still_hums(rig):
 @pytest.mark.parametrize("name", ["hum_spawn", "a_spawn", "missile_spawn"])
 def test_spawn_clips_play_no_quantum(name, monkeypatch):
     e = replay(name, monkeypatch).engine
-    assert e.fired("quantum") == [] and not any(l for _, l in e.levels.get("quantum", []))
+    assert e.fired("quantum") == [] and not any(l for _, l in e.levels.get("quantum_hum", []))
 
 
 def test_explosion_sized_by_intensity(rig):

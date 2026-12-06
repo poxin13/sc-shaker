@@ -75,8 +75,9 @@ HITS: dict[str, list[tuple[float, float, float, float, float, float]]] = {
                   (1.10, 58.0, 36.0, 0.040, 0.090, 0.70)],    # systems latch
     "power.off": [(0.00, 58.0, 36.0, 0.040, 0.080, 0.60),     # contactor
                   (0.03, 50.0, 22.0, 0.600, 0.700, 1.00)],    # spooling down
-    # The two below belong to continuous effects and share their faders.
+    # The buffets belong to Jump points, a continuous effect, and share its fader.
     "wormhole":  [(0.00, 48.0, 28.0, 0.070, 0.200, 0.90)],    # a buffet in the tunnel
+    # Quantum travel: the thumps only; the hum in between is Quantum hum.
     "quantum":   [(0.00, 24.0, 58.0, 0.450, 0.550, 1.00),     # the drive winding up
                   (0.42, 56.0, 30.0, 0.060, 0.200, 0.80)],    # and letting go
     "quantum.exit": [(0.00, 60.0, 24.0, 0.120, 0.380, 1.00)], # dropping out
@@ -114,7 +115,7 @@ LEVEL_PITCH: dict[str, tuple[float, float]] = {
     "maneuver": (46.0, 0.0),
     "gforce":   (24.0, 6.0),
     "idle":     (26.0, 0.0),
-    "quantum":  (32.0, 0.0),
+    "quantum_hum": (32.0, 0.0),
     "vtol":     (36.0, 6.0),
     "turret":   (40.0, 8.0),
     "eva":      (44.0, 6.0),
@@ -591,7 +592,7 @@ class Engine:
                     # A little more of the harmonic as the load climbs; 0.65 is
                     # about as loud as the three-partial rumble it replaced.
                     w1, w2 = (0.65 * w for w in _colour(0.15 + 0.10 * level))
-                elif k == "quantum":
+                elif k == "quantum_hum":
                     # A steady hum whose colour drifts slowly, a little like the
                     # wormhole but without its surge; 0.73 is about as loud as
                     # the two-tone hum it replaced.

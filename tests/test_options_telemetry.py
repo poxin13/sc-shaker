@@ -46,7 +46,7 @@ def test_a_crash_that_ends_the_flight_stops_every_ship_hum(rig, monkeypatch):
     rig.send(ship_frame(demand=50.0, actual=5000.0, speed=200.0))
     rig.send({"sc.actor.heart_rate": 70.0}, dt=0.1)
     stopped = {k for k, calls in rig.engine.levels.items() if calls[-1] == (rig.t, 0.0)}
-    assert stopped == {"thrust", "speed", "maneuver", "gforce", "idle", "quantum", "wormhole",
+    assert stopped == {"thrust", "speed", "maneuver", "gforce", "idle", "quantum_hum", "wormhole",
                        "vtol", "turret", "rover"}       # not EVA thrusters
 
 

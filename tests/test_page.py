@@ -366,7 +366,7 @@ def test_reorder_controls():
 
 
 def test_effects_columns_and_options():
-    for i in ("col-weapons", "col-flight", "col-systems", "col-foot", "mix", "hum-cap", "priority"):
+    for i in ("col-weapons", "col-flight", "col-systems", "col-mix", "foot", "mix", "hum-cap", "priority"):
         assert f'id="{i}"' in PAGE or f'id: "{i}"' in PAGE
     for text in ("Bigger hits feel deeper", "Incoming hits cut through", "Drops the tone", "Flutter",
                  "Steady", "Smooth", "Rough", "Keep at most", "hums at once", "Which ones win",
@@ -389,8 +389,8 @@ def test_effect_names_have_a_question_mark_with_an_instant_tip():
     assert 'title: hint || ""' not in PAGE
 
 
-def test_columns_in_order_with_mix_under_ship_systems():
-    at = [PAGE.index(f'id="{i}"') for i in ("col-weapons", "col-flight", "col-systems", "mix", "col-foot")]
+def test_columns_in_order_with_on_foot_under_ship_systems_and_mix_last():
+    at = [PAGE.index(f'id="{i}"') for i in ("col-weapons", "col-flight", "col-systems", "foot", "col-mix", "mix")]
     assert at == sorted(at)
     assert PAGE.index('id="col-flight"') < PAGE.index('id="priority"') < PAGE.index('id="col-systems"')
 
@@ -458,3 +458,7 @@ console.log(JSON.stringify([one, two, JSON.stringify(second), Array.isArray(seco
     assert json.loads(two) == {"order": {"ship": ["a", "b"], "foot": ["c"]}}
     assert json.loads(three) == {"order": {"ship": ["b", "a"], "foot": ["c"]}}
     assert is_list is True
+
+
+def test_the_quantum_hum_sits_under_quantum_travel():
+    assert '"vtol", "quantum", "quantum_hum", "wormhole"' in PAGE

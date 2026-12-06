@@ -121,7 +121,7 @@ class ShipEffects:
                 self._qt = qt
                 eng.trigger("quantum", 1.0, variant=None if qt else "exit")
             if qt:
-                eng.set_level("quantum", 1.0)
+                eng.set_level("quantum_hum", 1.0)
             # accel_alt is the same thrust demand, except that it reads zero
             # once the ship is standing on its gear, where accel freezes at
             # its last value. The dead zone hides the thrust that only holds
