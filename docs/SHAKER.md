@@ -258,7 +258,8 @@ four tabs; the last one you used is remembered.
   Turret turning). *Flight* (G-force, Turning, Thrust, Speed, VTOL thrusters,
   Quantum travel, Quantum hum, Jump points, Jump tunnel). *Ship systems* (Engine idle, Power
   up and down, Landing gear, Seats and flight mode), with *On foot and EVA*
-  (Your weapons, Footsteps, Jump landings, Suit thrusters, Heartbeat) under it.
+  (Your weapons, Tractor beam, Footsteps, Jump landings, Suit thrusters,
+  Heartbeat) under it.
   **Mix** is the last column. Quantum travel is the drive winding up as the jump
   starts and the thump as you drop out; Quantum hum is the hum in between, so it
   can be turned down or off on its own. Jump points is the gate (the pull as you
@@ -313,7 +314,7 @@ start, so two close ones do not trade places all the time. A hum you are
 testing always plays. A hum that is switched off takes no place; one that is
 only turned down keeps its place. The list holds the ship hums (G-force,
 Turning, Thrust, VTOL thrusters, Turret turning, Quantum hum, Jump points,
-Jump tunnel, Speed, Engine idle). On foot there is one hum (Suit thrusters), so no list.
+Jump tunnel, Speed, Engine idle). On foot there are two hums (Tractor beam, Suit thrusters), so no list.
 
 ### The Mix sliders
 
@@ -412,7 +413,11 @@ really hold. The notes at the top of `shaker/telemetry.py` have the details.
 The Arrow's crash sent no impact event, so a ship collision is also detected
 from acceleration the thrusters did not ask for, sized by the speed lost.
 
-Your weapons (hand-held) have only been seen in upstream's recording. Footsteps and
+Your weapons (hand-held) have only been seen in upstream's recording. A tractor
+beam, recorded on 2026-12-06, uses the same stream but holds the shot flag up for
+as long as it is on (a gun raises it for one frame per shot), with a low, steady
+recoil reading; a flag held for four frames or more plays as Tractor beam.
+Other multitool beams have not been recorded and may land there too. Footsteps and
 the game's own impact event (8) turned up again in the recordings of
 2026-12-04 and 05 below, event 8 with explosions rather than a crash.
 

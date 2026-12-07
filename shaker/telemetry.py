@@ -105,6 +105,10 @@ mapping.EVENT_NAMES.update({5: "ship_gun_shot", 6: "missile_launch",
 
 SHOT_GAP = 0.020         # s; shortest time between two weapon kicks (an
                          # Arrow's fast guns fire every 28 ms)
+BEAM_FRAMES = 4          # frames the shot flag stays up before it counts as a
+                         # beam (a gun flags one frame per shot)
+TRACTOR_FULL = 0.03      # recoil reading of a beam at full strength (a tractor
+                         # beam reads about 0.03 as it grabs, 0.015-0.02 holding)
 
 LOG_EVERY = 60.0         # s; an event that keeps failing is logged once a minute
 
@@ -127,6 +131,8 @@ class TelemetrySink:
 
         self._recoil = 0.0
         self._last_shot = 0.0
+        self._held = 0                 # frames in a row with the shot flag up
+        self._beam = False             # a tractor beam is on
         self._log_after = 0.0          # no failure is logged again before this
 
     @property
@@ -184,16 +190,24 @@ class TelemetrySink:
         # Hand-held weapons: the game flags the first shot of a burst, then
         # streams the recoil decay every frame. A fresh jump in that envelope
         # is the next shot, so automatic fire still gets one kick per round.
+        # The tractor beam holds the flag up for as long as it is on instead:
+        # a held flag kicks only on its first frame, and past BEAM_FRAMES it
+        # is the beam, a hum of its own that follows the beam's reading.
         # Ignored while seated, where the per-shot event above covers it.
         recoil = mag(props, "sc.weapon.recoil")
         if recoil is not None:
             full = ref["recoil"]
             flagged = bool(props.get("sc.weapon.shot_fired"))
-            jumped = recoil > self._recoil * 1.25 + 0.15 * full
-            if not seated and (flagged or jumped) and now - self._last_shot > SHOT_GAP:
+            self._held = self._held + 1 if flagged else 0
+            jumped = not flagged and recoil > self._recoil * 1.25 + 0.15 * full
+            if not seated and (self._held == 1 or jumped) and now - self._last_shot > SHOT_GAP:
                 strength = max(0.35, unit(recoil, full))
                 eng.trigger("weapon", strength)
                 self._last_shot = now
+            beam = not seated and self._held >= BEAM_FRAMES
+            if beam or self._beam:
+                eng.set_level("tractor", max(0.3, unit(recoil, TRACTOR_FULL)) if beam else 0.0)
+            self._beam = beam
             self._recoil = recoil
 
         self.character.update(props, now, seated)

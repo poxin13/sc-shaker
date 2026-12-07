@@ -27,11 +27,11 @@ What you feel:
 | In a ship | On foot |
 |---|---|
 | Ship guns, one kick per shot | Hand-held weapon recoil |
-| Missile launch | Footsteps (off until you switch it on) |
-| Explosions, sized by the game's own intensity | Heartbeat (off until you switch it on) |
-| Incoming hits | Jump landings, harder the further you fell |
-| Collisions and hard landings, sized by the hit | Suit thrusters |
-| Thrust and turning | |
+| Missile launch | Tractor beam, a soft hum while it pulls |
+| Explosions, sized by the game's own intensity | Footsteps (off until you switch it on) |
+| Incoming hits | Heartbeat (off until you switch it on) |
+| Collisions and hard landings, sized by the hit | Jump landings, harder the further you fell |
+| Thrust and turning | Suit thrusters |
 | VTOL nozzles tilting | |
 | Turret turning, by how fast you turn | |
 | G-force in hard turns and burns | |
