@@ -22,6 +22,9 @@ CRASH_LINK = 0.15        # s; an event 8 this soon after a collision is part of 
 SPIKE_FRAMES = 3         # a collision is over within this many frames; a push
                          # that lasts longer is something else
 SPIKE_WAIT = 0.08        # s; if the ship frames stop mid-spike, play it anyway
+BOOST_THRUST = 20.0      # m/s^2 the engines must push before a boost is felt: the
+                         # flag also blips as the gear starts moving on a planet
+ATMOSPHERE_FULL = 0.3    # the game's atmosphere rumble at full strength (0.37 recorded)
 WORM_HOLD = 1.0          # s the jump point still counts after its last shake
 WORM_GAP = 0.6           # s between buffets in the tunnel
 WORM_MAX = 0.6           # the strongest a buffet gets; the pull at the mouth
@@ -73,6 +76,7 @@ class ShipEffects:
         self._actual = 0.0             # the ship's acceleration, last frame
         self._worm_until = 0.0         # in or at a jump point until then
         self._last_worm = 0.0
+        self._boost = False            # the game's boost flag
         self._worm_buffet = "wormhole" # who a buffet belongs to: the gate or "wormhole_tunnel"
         self._qt = False               # in quantum travel
         self._qt_frame: tuple | None = None
@@ -150,6 +154,7 @@ class ShipEffects:
             if self._qt:
                 thrust = 0.0           # frozen at whatever it read as the jump began
             eng.set_level("thrust", unit(thrust, ref["accel"], dead=7.0, curve=0.7))
+            eng.set_level("boost", 1.0 if self._boost and thrust >= BOOST_THRUST else 0.0)
             self._demands.append((now, thrust))
             while now - self._demands[0][0] > DEMAND_WINDOW:
                 self._demands.popleft()
@@ -206,6 +211,22 @@ class ShipEffects:
             if self._qt:
                 self._g = 0.0
             eng.set_level("gforce", unit(self._g, ref["gforce"], dead=30.0, curve=2.0))
+
+        # ---- the game's own vibration channels (event 4), each 0..1 ----
+        # Boost is a flag; it is played with the thrust frame above. The hit
+        # rumble is a short shake after each hit that stacks up under fire.
+        # The atmosphere rumble builds with speed through air.
+        boost = num(props.get("sc.raw.e4.m41"))
+        if boost is not None:
+            self._boost = boost > 0.5
+            if not self._boost:
+                eng.set_level("boost", 0.0)
+        rumble = num(props.get("sc.raw.e4.m53"))
+        if rumble is not None:
+            eng.set_level("hit_rumble", min(1.0, max(0.0, rumble)))
+        air = num(props.get("sc.raw.e4.m43"))
+        if air is not None:
+            eng.set_level("atmosphere", unit(air, ATMOSPHERE_FULL))
 
         # ---- jump point: the game's own shake, 0..1 ----
         gate, tunnel = _shake(props, _GATE_FIELDS), _shake(props, _TUNNEL_FIELDS)

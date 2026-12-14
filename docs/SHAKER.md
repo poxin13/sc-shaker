@@ -217,7 +217,7 @@ without a change.
 The slider levels you start with were tuned on a Dayton BST-1 under one seat
 and checked with a phone lying on that seat. The frequency defaults (22 to 70 Hz,
 centred on 31) are only a starting point: tune them to your own seat.
-Speed, Engine idle, Footsteps and Heartbeat start switched off. A shaker's rated
+Speed, Engine idle, Hit rumble, Footsteps and Heartbeat start switched off. A shaker's rated
 range is measured unmounted; what you feel depends on the seat it is bolted
 to, and on how low your amplifier goes.
 
@@ -255,7 +255,8 @@ four tabs; the last one you used is remembered.
 
 - **Effects**: the live signal to the shaker, then four columns. *Weapons and
   hits* (Ship guns, Missile launches, Countermeasures, Explosions, Collisions,
-  Incoming hits, Turret turning). *Flight* (G-force, Turning, Thrust, Speed, VTOL thrusters,
+  Incoming hits, Hit rumble, Turret turning). *Flight* (G-force, Turning, Thrust, Boost, Speed,
+  Atmosphere, VTOL thrusters,
   Quantum travel, Quantum hum, Jump points, Jump tunnel). *Ship systems* (Engine idle, Power
   up and down, Landing gear, Seats and flight mode), with *On foot and EVA*
   (Your weapons, Beam weapons, Tractor beam, Footsteps, Jump landings, Suit thrusters,
@@ -313,7 +314,7 @@ a lower one is much stronger: a hum that is already playing gets a 1.5x head
 start, so two close ones do not trade places all the time. A hum you are
 testing always plays. A hum that is switched off takes no place; one that is
 only turned down keeps its place. The list holds the ship hums (G-force,
-Turning, Thrust, VTOL thrusters, Turret turning, Quantum hum, Jump points,
+Turning, Thrust, Boost, VTOL thrusters, Turret turning, Hit rumble, Quantum hum, Jump points,
 Jump tunnel, Speed, Engine idle). On foot there are three hums (Beam weapons, Tractor beam, Suit thrusters), so no list.
 
 ### The Mix sliders
@@ -426,6 +427,14 @@ says you are operating a turret, but has not been recorded here. Several of
 these meanings were first written down in the field list of the
 SC-Motion-Haptic-Bridge project (github.com/DMUSER15/SC-Motion-Haptic-Bridge)
 and were checked against our own recordings before use.
+
+The game also sends vibration channels of its own, each from 0 to 1. Three
+are played as they come: Boost (a flag, felt only while the engines push at
+least 20 m/s², because it also blips as the gear starts moving on a planet),
+Hit rumble (a shake of about 0.15 s after each hit, which stacks up under
+heavy fire; it doubles Incoming hits, so it starts switched off) and
+Atmosphere (it builds with speed through air; seen in one short recording,
+reaching 0.37).
 
 Every gun on a ship posts the per-shot event, whoever fires it: point defence
 and other turrets too, even while you walk around inside. Recordings of

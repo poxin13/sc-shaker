@@ -32,11 +32,13 @@ What you feel:
 | Explosions, sized by the game's own intensity | Footsteps (off until you switch it on) |
 | Incoming hits, sized by the damage, harder on the hull | Heartbeat (off until you switch it on) |
 | Collisions and hard landings, sized by the hit | Jump landings, harder the further you fell |
-| Thrust and turning | Suit thrusters |
+| Hit rumble, the game's own shake under fire (off until you switch it on) | Suit thrusters |
+| Thrust, boost and turning | |
 | VTOL nozzles tilting | |
 | Turret turning, by how fast you turn | |
 | G-force in hard turns and burns | |
 | Speed (off until you switch it on) | |
+| Atmosphere, a rumble that builds with speed through air | |
 | Engine idle (off until you switch it on) | |
 | Landing gear travelling and locking | |
 | Quantum travel: the drive winding up and dropping out, with the hum in between on a slider of its own | |
@@ -224,7 +226,7 @@ game uses. It walks, fires a hand-held burst, takes off, raises the gear, fires
 the ship's guns and a missile, flies a jump point, makes a quantum jump and
 crashes, so the effects it covers play once. It does not cover Explosions,
 Incoming hits, VTOL thrusters, Turret turning, Jump landings or Suit thrusters.
-Speed, Engine idle, Footsteps and Heartbeat start switched off; turn them on
+Speed, Engine idle, Hit rumble, Footsteps and Heartbeat start switched off; turn them on
 first to feel those too.
 
 ```powershell

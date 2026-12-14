@@ -124,6 +124,9 @@ LEVEL_PITCH: dict[str, tuple[float, float]] = {
     "eva":      (44.0, 6.0),
     "tractor":  (38.0, 6.0),
     "beam":     (42.0, 8.0),
+    "boost":    (32.0, 0.0),
+    "atmosphere": (26.0, 10.0),   # climbs with the air's push
+    "hit_rumble": (34.0, 6.0),
     "wormhole": (30.0, 8.0),
     "wormhole_tunnel": (30.0, 8.0),
 }

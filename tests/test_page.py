@@ -461,4 +461,8 @@ console.log(JSON.stringify([one, two, JSON.stringify(second), Array.isArray(seco
 
 
 def test_the_quantum_hum_sits_under_quantum_travel():
-    assert '"vtol", "quantum", "quantum_hum", "wormhole", "wormhole_tunnel"' in PAGE
+    order = re.search(r"const ROW_ORDER = \[([^\]]*)\]", PAGE).group(1)
+    ids = re.findall(r'"(\w+)"', order)
+    assert ids.index("quantum_hum") == ids.index("quantum") + 1
+    assert ids.index("wormhole_tunnel") == ids.index("wormhole") + 1
+    assert ids.index("boost") == ids.index("thrust") + 1 and ids.index("atmosphere") == ids.index("speed") + 1

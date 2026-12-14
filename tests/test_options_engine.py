@@ -251,6 +251,8 @@ def test_a_switched_off_thud_does_not_cut_guns_or_count(clock):
 
 
 FOUR = {"gforce": 0.8, "maneuver": 0.8, "thrust": 0.8, "speed": 0.8}
+# The order of the ship hums when the numbers in the place tests below were worked out.
+PLACES = [k for k in DEFAULTS["order"]["ship"] if k not in ("boost", "atmosphere", "hit_rumble")]
 
 
 def _capped(clock, levels, order=None, cap=3, seconds=1.0):
@@ -273,7 +275,7 @@ def test_your_order_decides(clock):
 
 
 def test_a_strong_low_hum_beats_a_faint_high_one(clock):
-    e = _capped(clock, {"gforce": 0.8, "maneuver": 0.15, "thrust": 0.8, "speed": 1.0})
+    e = _capped(clock, {"gforce": 0.8, "maneuver": 0.15, "thrust": 0.8, "speed": 1.0}, order=PLACES)
     assert e._cap_gain["maneuver"] < 0.05 and e._cap_gain["speed"] > 0.95
 
 
@@ -305,7 +307,7 @@ def test_a_silenced_hum_glides(clock):
 
 
 def test_the_margin_holds_a_place(clock):
-    s = owner_settings(); s["hum_cap"] = 3
+    s = owner_settings(); s["hum_cap"] = 3; s["order"] = {"ship": PLACES}
     e = engine.Engine(s, SR)
     run(clock, e, {"gforce": 0.8, "maneuver": 0.15, "thrust": 0.8, "speed": 1.0}, 1.0)
     run(clock, e, {"gforce": 0.8, "maneuver": 0.2, "thrust": 0.8, "speed": 1.0}, 1.0)

@@ -105,8 +105,9 @@ def test_options_in_a_new_file_are_kept(tmp_path):
 
 def test_every_effect_has_a_panel():
     panels = {k: v["panel"] for k, v in EFFECTS.items()}
-    assert {k for k, p in panels.items() if p == "weapons"} == {"shipgun", "missile", "countermeasure", "explosion", "impact", "hit_taken", "turret"}
-    assert {k for k, p in panels.items() if p == "flight"} == {"gforce", "maneuver", "thrust", "speed", "vtol", "quantum", "quantum_hum", "wormhole", "wormhole_tunnel"}
+    assert {k for k, p in panels.items() if p == "weapons"} == {"shipgun", "missile", "countermeasure", "explosion", "impact", "hit_taken", "hit_rumble", "turret"}
+    assert {k for k, p in panels.items() if p == "flight"} == {"gforce", "maneuver", "thrust", "boost", "speed", "atmosphere", "vtol", "quantum", "quantum_hum",
+                                                           "wormhole", "wormhole_tunnel"}
     assert {k for k, p in panels.items() if p == "systems"} == {"idle", "power", "gear", "ship"}
     assert {k for k, p in panels.items() if p == "foot"} == {k for k, v in EFFECTS.items() if v["group"] == "foot"}
 
@@ -167,13 +168,13 @@ def test_files_without_hum_low_load_with_zero(tmp_path):
 
 def test_defaults_are_the_slider_levels_tuned_on_the_tested_rig():
     from shaker.settings import DEFAULTS as d
-    levels = {"shipgun": 0.35, "missile": 0.75, "countermeasure": 0.30, "explosion": 0.60, "impact": 0.85, "hit_taken": 0.90,
+    levels = {"shipgun": 0.35, "missile": 0.75, "countermeasure": 0.30, "explosion": 0.60, "impact": 0.85, "hit_taken": 0.90, "hit_rumble": 0.25, "boost": 0.20, "atmosphere": 0.25,
               "thrust": 0.22, "speed": 0.08, "maneuver": 0.20, "gforce": 0.30, "idle": 0.18,
               "quantum": 0.15, "quantum_hum": 0.15, "wormhole": 0.40, "wormhole_tunnel": 0.40, "power": 0.25, "gear": 0.50, "vtol": 0.20,
               "turret": 0.15, "ship": 0.35, "weapon": 0.55, "beam": 0.35, "tractor": 0.15, "footstep": 0.19, "landing": 0.35,
               "eva": 0.15, "heartbeat": 0.22}
     assert {k: v["gain"] for k, v in d["effects"].items()} == levels
-    assert {k for k, v in d["effects"].items() if not v["on"]} == {"speed", "idle", "footstep", "heartbeat"}
+    assert {k for k, v in d["effects"].items() if not v["on"]} == {"speed", "idle", "footstep", "heartbeat", "hit_rumble"}
     assert (d["master"], d["ducking"], d["gun_ducking"]) == (0.95, 0.50, 0.25)
     # the frequencies depend on the seat, so they stay a starting point; the hum cap stays off
     assert (d["band_low"], d["band_high"], d["centre"], d["hum_low"], d["hum_cap"]) == (22.0, 70.0, 31.0, 0.0, 0)
