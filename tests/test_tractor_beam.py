@@ -42,3 +42,27 @@ def test_gunfire_still_kicks_once_a_shot_and_plays_no_beam(rig):
             rig.send(weapon(0.012 * 0.6 ** (k + 1), 0))
     assert len(rig.engine.fired("weapon")) == 10
     assert not any(level for _, level in rig.engine.levels.get("tractor", []))
+
+
+# One shot of a full-auto burst, frame by frame, as recorded: the flag stays up for the whole burst.
+SHOT = [0.0127, 0.0175, 0.0259, 0.0193, 0.0068, 0.0006, 0.0001]
+SHOT_ON_TOP = [0.0099, 0.0126, 0.0172, 0.0133, 0.0063, 0.0031, 0.0028]     # before the last has died away
+
+
+def test_full_auto_fire_kicks_once_a_shot_and_is_no_beam(rig):
+    for _ in range(5):
+        rig.send(weapon(0.0, 0))
+    for value in SHOT + SHOT + SHOT_ON_TOP + SHOT_ON_TOP + SHOT:
+        rig.send(weapon(value, 1), dt=0.014)
+    for value in (0.0052, 0.0072, 0.0106, 0.0078, 0.0027, 0.0005):          # the last shot, flag already down
+        rig.send(weapon(value, 0), dt=0.014)
+    assert len(rig.engine.fired("weapon")) == 6
+    assert not any(level for _, level in rig.engine.levels.get("tractor", []))
+
+
+def test_the_beam_hums_once_no_shot_has_come_for_a_moment(rig):
+    for i in range(60):
+        rig.send(weapon(0.018, 1), dt=0.016)
+    levels = rig.engine.levels.get("tractor", [])
+    first = min(t for t, level in levels if level > 0)
+    assert 0.25 <= first - (rig.t - 60 * 0.016) <= 0.45

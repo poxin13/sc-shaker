@@ -108,8 +108,12 @@ SHOT_GAP = 0.020         # s; shortest time between two weapon kicks (an
 CM_GAP = 0.03            # s; a launch posts its event twice at once: one thump (a
                          # burst of launches comes about 0.1 s apart)
 TURRET_QUIET = 2.0       # s without a per-shot event before a turret's shot flag kicks
-BEAM_FRAMES = 4          # frames the shot flag stays up before it counts as a
-                         # beam (a gun flags one frame per shot)
+OWN_GRACE = 0.03         # s after your shot flag was up that a ship shot is still yours
+SAME_FRAME = 0.012       # s; a shot arrives up to 8 ms before the flag of its own frame
+STREAM_ALIVE = 0.2       # s; with no recoil stream this recent there is no flag to go by
+SHOT_RISE = 0.07         # a rise of this share of full recoil, after a fall, is a shot
+BEAM_FRAMES = 4          # frames the shot flag must be up for a beam
+BEAM_QUIET = 0.3         # s without a shot, flag still up, before it counts as a beam
 TRACTOR_FULL = 0.03      # recoil reading of a beam at full strength (a tractor
                          # beam reads about 0.03 as it grabs, 0.015-0.02 holding)
 
@@ -151,6 +155,10 @@ class TelemetrySink:
         self._last_gun = -1e9          # the last per-shot event from a ship gun
         self._last_cm = -1e9           # the last countermeasure launch
         self._role = None              # 0 on foot, 1 pilot, 2 operating a turret, 3 seated
+        self._flag_at = -1e9           # the last frame your shot flag was up
+        self._recoil_at = -1e9         # the last frame of the recoil stream
+        self._waiting = None           # a ship shot (strength, time) waiting for its frame's flag
+        self._falling = True           # the recoil reading was not rising, last frame
         self._held = 0                 # frames in a row with the shot flag up
         self._beam = False             # a tractor beam is on
         self._log_after = 0.0          # no failure is logged again before this
@@ -207,38 +215,48 @@ class TelemetrySink:
         # countermeasure posts the same event, marked as kind 2. Guns firing
         # together land within a few milliseconds of each other and count as
         # one kick, as strong as the biggest of them.
+        # Every gun on the ship posts it, whoever fires: point defence and
+        # other turrets too, even while you walk around inside. What marks a
+        # shot as yours is your own shot flag (in the recoil stream), which is
+        # up for as long as you fire. On foot the event is never yours: a gun
+        # in your hands posts only the recoil stream.
         if props.get("sc.weapon.ship_shot.count"):
             if num(props.get("sc.raw.e5.m171")) == COUNTERMEASURE:
                 if now - self._last_cm > CM_GAP:
                     eng.trigger("countermeasure", 1.0)
                     self._last_cm = now
-            else:
-                effect = "shipgun" if seated else "weapon"
+            elif seated:
                 strength = gun_strength(num(props.get("sc.raw.e5.m104")))
-                self._last_gun = now
-                if now - self._last_shot > SHOT_GAP:
-                    eng.trigger(effect, strength)
-                    self._last_shot, self._shot_strength = now, strength
-                elif strength > self._shot_strength:
-                    eng.trigger(effect, strength - self._shot_strength)
-                    self._shot_strength = strength
+                if now - self._flag_at <= OWN_GRACE or now - self._recoil_at > STREAM_ALIVE:
+                    self._gun_kick(strength, now)
+                else:
+                    self._waiting = (strength, now)    # yours if this frame's flag is up
         if props.get("sc.weapon.missile.count"):
             eng.trigger("missile", 1.0)
 
-        # Hand-held weapons: the game flags the first shot of a burst, then
-        # streams the recoil decay every frame. A fresh jump in that envelope
-        # is the next shot, so automatic fire still gets one kick per round.
-        # The tractor beam holds the flag up for as long as it is on instead:
-        # a held flag kicks only on its first frame, and past BEAM_FRAMES it
-        # is the beam, a hum of its own that follows the beam's reading.
+        # Hand-held weapons: the game raises the shot flag while you fire and
+        # streams the recoil every frame, a pulse for each shot. A rise after
+        # the recoil was falling is a shot, so automatic fire gets one kick
+        # per round whether the flag stays up through the burst or not.
+        # The tractor beam holds the flag up too, but with a steady reading
+        # and no pulses: a flag held with no shot for BEAM_QUIET is the beam,
+        # a hum of its own that follows the beam's reading.
         # Ignored while seated, where the per-shot event above covers it.
         recoil = mag(props, "sc.weapon.recoil")
         if recoil is not None:
             full = ref["recoil"]
             flagged = bool(props.get("sc.weapon.shot_fired"))
             self._held = self._held + 1 if flagged else 0
-            jumped = not flagged and recoil > self._recoil * 1.25 + 0.15 * full
-            if not seated and (self._held == 1 or jumped) and now - self._last_shot > SHOT_GAP:
+            self._recoil_at = now
+            if flagged:
+                self._flag_at = now
+                if self._waiting and now - self._waiting[1] <= SAME_FRAME:
+                    self._gun_kick(self._waiting[0], now)
+            self._waiting = None
+            rise = recoil - self._recoil
+            shot = self._held == 1 or (self._falling and rise >= SHOT_RISE * full)
+            self._falling = rise <= 0.0
+            if not seated and shot and now - self._last_shot > SHOT_GAP:
                 strength = max(0.35, unit(recoil, full))
                 eng.trigger("weapon", strength)
                 self._last_shot = now
@@ -249,13 +267,25 @@ class TelemetrySink:
                 # per-shot event (with the gun's size) is the one that plays.
                 eng.trigger("shipgun", GUN_PLAIN)
                 self._last_shot, self._shot_strength = now, GUN_PLAIN
-            beam = not seated and self._held >= BEAM_FRAMES
+            beam = (not seated and self._held >= BEAM_FRAMES
+                    and now - self._last_shot > BEAM_QUIET)
             if beam or self._beam:
                 eng.set_level("tractor", max(0.3, unit(recoil, TRACTOR_FULL)) if beam else 0.0)
             self._beam = beam
             self._recoil = recoil
 
         self.character.update(props, now, seated)
+
+    def _gun_kick(self, strength: float, now: float) -> None:
+        """One of your ship's guns fired: a kick, or a top-up of the kick a
+        smaller gun began a moment ago."""
+        self._last_gun = now
+        if now - self._last_shot > SHOT_GAP:
+            self.engine.trigger("shipgun", strength)
+            self._last_shot, self._shot_strength = now, strength
+        elif strength > self._shot_strength:
+            self.engine.trigger("shipgun", strength - self._shot_strength)
+            self._shot_strength = strength
 
     def status(self) -> dict[str, Any]:
         now = time.monotonic()

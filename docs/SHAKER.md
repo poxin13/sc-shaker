@@ -427,11 +427,20 @@ these meanings were first written down in the field list of the
 SC-Motion-Haptic-Bridge project (github.com/DMUSER15/SC-Motion-Haptic-Bridge)
 and were checked against our own recordings before use.
 
-Your weapons (hand-held) have only been seen in upstream's recording. A tractor
-beam, recorded on 2026-12-06, uses the same stream but holds the shot flag up for
-as long as it is on (a gun raises it for one frame per shot), with a low, steady
-recoil reading; a flag held for four frames or more plays as Tractor beam.
-Other multitool beams have not been recorded and may land there too. Footsteps and
+Every gun on a ship posts the per-shot event, whoever fires it: point defence
+and other turrets too, even while you walk around inside. Recordings of
+2026-12-14 in a large ship showed hundreds of such shots. A shot is taken as
+yours only while your own shot flag (in the recoil stream) is up, which held
+for every recorded shot fired from a pilot's or a gunner's seat; on foot the
+event is never yours.
+
+A gun in your hands posts only the recoil stream. A recording of automatic fire
+(2026-12-14) showed the shot flag staying up through each burst, with one pulse
+in the recoil reading per shot, about ten a second; each rise after a fall is
+played as a shot. A tractor beam, recorded on 2026-12-06, holds the flag up
+too, but with a low, steady reading and no pulses: a flag that stays up with
+no shot for 0.3 s plays as Tractor beam. Single hand-held shots and other
+multitool beams have not been recorded. Footsteps and
 the game's own impact event (8) turned up again in the recordings of
 2026-12-04 and 05 below, event 8 with explosions rather than a crash.
 

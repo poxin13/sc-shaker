@@ -109,3 +109,47 @@ def test_one_launch_is_one_thump(rig):
     for _ in range(3):
         rig.send(gun(1.0, kind=2), dt=0.5); rig.send(gun(1.0, kind=2), dt=0.002)
     assert [s for _, s in rig.engine.fired("countermeasure")] == [1.0, 1.0, 1.0]
+
+
+# ---- whose shot it is ----
+
+def test_another_gun_on_the_ship_does_not_kick_while_you_walk_inside_it(rig):
+    # Recorded on foot inside a ship whose point defence was firing: no ship frame, a per-shot event.
+    for _ in range(20):
+        rig.send(recoil(0.0, flag=0), dt=0.008); rig.send(gun(0.0006), dt=0.008)
+    assert rig.engine.fired("weapon") == [] and rig.engine.fired("shipgun") == []
+
+
+def test_in_a_turret_only_your_own_shots_kick(rig):
+    # The ship's other guns post the same event with your shot flag down.
+    start = end = 0.0
+    for i in range(90):
+        rig.send({**ship_frame(), ROLE: 2}, dt=0.006)
+        mine = 30 <= i < 60
+        if i == 30:
+            start = rig.t
+        rig.send(recoil(0.01, flag=1 if mine else 0), dt=0.010)
+        if not mine:
+            rig.send(gun(0.0006), dt=0.001)              # point defence, every frame
+        elif i % 3 == 0:
+            rig.send(gun(0.125), dt=0.001)               # your gun, every third
+        if i == 59:
+            end = rig.t
+    kicks = rig.engine.fired("shipgun")
+    assert not [t for t, _ in kicks if t < start or t > end + 0.03]      # none before, none long after
+    assert sum(s for t, s in kicks if t <= end) == pytest.approx(10.0, abs=0.05)
+
+
+def test_your_first_shot_kicks_even_when_it_arrives_before_its_flag(rig):
+    for _ in range(5):
+        rig.send(ship_frame(), dt=0.008); rig.send(recoil(0.0, flag=0), dt=0.008)
+    rig.send(ship_frame(), dt=0.008)
+    rig.send(gun(0.03), dt=0.001)                 # the shot, then the same frame's flag
+    rig.send(recoil(0.01, flag=1), dt=0.001)
+    assert [s for _, s in rig.engine.fired("shipgun")] == pytest.approx([0.75], abs=0.005)
+
+
+def test_a_shot_just_after_the_flag_drops_is_still_yours(rig):
+    rig.send(ship_frame()); rig.send(recoil(0.01, flag=1), dt=0.001)
+    rig.send(recoil(0.005, flag=0), dt=0.016); rig.send(gun(0.03), dt=0.004)
+    assert len(rig.engine.fired("shipgun")) == 1
