@@ -56,9 +56,12 @@ def test_hit_rumble_follows_the_games_own_value(rig):
 
 
 def test_atmosphere_follows_the_games_own_value(rig):
-    rig.send(ship_frame()); rig.send({ATMOSPHERE: 0.15}, dt=0.001)       # 0.3 is about the most seen
+    # Recorded: about 0.26 flying fast low down, 0.88 at the height of a re-entry.
+    rig.send(ship_frame()); rig.send({ATMOSPHERE: 0.45}, dt=0.001)
     assert rig.engine.level_at("atmosphere", rig.t) == pytest.approx(0.5)
-    rig.send({ATMOSPHERE: 0.6}, dt=0.016)
+    rig.send({ATMOSPHERE: 0.26}, dt=0.016)
+    assert rig.engine.level_at("atmosphere", rig.t) == pytest.approx(0.29, abs=0.005)
+    rig.send({ATMOSPHERE: 1.2}, dt=0.016)
     assert rig.engine.level_at("atmosphere", rig.t) == 1.0
 
 
@@ -67,3 +70,49 @@ def test_a_saved_order_keeps_its_places_and_the_new_hums_follow():
     order = effect_order({"order": {"ship": ["gforce", "thrust", "turret", "speed", "idle"]}}, "ship")
     assert order[:5] == ["gforce", "thrust", "turret", "speed", "idle"]
     assert {"boost", "atmosphere", "hit_rumble"} <= set(order[5:])
+
+
+# ---- touchdown ----
+
+def _land(rig, jolt, gear=1.0, speed=1.0):
+    """Sink on the thrusters, meet the ground for one frame, settle: as recorded."""
+    for _ in range(10):
+        rig.send(ship_frame(actual=9.8, speed=speed, gear=gear, demand=5.0))
+    rig.send(ship_frame(actual=9.8 + jolt, speed=0.4, gear=gear, demand=5.0))
+    for _ in range(5):
+        rig.send(ship_frame(actual=9.8, speed=0.5, gear=gear, demand=5.0))
+
+
+def test_touchdown_is_an_effect_of_its_own():
+    fx = EFFECTS["touchdown"]
+    assert (fx["kind"], fx["group"], fx["panel"], fx["label"]) == ("hit", "ship", "systems", "Touchdown")
+    assert "touchdown" in engine.HITS
+
+
+@pytest.mark.parametrize("jolt, strength", [(62.9, 0.70), (38.8, 0.43), (21.0, 0.30)])
+def test_a_landing_on_the_gear_thumps_by_how_hard_it_was(rig, jolt, strength):
+    _land(rig, jolt)
+    assert [s for _, s in rig.engine.fired("touchdown")] == pytest.approx([strength], abs=0.01)
+    assert rig.engine.fired("impact") == []
+
+
+def test_no_touchdown_with_the_gear_up_or_at_speed(rig):
+    _land(rig, 62.9, gear=0.0)
+    _land(rig, 62.9, speed=100.0)
+    assert rig.engine.fired("touchdown") == []
+
+
+def test_a_hard_landing_on_the_gear_is_a_touchdown_not_a_collision_too(rig):
+    _land(rig, 400.0)
+    assert [s for _, s in rig.engine.fired("touchdown")] == [1.0]
+    assert rig.engine.fired("impact") == []
+
+
+def test_lifting_off_is_not_a_touchdown(rig):
+    # As recorded: the engines take the weight in one frame and the ship starts to move.
+    for _ in range(10):
+        rig.send(ship_frame(actual=0.0, speed=0.0, gear=1.0, demand=15.0))
+    rig.send(ship_frame(actual=24.8, speed=0.39, gear=1.0, demand=15.0))
+    for _ in range(5):
+        rig.send(ship_frame(actual=24.8, speed=0.6, gear=1.0, demand=15.0))
+    assert rig.engine.fired("touchdown") == []

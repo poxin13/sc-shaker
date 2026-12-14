@@ -31,7 +31,7 @@ What you feel:
 | Countermeasures, a light thump per launch | Tractor beam, a soft hum while it pulls |
 | Explosions, sized by the game's own intensity | Footsteps (off until you switch it on) |
 | Incoming hits, sized by the damage, harder on the hull | Heartbeat (off until you switch it on) |
-| Collisions and hard landings, sized by the hit | Jump landings, harder the further you fell |
+| Collisions, sized by the hit | Jump landings, harder the further you fell |
 | Hit rumble, the game's own shake under fire (off until you switch it on) | Suit thrusters |
 | Thrust, boost and turning | |
 | VTOL nozzles tilting | |
@@ -41,6 +41,7 @@ What you feel:
 | Atmosphere, a rumble that builds with speed through air | |
 | Engine idle (off until you switch it on) | |
 | Landing gear travelling and locking | |
+| Touchdown, a thump as the gear meets the ground | |
 | Quantum travel: the drive winding up and dropping out, with the hum in between on a slider of its own | |
 | Jump points: the pull at the gate, entering and leaving, with the tunnel on a slider of its own | |
 | Power up and down | |

@@ -24,7 +24,12 @@ SPIKE_FRAMES = 3         # a collision is over within this many frames; a push
 SPIKE_WAIT = 0.08        # s; if the ship frames stop mid-spike, play it anyway
 BOOST_THRUST = 20.0      # m/s^2 the engines must push before a boost is felt: the
                          # flag also blips as the gear starts moving on a planet
-ATMOSPHERE_FULL = 0.3    # the game's atmosphere rumble at full strength (0.37 recorded)
+ATMOSPHERE_FULL = 0.9    # the game's atmosphere rumble at full strength (0.26 flying
+                         # fast low down, 0.88 at the height of a re-entry)
+TOUCH_MIN = 20.0         # m/s^2 of jolt, in one frame, for a touchdown (39 and 63 recorded)
+TOUCH_FULL = 90.0        # ... and for a full-strength one
+TOUCH_SPEED = 20.0       # m/s; faster than this it is no landing
+TOUCH_GAP = 0.5          # s; a bounce is part of the same touchdown
 WORM_HOLD = 1.0          # s the jump point still counts after its last shake
 WORM_GAP = 0.6           # s between buffets in the tunnel
 WORM_MAX = 0.6           # the strongest a buffet gets; the pull at the mouth
@@ -77,6 +82,9 @@ class ShipEffects:
         self._worm_until = 0.0         # in or at a jump point until then
         self._last_worm = 0.0
         self._boost = False            # the game's boost flag
+        self._prev_actual: float | None = None   # the ship's acceleration, one frame back
+        self._touch_at = -1e9          # the last touchdown
+        self._speed_was = 0.0          # the ship's speed one frame back, before any jolt
         self._worm_buffet = "wormhole" # who a buffet belongs to: the gate or "wormhole_tunnel"
         self._qt = False               # in quantum travel
         self._qt_frame: tuple | None = None
@@ -159,7 +167,7 @@ class ShipEffects:
             while now - self._demands[0][0] > DEMAND_WINDOW:
                 self._demands.popleft()
         if speed is not None:
-            self._speed = speed
+            self._speed_was, self._speed = self._speed, speed
             eng.set_level("speed", unit(speed, ref["speed"], curve=1.5))
         turn = mag(props, "sc.vehicle.vec35")
         if turn is not None:
@@ -173,6 +181,19 @@ class ShipEffects:
         # collision: that is hard braking, or a jump point, where it becomes
         # the tunnel's buffeting instead.
         actual = mag(props, "sc.vehicle.angular_velocity")
+        if actual is not None:
+            # A touchdown: with the gear down and the ship moving slowly, the
+            # ground stops it within a frame, so it jolts and loses most of
+            # its speed at once (lifting off jolts too, but gains speed). Far
+            # gentler than a collision, and played in its place when a landing
+            # is hard enough for both.
+            jolt = actual - self._prev_actual if self._prev_actual is not None else 0.0
+            self._prev_actual = actual
+            if (jolt >= TOUCH_MIN and self._gear is not None and self._gear >= 0.99
+                    and 0.2 < self._speed_was < TOUCH_SPEED and self._speed <= 0.6 * self._speed_was
+                    and now - self._touch_at > TOUCH_GAP):
+                self._touch_at = now
+                eng.trigger("touchdown", max(0.3, unit(jolt, TOUCH_FULL)))
         if actual is not None and self._demands:
             asked = max(d for _, d in self._demands)
             before, self._actual = self._actual, actual
@@ -384,6 +405,8 @@ class ShipEffects:
         """Play the collision whose spike has just ended, with any event 8 it
         took in."""
         self._boom_pending = 0.0
+        if now - self._touch_at <= TOUCH_GAP:
+            return                     # a landing on the gear: Touchdown has played it
         strength = self._spike
         if now - self._last_jolt > JOLT_GAP:
             self._last_jolt, self._jolt = now, strength

@@ -78,6 +78,9 @@ EFFECTS: dict[str, dict[str, Any]] = {
     "gear": {"kind": "hit", "gain": 0.50, "group": "ship", "panel": "systems",
         "label": "Landing gear",
         "hint": "A clunk as the gear starts and as it locks."},
+    "touchdown": {"kind": "hit", "gain": 0.50, "group": "ship", "panel": "systems",
+        "label": "Touchdown",
+        "hint": "A thump as the gear meets the ground, harder the harder you land."},
     "vtol": {"kind": "level", "gain": 0.20, "group": "ship", "panel": "flight",
         "label": "VTOL thrusters",
         "hint": "A motor whir while the engines swing for VTOL, and a clunk as they lock."},
@@ -118,7 +121,7 @@ DEFAULT_ORDER: dict[str, list[str]] = {
     "ship": ["shipgun", "missile", "explosion", "impact", "hit_taken", "gforce", "maneuver",
              "thrust", "boost", "vtol", "turret", "hit_rumble", "quantum", "quantum_hum", "wormhole",
              "wormhole_tunnel", "speed", "atmosphere", "idle", "power",
-             "gear", "ship", "countermeasure"],
+             "gear", "ship", "countermeasure", "touchdown"],
     "foot": [k for k, v in EFFECTS.items() if v["group"] == "foot"],
 }
 

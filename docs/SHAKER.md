@@ -258,7 +258,7 @@ four tabs; the last one you used is remembered.
   Incoming hits, Hit rumble, Turret turning). *Flight* (G-force, Turning, Thrust, Boost, Speed,
   Atmosphere, VTOL thrusters,
   Quantum travel, Quantum hum, Jump points, Jump tunnel). *Ship systems* (Engine idle, Power
-  up and down, Landing gear, Seats and flight mode), with *On foot and EVA*
+  up and down, Landing gear, Touchdown, Seats and flight mode), with *On foot and EVA*
   (Your weapons, Beam weapons, Tractor beam, Footsteps, Jump landings, Suit thrusters,
   Heartbeat) under it.
   **Mix** is the last column. Quantum travel is the drive winding up as the jump
@@ -433,8 +433,17 @@ are played as they come: Boost (a flag, felt only while the engines push at
 least 20 m/s², because it also blips as the gear starts moving on a planet),
 Hit rumble (a shake of about 0.15 s after each hit, which stacks up under
 heavy fire; it doubles Incoming hits, so it starts switched off) and
-Atmosphere (it builds with speed through air; seen in one short recording,
-reaching 0.37).
+Atmosphere (it builds with speed through air: about 0.26 flying fast low
+down and 0.88 at the height of a re-entry recorded on 2026-12-14, so 0.9 is
+taken as full).
+
+A landing on the gear, recorded the same day, shows as a single frame in which
+the ship's acceleration jumps (by 39 and 63 m/s² in two gentle landings) while
+it loses most of its speed; that plays as Touchdown, sized by the jump. Lifting
+off jolts as well but gains speed, and is left alone. A missile that destroyed
+the ship arrived as the game's own impact event and the leave-vehicle event at
+the same moment, with no hit event before it, and plays as a full-strength
+explosion. A missile hit the ship survives has not been recorded.
 
 Every gun on a ship posts the per-shot event, whoever fires it: point defence
 and other turrets too, even while you walk around inside. Recordings of

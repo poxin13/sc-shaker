@@ -108,7 +108,7 @@ def test_every_effect_has_a_panel():
     assert {k for k, p in panels.items() if p == "weapons"} == {"shipgun", "missile", "countermeasure", "explosion", "impact", "hit_taken", "hit_rumble", "turret"}
     assert {k for k, p in panels.items() if p == "flight"} == {"gforce", "maneuver", "thrust", "boost", "speed", "atmosphere", "vtol", "quantum", "quantum_hum",
                                                            "wormhole", "wormhole_tunnel"}
-    assert {k for k, p in panels.items() if p == "systems"} == {"idle", "power", "gear", "ship"}
+    assert {k for k, p in panels.items() if p == "systems"} == {"idle", "power", "gear", "touchdown", "ship"}
     assert {k for k, p in panels.items() if p == "foot"} == {k for k, v in EFFECTS.items() if v["group"] == "foot"}
 
 
@@ -171,7 +171,7 @@ def test_defaults_are_the_slider_levels_tuned_on_the_tested_rig():
     levels = {"shipgun": 0.35, "missile": 0.75, "countermeasure": 0.30, "explosion": 0.60, "impact": 0.85, "hit_taken": 0.90, "hit_rumble": 0.25, "boost": 0.20, "atmosphere": 0.25,
               "thrust": 0.22, "speed": 0.08, "maneuver": 0.20, "gforce": 0.30, "idle": 0.18,
               "quantum": 0.15, "quantum_hum": 0.15, "wormhole": 0.40, "wormhole_tunnel": 0.40, "power": 0.25, "gear": 0.50, "vtol": 0.20,
-              "turret": 0.15, "ship": 0.35, "weapon": 0.55, "beam": 0.35, "tractor": 0.15, "footstep": 0.19, "landing": 0.35,
+              "turret": 0.15, "ship": 0.35, "touchdown": 0.50, "weapon": 0.55, "beam": 0.35, "tractor": 0.15, "footstep": 0.19, "landing": 0.35,
               "eva": 0.15, "heartbeat": 0.22}
     assert {k: v["gain"] for k, v in d["effects"].items()} == levels
     assert {k for k, v in d["effects"].items() if not v["on"]} == {"speed", "idle", "footstep", "heartbeat", "hit_rumble"}
