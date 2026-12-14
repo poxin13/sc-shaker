@@ -258,7 +258,7 @@ four tabs; the last one you used is remembered.
   Incoming hits, Turret turning). *Flight* (G-force, Turning, Thrust, Speed, VTOL thrusters,
   Quantum travel, Quantum hum, Jump points, Jump tunnel). *Ship systems* (Engine idle, Power
   up and down, Landing gear, Seats and flight mode), with *On foot and EVA*
-  (Your weapons, Tractor beam, Footsteps, Jump landings, Suit thrusters,
+  (Your weapons, Beam weapons, Tractor beam, Footsteps, Jump landings, Suit thrusters,
   Heartbeat) under it.
   **Mix** is the last column. Quantum travel is the drive winding up as the jump
   starts and the thump as you drop out; Quantum hum is the hum in between, so it
@@ -314,7 +314,7 @@ start, so two close ones do not trade places all the time. A hum you are
 testing always plays. A hum that is switched off takes no place; one that is
 only turned down keeps its place. The list holds the ship hums (G-force,
 Turning, Thrust, VTOL thrusters, Turret turning, Quantum hum, Jump points,
-Jump tunnel, Speed, Engine idle). On foot there are two hums (Tractor beam, Suit thrusters), so no list.
+Jump tunnel, Speed, Engine idle). On foot there are three hums (Beam weapons, Tractor beam, Suit thrusters), so no list.
 
 ### The Mix sliders
 
@@ -438,9 +438,15 @@ A gun in your hands posts only the recoil stream. A recording of automatic fire
 (2026-12-14) showed the shot flag staying up through each burst, with one pulse
 in the recoil reading per shot, about ten a second; each rise after a fall is
 played as a shot. A tractor beam, recorded on 2026-12-06, holds the flag up
-too, but with a low, steady reading and no pulses: a flag that stays up with
-no shot for 0.3 s plays as Tractor beam. Single hand-held shots and other
-multitool beams have not been recorded. Footsteps and
+too, but with a low reading and no pulses (0.02 pulling something, next to
+nothing holding air): a flag that stays up with no shot for 0.3 s plays as
+Tractor beam. A beam weapon, recorded on 2026-12-14, holds the flag up with a
+high reading (0.05 to 0.07) and a ripple of about ten a second that never
+falls away; a rise from more than half the last peak is taken as that ripple,
+not a shot, and it plays as Beam weapons, following the reading. The game
+posts an event for a grenade throw, which nothing here uses yet, and nothing
+that could be found for the grenade going off. Single hand-held shots and
+other multitool beams have not been recorded. Footsteps and
 the game's own impact event (8) turned up again in the recordings of
 2026-12-04 and 05 below, event 8 with explosions rather than a crash.
 

@@ -114,6 +114,11 @@ STREAM_ALIVE = 0.2       # s; with no recoil stream this recent there is no flag
 SHOT_RISE = 0.07         # a rise of this share of full recoil, after a fall, is a shot
 BEAM_FRAMES = 4          # frames the shot flag must be up for a beam
 BEAM_QUIET = 0.3         # s without a shot, flag still up, before it counts as a beam
+SUSTAINED = 0.5          # a rise from above this share of the last peak is a beam's
+                         # ripple, not a shot (a gun's recoil falls away between shots)
+BEAM_WEAPON = 0.04       # a beam whose reading has passed this is a weapon's (0.05 to
+                         # 0.07 recorded), not the tractor beam's (0.032 at most)
+BEAM_FULL = 0.07         # reading of a beam weapon at full strength
 TRACTOR_FULL = 0.03      # recoil reading of a beam at full strength (a tractor
                          # beam reads about 0.03 as it grabs, 0.015-0.02 holding)
 
@@ -159,8 +164,11 @@ class TelemetrySink:
         self._recoil_at = -1e9         # the last frame of the recoil stream
         self._waiting = None           # a ship shot (strength, time) waiting for its frame's flag
         self._falling = True           # the recoil reading was not rising, last frame
+        self._peak = 0.0               # the highest recoil reading since the last shot began
+        self._top = 0.0                # the highest recoil reading since the flag went up
+        self._ripple = False           # a beam's ripple was seen since the last shot
         self._held = 0                 # frames in a row with the shot flag up
-        self._beam = False             # a tractor beam is on
+        self._beam = None              # the beam that is on: "tractor", "beam" or None
         self._log_after = 0.0          # no failure is logged again before this
 
     @property
@@ -238,9 +246,11 @@ class TelemetrySink:
         # streams the recoil every frame, a pulse for each shot. A rise after
         # the recoil was falling is a shot, so automatic fire gets one kick
         # per round whether the flag stays up through the burst or not.
-        # The tractor beam holds the flag up too, but with a steady reading
-        # and no pulses: a flag held with no shot for BEAM_QUIET is the beam,
-        # a hum of its own that follows the beam's reading.
+        # A beam holds the flag up too, with no pulses: a flag held with no
+        # shot for BEAM_QUIET is a beam, a hum that follows its reading. A
+        # beam weapon reads high, with a ripple that never falls away (a rise
+        # from most of the way up is that ripple, not a shot); the tractor
+        # beam reads low. Each has a slider of its own.
         # Ignored while seated, where the per-shot event above covers it.
         recoil = mag(props, "sc.weapon.recoil")
         if recoil is not None:
@@ -254,8 +264,14 @@ class TelemetrySink:
                     self._gun_kick(self._waiting[0], now)
             self._waiting = None
             rise = recoil - self._recoil
-            shot = self._held == 1 or (self._falling and rise >= SHOT_RISE * full)
-            self._falling = rise <= 0.0
+            turned = self._falling and rise >= SHOT_RISE * full
+            shot = self._held == 1 or (turned and self._recoil <= SUSTAINED * self._peak)
+            self._ripple = flagged and not shot and (self._ripple or turned)
+            if turned or self._held == 1:
+                self._peak = recoil
+            self._peak = max(self._peak, recoil)
+            self._top = recoil if self._held <= 1 else max(self._top, recoil)
+            self._falling = rise < 0.25 * SHOT_RISE * full     # flat counts: not clearly rising
             if not seated and shot and now - self._last_shot > SHOT_GAP:
                 strength = max(0.35, unit(recoil, full))
                 eng.trigger("weapon", strength)
@@ -267,11 +283,17 @@ class TelemetrySink:
                 # per-shot event (with the gun's size) is the one that plays.
                 eng.trigger("shipgun", GUN_PLAIN)
                 self._last_shot, self._shot_strength = now, GUN_PLAIN
+            weapon_beam = self._top >= BEAM_WEAPON
             beam = (not seated and self._held >= BEAM_FRAMES
-                    and now - self._last_shot > BEAM_QUIET)
-            if beam or self._beam:
-                eng.set_level("tractor", max(0.3, unit(recoil, TRACTOR_FULL)) if beam else 0.0)
-            self._beam = beam
+                    and (now - self._last_shot > BEAM_QUIET or (self._ripple and weapon_beam)))
+            kind = None if not beam else "beam" if weapon_beam else "tractor"
+            if self._beam and self._beam != kind:
+                eng.set_level(self._beam, 0.0)
+            if kind == "beam":
+                eng.set_level("beam", unit(recoil, BEAM_FULL))
+            elif kind == "tractor":
+                eng.set_level("tractor", max(0.3, unit(recoil, TRACTOR_FULL)))
+            self._beam = kind
             self._recoil = recoil
 
         self.character.update(props, now, seated)

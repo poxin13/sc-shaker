@@ -1,4 +1,6 @@
 """The tractor beam holds the shot flag up for as long as it is on: a hum of its own, not a stream of kicks."""
+import pytest
+
 from rig import _vec
 from shaker import engine
 from shaker.settings import DEFAULTS, EFFECTS
@@ -16,7 +18,7 @@ def test_the_tractor_beam_is_an_effect_of_its_own():
     assert DEFAULTS["effects"]["tractor"] == {"gain": 0.15, "on": True}
     assert "tractor" in engine.LEVELS and "tractor" in engine.LEVEL_PITCH
     order = list(EFFECTS)
-    assert order.index("tractor") == order.index("weapon") + 1          # next to Your weapons
+    assert order.index("tractor") == order.index("weapon") + 2          # after Your weapons and Beam weapons
 
 
 def test_a_held_beam_hums_and_does_not_kick(rig):
@@ -66,3 +68,52 @@ def test_the_beam_hums_once_no_shot_has_come_for_a_moment(rig):
     levels = rig.engine.levels.get("tractor", [])
     first = min(t for t, level in levels if level > 0)
     assert 0.25 <= first - (rig.t - 60 * 0.016) <= 0.45
+
+
+# A beam weapon, frame by frame, as recorded: the flag stays up, and the reading stays high with a
+# ripple of about ten a second that never falls near zero.
+BEAM_START = [0.0121, 0.0332, 0.0298, 0.0212, 0.0214, 0.0302, 0.0329, 0.0341, 0.0268, 0.0488, 0.0463,
+              0.0386, 0.0399, 0.0503, 0.0545, 0.0334, 0.0548, 0.0522, 0.0442, 0.0451, 0.0549, 0.0586]
+BEAM_CYCLE = [0.0473, 0.0688, 0.0656, 0.0567, 0.0567, 0.0658, 0.0685]
+# The tractor beam with nothing heavy in it: a small bump as it comes on, then next to nothing.
+LIGHT_TRACTOR = [0.0098, 0.0163, 0.0193, 0.0191, 0.0160, 0.0112, 0.0060, 0.0021, 0.0013, 0.0010, 0.0003,
+                 0.0003, 0.0035, 0.0056, 0.0066, 0.0065, 0.0055, 0.0039, 0.0023, 0.0011] + [0.0004] * 60
+
+
+def test_beam_weapons_are_an_effect_of_their_own():
+    fx = EFFECTS["beam"]
+    assert (fx["kind"], fx["group"], fx["panel"], fx["label"]) == ("level", "foot", "foot", "Beam weapons")
+    order = list(EFFECTS)
+    assert order.index("beam") == order.index("weapon") + 1 and order.index("tractor") == order.index("beam") + 1
+
+
+def test_a_beam_weapon_rumbles_on_its_own_slider_and_does_not_kick(rig):
+    for _ in range(5):
+        rig.send(weapon(0.0, 0))
+    for value in BEAM_START + BEAM_CYCLE * 10:
+        rig.send(weapon(value, 1), dt=0.014)
+    assert len(rig.engine.fired("weapon")) == 1                        # a click as it starts
+    assert rig.engine.level_at("beam", rig.t) > 0.6
+    assert not any(level for _, level in rig.engine.levels.get("tractor", []))
+    rig.send(weapon(0.065, 0), dt=0.014)                               # let go: the rumble stops
+    assert rig.engine.level_at("beam", rig.t) == 0.0
+
+
+def test_a_tractor_beam_holding_nothing_still_hums_softly(rig):
+    for _ in range(5):
+        rig.send(weapon(0.0, 0))
+    for value in LIGHT_TRACTOR:
+        rig.send(weapon(value, 1), dt=0.014)
+    assert len(rig.engine.fired("weapon")) == 1
+    assert rig.engine.level_at("tractor", rig.t) == pytest.approx(0.3)
+    assert not any(level for _, level in rig.engine.levels.get("beam", []))
+
+
+def test_a_beam_weapon_rumbles_within_a_fifth_of_a_second(rig):
+    for _ in range(5):
+        rig.send(weapon(0.0, 0))
+    start = rig.t
+    for value in BEAM_START:
+        rig.send(weapon(value, 1), dt=0.014)
+    first = min(t for t, level in rig.engine.levels.get("beam", [(9e9, 1)]) if level > 0)
+    assert first - start <= 0.2
