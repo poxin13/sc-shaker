@@ -19,6 +19,7 @@ BASELINE_PATH = CLIPS_DIR / "baseline.json"
 # 0.3.0: no quantum at a spawn (all-zero freeze)
 # 0.3.0: event 8 plays as Explosions (no clip holds a collision)
 # 0.3.0: one tap per step, sized by the game
+# 0.4.1: ship gun kicks sized by the gun (the g_burst entry was written again)
 BASELINE_EFFECTS = {
     "shipgun", "missile", "thrust", "speed", "maneuver",
     "wormhole", "power", "gear", "ship", "weapon", "heartbeat",

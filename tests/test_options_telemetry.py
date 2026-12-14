@@ -24,7 +24,8 @@ def test_a_leftover_hit_rumble_switch_does_nothing(monkeypatch):
 def test_a_leftover_calm_fire_switch_does_nothing(monkeypatch):
     s = copy.deepcopy(DEFAULTS); s["feel_b"] = {"calm_fire": True}
     rig = replay("g_burst", monkeypatch, s)
-    assert [st for _, e, st, _ in rig.engine.triggers if e == "shipgun"] == [0.75] * 19
+    kicks = [st for _, e, st, _ in rig.engine.triggers if e == "shipgun"]
+    assert sum(kicks) == pytest.approx(19.0, abs=0.05)       # 19 full-strength shots, nothing held back
 
 
 def test_a_crash_that_ends_the_flight_stops_the_hums(rig):

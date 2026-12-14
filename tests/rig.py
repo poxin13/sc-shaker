@@ -130,9 +130,22 @@ def footstep(down=True, strength=0.8) -> dict:
             "sc.raw.e16.m40": strength}
 
 
-def hit(size) -> dict:
-    p: dict = {"sc.hit_taken.count": 1}
-    _vec(p, "sc.raw.e7.m38", size)
+def hit(shield=0.0, hull=0.0, where=5.0) -> dict:
+    """A hit on the ship: the damage the shields took, the hull's running
+    total, and where on the ship it landed (metres from its centre)."""
+    p: dict = {"sc.hit_taken.count": 1, "sc.raw.e7.m40": shield, "sc.raw.e7.m39": hull}
+    _vec(p, "sc.raw.e7.m38", where)
+    return p
+
+
+def gun(size=0.03, kind=0) -> dict:
+    """One ship gun's shot (kind 2 is a countermeasure, which reads size 1)."""
+    return {"sc.weapon.ship_shot.count": 1, "sc.raw.e5.m104": size, "sc.raw.e5.m171": kind}
+
+
+def recoil(value=0.0, flag=0) -> dict:
+    p: dict = {"sc.weapon.shot_fired": flag}
+    _vec(p, "sc.weapon.recoil", 0.0, value, 0.0)
     return p
 
 

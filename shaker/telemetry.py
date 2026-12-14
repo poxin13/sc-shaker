@@ -96,7 +96,7 @@ from scapi import mapping
 from .character import CharacterEffects
 from .engine import Engine
 from .ship import ShipEffects
-from .signals import mag, unit
+from .signals import mag, num, unit
 
 mapping.PULSE_EVENTS.update({5: "sc.weapon.ship_shot", 6: "sc.weapon.missile",
                              7: "sc.hit_taken"})
@@ -105,6 +105,9 @@ mapping.EVENT_NAMES.update({5: "ship_gun_shot", 6: "missile_launch",
 
 SHOT_GAP = 0.020         # s; shortest time between two weapon kicks (an
                          # Arrow's fast guns fire every 28 ms)
+CM_GAP = 0.03            # s; a launch posts its event twice at once: one thump (a
+                         # burst of launches comes about 0.1 s apart)
+TURRET_QUIET = 2.0       # s without a per-shot event before a turret's shot flag kicks
 BEAM_FRAMES = 4          # frames the shot flag stays up before it counts as a
                          # beam (a gun flags one frame per shot)
 TRACTOR_FULL = 0.03      # recoil reading of a beam at full strength (a tractor
@@ -112,7 +115,20 @@ TRACTOR_FULL = 0.03      # recoil reading of a beam at full strength (a tractor
 
 LOG_EVERY = 60.0         # s; an event that keeps failing is logged once a minute
 
+COUNTERMEASURE = 2       # event 5's kind for a decoy or noise launch (guns read 0 or 1)
+TURRET = 2               # event 10's role while operating a turret
+GUN_PLAIN = 0.75         # a ship gun's kick when the game sends no size
+
 log = logging.getLogger("shaker")
+
+
+def gun_strength(size: float | None) -> float:
+    """How hard a ship gun kicks, from the size the game sends with each shot:
+    a fighter's guns read about 0.03 (0.75, the kick they always had), a
+    heavy turret 0.125 (full strength)."""
+    if size is None:
+        return GUN_PLAIN
+    return min(1.0, max(0.5, 0.67 + 2.63 * size))
 
 
 class TelemetrySink:
@@ -131,6 +147,10 @@ class TelemetrySink:
 
         self._recoil = 0.0
         self._last_shot = 0.0
+        self._shot_strength = 0.0      # strength already played for this kick
+        self._last_gun = -1e9          # the last per-shot event from a ship gun
+        self._last_cm = -1e9           # the last countermeasure launch
+        self._role = None              # 0 on foot, 1 pilot, 2 operating a turret, 3 seated
         self._held = 0                 # frames in a row with the shot flag up
         self._beam = False             # a tractor beam is on
         self._log_after = 0.0          # no failure is logged again before this
@@ -179,11 +199,29 @@ class TelemetrySink:
         # gun from a hand-held one: both drive the same recoil stream.
         seated = now < self.in_vehicle_until
 
-        # Ship guns post one event per shot per gun. Guns firing together land
-        # within a few milliseconds of each other and count as one kick.
-        if props.get("sc.weapon.ship_shot.count") and now - self._last_shot > SHOT_GAP:
-            eng.trigger("shipgun" if seated else "weapon", 0.75)
-            self._last_shot = now
+        role = num(props.get("sc.raw.e10.m38"))
+        if role is not None:
+            self._role = role
+
+        # Ship guns post one event per shot per gun, with the gun's size; a
+        # countermeasure posts the same event, marked as kind 2. Guns firing
+        # together land within a few milliseconds of each other and count as
+        # one kick, as strong as the biggest of them.
+        if props.get("sc.weapon.ship_shot.count"):
+            if num(props.get("sc.raw.e5.m171")) == COUNTERMEASURE:
+                if now - self._last_cm > CM_GAP:
+                    eng.trigger("countermeasure", 1.0)
+                    self._last_cm = now
+            else:
+                effect = "shipgun" if seated else "weapon"
+                strength = gun_strength(num(props.get("sc.raw.e5.m104")))
+                self._last_gun = now
+                if now - self._last_shot > SHOT_GAP:
+                    eng.trigger(effect, strength)
+                    self._last_shot, self._shot_strength = now, strength
+                elif strength > self._shot_strength:
+                    eng.trigger(effect, strength - self._shot_strength)
+                    self._shot_strength = strength
         if props.get("sc.weapon.missile.count"):
             eng.trigger("missile", 1.0)
 
@@ -204,6 +242,13 @@ class TelemetrySink:
                 strength = max(0.35, unit(recoil, full))
                 eng.trigger("weapon", strength)
                 self._last_shot = now
+            elif (seated and self._role == TURRET and self._held == 1
+                  and now - self._last_gun > TURRET_QUIET and now - self._last_shot > SHOT_GAP):
+                # A remote turret station posts no per-shot event: its shots
+                # show only as this flag. A manned turret posts both, and the
+                # per-shot event (with the gun's size) is the one that plays.
+                eng.trigger("shipgun", GUN_PLAIN)
+                self._last_shot, self._shot_strength = now, GUN_PLAIN
             beam = not seated and self._held >= BEAM_FRAMES
             if beam or self._beam:
                 eng.set_level("tractor", max(0.3, unit(recoil, TRACTOR_FULL)) if beam else 0.0)

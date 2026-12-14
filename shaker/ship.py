@@ -15,6 +15,9 @@ JOLT_GROW = 0.1          # s; a hit may still build for this long after it start
 BOOM_GAP = 0.5           # s; the events of one explosion play as one boom
 BOOM_GROW = 0.25         # s; a stronger event this soon adds to the boom
 HIT_GAP = 0.07           # s; hits closer than this play as one thud
+HULL_BONUS = 1.25        # a hit on the hull lands this much harder than on shields
+HULL_UNKNOWN = 0.6       # a hull hit whose size cannot be told yet (see _hit)
+HULL_MEMORY = 120.0      # s a hull part's running total is remembered
 CRASH_LINK = 0.15        # s; an event 8 this soon after a collision is part of it
 SPIKE_FRAMES = 3         # a collision is over within this many frames; a push
                          # that lasts longer is something else
@@ -60,6 +63,8 @@ class ShipEffects:
         self._boom = 0.0               # strength already played for this explosion
         self._boom_pending = 0.0       # an event 8 a collision spike took in
         self._last_hit = -1e9
+        self._hit_strength = 0.0       # strength already played for this thud
+        self._hull: list[tuple[float, float]] = []   # running hull totals seen, and when
         self._over = 0                 # frames in a row pushed past the thrust
         self._spike = 0.0              # the strongest of them
         self._spike_at = 0.0
@@ -287,11 +292,15 @@ class ShipEffects:
             else:
                 self.exploded(strength, now)
 
-        if props.get("sc.hit_taken.count") and now - self._last_hit >= HIT_GAP:
-            self._last_hit = now
-            size = mag(props, "sc.raw.e7.m38")
-            eng.trigger("hit_taken", 1.0 if size is None
-                        else max(0.25, unit(size, ref["hit_taken"])))
+        if props.get("sc.hit_taken.count"):
+            strength, pitch = self._hit(props, ref, now)
+            if now - self._last_hit >= HIT_GAP:
+                self._last_hit, self._hit_strength = now, strength
+                eng.trigger("hit_taken", strength, pitch=pitch)
+            elif strength > self._hit_strength:
+                # A stronger hit right behind a weaker one adds to its thud.
+                eng.trigger("hit_taken", strength - self._hit_strength, pitch=pitch or strength)
+                self._hit_strength = strength
 
         if props.get("sc.vehicle.transition.count"):
             eng.trigger("ship", 1.0)
@@ -319,6 +328,36 @@ class ShipEffects:
         if self._boom_pending:
             strength, self._boom_pending = self._boom_pending, 0.0
             self.exploded(strength, now)
+
+    def _hit(self, props: dict[str, Any], ref: dict[str, float], now: float) -> tuple[float, float | None]:
+        """Strength and pitch of a hit on the ship, from its damage.
+
+        The game sends the damage the shields took (m40) for each hit. For the
+        hull it sends a running total (m39) that only ever rises, one total
+        per part hit, so a hull hit's size is what it added to the nearest
+        total below it; the first hit on a part has nothing to compare with.
+        A hull hit lands harder and at the deepest pitch. Where the hit
+        landed (m38, metres from the ship's centre) plays no part.
+        """
+        shield, hull = num(props.get("sc.raw.e7.m40")), num(props.get("sc.raw.e7.m39"))
+        if shield is None and hull is None:
+            return 1.0, None
+
+        def size(damage: float) -> float:
+            return max(0.25, unit(damage, ref["hit_damage"], curve=0.4))
+
+        if hull:
+            self._hull = [(v, t) for v, t in self._hull if now - t < HULL_MEMORY]
+            below = [v for v, _ in self._hull if v <= hull]
+            if below:
+                last = max(below)
+                self._hull = [(v, t) for v, t in self._hull if v != last]
+                base = size(hull - last)
+            else:
+                base = HULL_UNKNOWN
+            self._hull.append((hull, now))
+            return min(1.0, HULL_BONUS * base), 1.0
+        return size(shield or 0.0), None
 
     def jolted(self, now: float) -> None:
         """Play the collision whose spike has just ended, with any event 8 it

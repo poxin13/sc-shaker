@@ -254,8 +254,8 @@ banner under the bar shows a failing setup check on every tab. Below it are
 four tabs; the last one you used is remembered.
 
 - **Effects**: the live signal to the shaker, then four columns. *Weapons and
-  hits* (Ship guns, Missile launches, Explosions, Collisions, Incoming hits,
-  Turret turning). *Flight* (G-force, Turning, Thrust, Speed, VTOL thrusters,
+  hits* (Ship guns, Missile launches, Countermeasures, Explosions, Collisions,
+  Incoming hits, Turret turning). *Flight* (G-force, Turning, Thrust, Speed, VTOL thrusters,
   Quantum travel, Quantum hum, Jump points, Jump tunnel). *Ship systems* (Engine idle, Power
   up and down, Landing gear, Seats and flight mode), with *On foot and EVA*
   (Your weapons, Tractor beam, Footsteps, Jump landings, Suit thrusters,
@@ -343,7 +343,7 @@ block is not on the page:
 
 ```json
 "reference": { "accel": 120, "speed": 300, "turn_rate": 1.5, "turret_rate": 1.4,
-               "recoil": 0.06, "impact": 10, "hit_taken": 15, "bump": 100,
+               "recoil": 0.06, "impact": 10, "hit_damage": 0.05, "bump": 100,
                "gforce": 200, "landing": 12, "eva_thrust": 12, "wreck": 40 }
 ```
 
@@ -355,7 +355,8 @@ that counts as a full-strength impact. Also:
 
 - `turret_rate`: how fast a turret turns, in rad/s (a fast turn reads 1.4).
 - `impact`: only sizes an explosion that arrives without the game's own intensity.
-- `hit_taken`: the size of a hit on your ship (the game reports 2 to 19).
+- `hit_damage`: the damage of a full-strength hit on your ship (a light hit
+  reads 0.0005, the heaviest recorded 0.12).
 - `gforce`: sustained acceleration in m/s² (a hard turn reads about 206).
 - `landing`: falling speed at touchdown in m/s (a fall that costs health reads about 12).
 - `eva_thrust`: the suit thrusters' push (thrusting reads 3.5, braking 8 to 17).
@@ -412,6 +413,19 @@ really hold. The notes at the top of `shaker/telemetry.py` have the details.
 
 The Arrow's crash sent no impact event, so a ship collision is also detected
 from acceleration the thrusters did not ask for, sized by the speed lost.
+
+Ship guns send their size with every shot (a fighter's guns read about 0.03, a
+heavy turret 0.125), and the kick follows it. A countermeasure launch arrives as
+the same event marked as another kind, twice at once, and plays as
+Countermeasures. A hit on the ship carries the damage the shields took; for the
+hull it carries a running total per part, so a hull hit is sized by what it
+added. The value that used to size hits turned out to be where on the ship the
+hit landed. A remote turret station is said to post no per-shot event, only the
+shot flag of the recoil stream; that case plays as Ship guns while the game
+says you are operating a turret, but has not been recorded here. Several of
+these meanings were first written down in the field list of the
+SC-Motion-Haptic-Bridge project (github.com/DMUSER15/SC-Motion-Haptic-Bridge)
+and were checked against our own recordings before use.
 
 Your weapons (hand-held) have only been seen in upstream's recording. A tractor
 beam, recorded on 2026-12-06, uses the same stream but holds the shot flag up for

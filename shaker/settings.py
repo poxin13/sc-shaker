@@ -20,10 +20,13 @@ from typing import Any
 EFFECTS: dict[str, dict[str, Any]] = {
     "shipgun": {"kind": "hit", "gain": 0.35, "group": "ship", "panel": "weapons",
         "label": "Ship guns",
-        "hint": "A kick for each shot from your ship's guns."},
+        "hint": "A kick for each shot from your ship's guns, harder for bigger guns."},
     "missile": {"kind": "hit", "gain": 0.75, "group": "ship", "panel": "weapons",
         "label": "Missile launches",
         "hint": "A clunk as the missile drops, then the rush of it leaving."},
+    "countermeasure": {"kind": "hit", "gain": 0.30, "group": "ship", "panel": "weapons",
+        "label": "Countermeasures",
+        "hint": "A light thump each time you launch a decoy or noise."},
     "explosion": {"kind": "hit", "gain": 0.60, "group": "ship", "panel": "weapons",
         "label": "Explosions",
         "hint": "A deep boom when a missile or a ship blows up near you."},
@@ -32,7 +35,7 @@ EFFECTS: dict[str, dict[str, Any]] = {
         "hint": "A heavy thump when your ship hits something."},
     "hit_taken": {"kind": "hit", "gain": 0.90, "group": "ship", "panel": "weapons",
         "label": "Incoming hits",
-        "hint": "A dull thud each time your ship is shot."},
+        "hint": "A thud each time your ship is shot, sized by the damage and harder on the hull."},
     "thrust": {"kind": "level", "gain": 0.22, "group": "ship", "panel": "flight",
         "label": "Thrust",
         "hint": "Rumble that follows how hard the engines push."},
@@ -102,7 +105,7 @@ OPTIONS: tuple[str, ...] = ("size_pitch", "g_drop", "steady_maneuver", "rough_th
 DEFAULT_ORDER: dict[str, list[str]] = {
     "ship": ["shipgun", "missile", "explosion", "impact", "hit_taken", "gforce", "maneuver",
              "thrust", "vtol", "turret", "quantum", "quantum_hum", "wormhole", "wormhole_tunnel", "speed", "idle", "power",
-             "gear", "ship"],
+             "gear", "ship", "countermeasure"],
     "foot": [k for k, v in EFFECTS.items() if v["group"] == "foot"],
 }
 
@@ -173,7 +176,7 @@ DEFAULTS: dict[str, Any] = {
         "turret_rate": 1.4,  # rad/s of turret turning
         "recoil": 0.06,
         "impact": 10.0,      # the game's own impact event
-        "hit_taken": 15.0,   # size of the game's hit-taken vector (2 to 19 seen)
+        "hit_damage": 0.05,  # damage of a full-strength hit (a light one reads 0.0005, the heaviest seen 0.12)
         "bump": 100.0,       # m/s^2 beyond what the thrusters asked for: a collision
         "gforce": 200.0,     # m/s^2 of sustained acceleration: a hard turn reads about 206
         "landing": 12.0,     # m/s of downward speed on touchdown for a full-strength landing

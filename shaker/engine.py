@@ -58,6 +58,7 @@ HITS: dict[str, list[tuple[float, float, float, float, float, float]]] = {
     "shipgun":   [(0.00, 56.0, 36.0, 0.035, 0.070, 1.00)],    # lower and longer
     "missile":  [(0.00, 60.0, 36.0, 0.040, 0.090, 1.00),     # rack release
                   (0.07, 30.0, 54.0, 0.250, 0.300, 0.75)],    # motor, pitch rising
+    "countermeasure": [(0.00, 52.0, 38.0, 0.030, 0.080, 0.80)],   # a decoy leaving its tube
     "explosion": [(0.00, 50.0, 24.0, 0.120, 0.450, 1.00),
                   (0.05, 34.0, 26.0, 0.300, 0.600, 0.60)],
     "impact":    [(0.00, 58.0, 26.0, 0.080, 0.260, 1.00),

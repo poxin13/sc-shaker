@@ -24,4 +24,6 @@ def test_clips_stay_small():
 
 def test_rig_replays_a_clip(monkeypatch):
     rig = replay("g_burst", monkeypatch)
-    assert len(rig.engine.fired("shipgun")) == 19
+    # 19 shots from a turret's gun pair: each posts a small size, then a big one that tops it up
+    kicks = [s for _, s in rig.engine.fired("shipgun")]
+    assert len(kicks) == 38 and sum(kicks) == pytest.approx(19.0, abs=0.05)
