@@ -217,7 +217,8 @@ without a change.
 The slider levels you start with were tuned on a Dayton BST-1 under one seat
 and checked with a phone lying on that seat. The frequency defaults (22 to 70 Hz,
 centred on 31) are only a starting point: tune them to your own seat.
-Speed, Engine idle, Hit rumble, Footsteps and Heartbeat start switched off. A shaker's rated
+Speed, Engine idle, Hit rumble, Quantum hum, Footsteps, Jump landings and Heartbeat start
+switched off. A shaker's rated
 range is measured unmounted; what you feel depends on the seat it is bolted
 to, and on how low your amplifier goes.
 

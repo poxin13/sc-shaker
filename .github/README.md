@@ -31,7 +31,7 @@ What you feel:
 | Countermeasures, a light thump per launch | Tractor beam, a soft hum while it pulls |
 | Explosions, sized by the game's own intensity | Footsteps (off until you switch it on) |
 | Incoming hits, sized by the damage, harder on the hull | Heartbeat (off until you switch it on) |
-| Collisions, sized by the hit | Jump landings, harder the further you fell |
+| Collisions, sized by the hit | Jump landings, harder the further you fell (off until you switch it on) |
 | Hit rumble, the game's own shake under fire (off until you switch it on) | Suit thrusters |
 | Thrust, boost and turning | |
 | VTOL nozzles tilting | |
@@ -42,7 +42,7 @@ What you feel:
 | Engine idle (off until you switch it on) | |
 | Landing gear travelling and locking | |
 | Touchdown, a thump as the gear meets the ground | |
-| Quantum travel: the drive winding up and dropping out, with the hum in between on a slider of its own | |
+| Quantum travel: the drive winding up and dropping out; the hum in between has a slider of its own (off until you switch it on) | |
 | Jump points: the pull at the gate, entering and leaving, with the tunnel on a slider of its own | |
 | Power up and down | |
 | Taking or leaving a seat | |
@@ -227,7 +227,8 @@ game uses. It walks, fires a hand-held burst, takes off, raises the gear, fires
 the ship's guns and a missile, flies a jump point, makes a quantum jump and
 crashes, so the effects it covers play once. It does not cover Explosions,
 Incoming hits, VTOL thrusters, Turret turning, Jump landings or Suit thrusters.
-Speed, Engine idle, Hit rumble, Footsteps and Heartbeat start switched off; turn them on
+Speed, Engine idle, Hit rumble, Quantum hum, Footsteps, Jump landings and Heartbeat start
+switched off; turn them on
 first to feel those too.
 
 ```powershell

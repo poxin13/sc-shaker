@@ -25,7 +25,7 @@ def test_the_hum_is_an_effect_of_its_own():
     assert (EFFECTS["quantum"]["kind"], EFFECTS["quantum"]["label"]) == ("hit", "Quantum travel")
     hum = EFFECTS["quantum_hum"]
     assert (hum["kind"], hum["group"], hum["panel"], hum["label"]) == ("level", "ship", "flight", "Quantum hum")
-    assert DEFAULTS["effects"]["quantum_hum"] == DEFAULTS["effects"]["quantum"]
+    assert DEFAULTS["effects"]["quantum_hum"]["on"] is False     # a long hum: off until asked for
     assert "quantum_hum" in engine.LEVELS and "quantum" not in engine.LEVELS
 
 

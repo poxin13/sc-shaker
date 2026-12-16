@@ -25,7 +25,7 @@ def test_the_tunnel_is_an_effect_of_its_own():
     tunnel = EFFECTS["wormhole_tunnel"]
     assert (tunnel["kind"], tunnel["group"], tunnel["panel"], tunnel["label"]) == (
         "level", "ship", "flight", "Jump tunnel")
-    assert DEFAULTS["effects"]["wormhole_tunnel"] == DEFAULTS["effects"]["wormhole"]
+    assert DEFAULTS["effects"]["wormhole_tunnel"]["on"] is True
     assert {"wormhole", "wormhole_tunnel"} <= set(engine.LEVELS) & set(engine.HITS)
 
 

@@ -61,7 +61,7 @@ def test_a_gun_without_a_size_kicks_as_before(rig):
 def test_countermeasures_are_an_effect_of_their_own():
     fx = EFFECTS["countermeasure"]
     assert (fx["kind"], fx["group"], fx["panel"], fx["label"]) == ("hit", "ship", "weapons", "Countermeasures")
-    assert DEFAULTS["effects"]["countermeasure"] == {"gain": 0.30, "on": True}
+    assert DEFAULTS["effects"]["countermeasure"] == {"gain": 0.35, "on": True}
 
 
 def test_a_countermeasure_is_not_a_gun_shot(rig):
